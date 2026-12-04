@@ -47,30 +47,11 @@ class CrossfadeTest {
         assertTrue(fade(2f).sameAs(plain(noon)))
     }
 
-    @Test fun successiveInterruptionsResumeFromOneFlattenedFrame() {
-        val nightFrame = WallpaperFrame.Still(night, options)
-        val noonFrame = WallpaperFrame.Still(noon, options)
-        var source: WallpaperFrame.Source = nightFrame
-        var expected = plain(night)
-        repeat(8) { i ->
-            val target = if (i % 2 == 0) noonFrame else nightFrame
-            val interrupted = WallpaperFrame.blend(source, target, 0.8f)
-            val from = expected
-            expected = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(expected)
-            renderer.drawCrossfade(canvas, w.toFloat(), h.toFloat(), 0.8f,
-                from = { canvas.drawBitmap(from, 0f, 0f, null) },
-                to = { renderer.draw(canvas, w.toFloat(), h.toFloat(), target.state, target.options) },
-            )
-
-            source = interrupted.flatten(renderer, w, h)
-            assertTrue(source is WallpaperFrame.Snapshot)
-            assertSame(source, source.flatten(renderer, w, h))
-            val resumed = WallpaperFrame.blend(source, nightFrame, progress = 0f)
-            val resumedImage = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            resumed.draw(renderer, Canvas(resumedImage), w.toFloat(), h.toFloat())
-            assertTrue("interruption ${i + 1}", resumedImage.sameAs(expected))
-        }
+    @Test fun interruptedFadeUsesNearestStillFrame() {
+        val a = WallpaperFrame.Still(night, options)
+        val b = WallpaperFrame.Still(noon, options)
+        assertSame(a, WallpaperFrame.blend(a, b, 0.4f).flatten())
+        assertSame(b, WallpaperFrame.blend(a, b, 0.8f).flatten())
     }
 
     @Test fun theMiddleIsInBetweenAndEveryStepMovesTowardsTheNewSky() {

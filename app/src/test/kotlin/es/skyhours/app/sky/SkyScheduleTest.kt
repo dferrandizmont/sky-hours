@@ -69,6 +69,11 @@ class SkyScheduleTest {
         assertEquals(s.mix, state(original, 1.0 - 1440.0).mix, 1e-5f)
     }
 
+    @Test fun unknownFixedSkyFallsBack() {
+        val cfg = ScheduleConfig(mode = SkyMode.Fixed("removed-sky"))
+        assertEquals("sky-2330", SkySchedule.anchors(palette, cfg, date, zone).single().sky.id)
+    }
+
     @Test fun fixedModeNeverChanges() {
         val cfg = ScheduleConfig(mode = SkyMode.Fixed("sky-2330"))
         val anchors = SkySchedule.anchors(palette, cfg, date, zone)
@@ -324,7 +329,7 @@ class SkyScheduleTest {
         assertTrue(state(original, 21 * 60.0).moonOpacity > 0f)
         assertEquals(1f, state(original, 23 * 60 + 30.0).moonOpacity, 1e-6f)
         assertEquals(0f, state(original, 4 * 60 + 58.0).moonOpacity, 1e-6f)
-        assertTrue(state(original, 2 * 60.0).moonOpacity in 0.01f..0.99f)
+        assertEquals(1f, state(original, 2 * 60.0).moonOpacity, 1e-6f)
     }
 
     // ---- the moon's phase ----------------------------------------------------------------------

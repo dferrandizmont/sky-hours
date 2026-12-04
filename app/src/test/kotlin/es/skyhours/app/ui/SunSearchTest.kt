@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import es.skyhours.app.R
@@ -113,7 +114,7 @@ class SunSearchTest {
         savePng("sun-search-expanded.png")
 
         rule.onAllNodes(malaga()).onFirst().performClick()
-        await { placeName() == "Málaga, Spain" }
+        await { placeName() == "@city:ES:Málaga" }
         rule.waitForIdle()
         // Collapsed again: no result list, the summary shows the new place and its three sun rows.
         rule.onAllNodes(malaga()).assertCountEquals(0)
@@ -175,6 +176,24 @@ class SunSearchTest {
         rule.waitForIdle()
         typeInSearch("Zzxqwv")
         rule.onNodeWithText(rule.activity.getString(R.string.sun_search_empty, "Zzxqwv")).assertIsDisplayed()
+        // A way out, in the empty panel itself: the button above and this one.
+        rule.onAllNodes(hasText(str(R.string.sun_use_location))).assertCountEquals(2)
         assertEquals("Valencia, Spain", placeName())
+    }
+
+    @Test fun resultsShowTheStateSoTwoSpringfieldsDiffer() {
+        show()
+        rule.onNodeWithText(str(R.string.sun_search_hint)).performClick()
+        rule.waitForIdle()
+        typeInSearch("Springfield")
+        rule.onAllNodes(hasText("Illinois, United States")).onFirst().assertIsDisplayed()
+        rule.onAllNodes(hasText("Massachusetts, United States")).onFirst().assertIsDisplayed()
+    }
+
+    @Test fun forgettingThePlaceSaysTheScheduleChanged() {
+        show()
+        rule.onNodeWithText(str(R.string.sun_forget_place)).performScrollTo().performClick()
+        await { placeName() == null }
+        rule.onNodeWithText(str(R.string.sun_forgotten_schedule)).assertIsDisplayed()
     }
 }

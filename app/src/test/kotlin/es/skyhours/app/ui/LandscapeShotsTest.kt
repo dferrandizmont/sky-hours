@@ -10,6 +10,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollAction
@@ -114,8 +116,8 @@ class LandscapeShotsTest {
             val s = vm.settings.collectAsState().value ?: return@show
             Surface(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-                    Surface(Modifier.widthIn(max = 640.dp).height(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp - 48.dp)) {
-                        SkyDetailBody(vm, vm.palette.require("sky-1822"), s, 17 * 60 + 38, {}, {})
+                    Surface(Modifier.widthIn(max = 640.dp).height(with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } - 48.dp)) {
+                        SkyDetailBody(vm, vm.palette.require("sky-1822"), s, 17 * 60 + 38, {})
                     }
                 }
             }

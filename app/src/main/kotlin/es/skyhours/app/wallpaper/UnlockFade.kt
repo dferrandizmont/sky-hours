@@ -1,8 +1,6 @@
 package es.skyhours.app.wallpaper
 
-import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.RectF
 import es.skyhours.app.sky.MIN_LAYER_OPACITY
 import es.skyhours.app.sky.NEW_MOON_ILLUMINATION
 import es.skyhours.app.sky.RenderOptions
@@ -14,18 +12,12 @@ import kotlin.math.abs
 internal sealed interface WallpaperFrame {
     sealed interface Source : WallpaperFrame
     data class Still(val state: SkyState, val options: RenderOptions) : Source
-    class Snapshot(private val bitmap: Bitmap) : Source {
-        fun draw(canvas: Canvas, width: Float, height: Float) {
-            canvas.drawBitmap(bitmap, null, RectF(0f, 0f, width, height), null)
-        }
-    }
 
     data class Blend(val from: Source, val to: Still, val progress: Float) : WallpaperFrame
 
     fun draw(renderer: SkyRenderer, canvas: Canvas, width: Float, height: Float) {
         when (this) {
             is Still -> renderer.draw(canvas, width, height, state, options)
-            is Snapshot -> draw(canvas, width, height)
             is Blend -> renderer.drawCrossfade(canvas, width, height, progress,
                 from = { from.draw(renderer, canvas, width, height) },
                 to = { to.draw(renderer, canvas, width, height) },
@@ -35,18 +27,12 @@ internal sealed interface WallpaperFrame {
 
     fun looksLike(other: Still): Boolean = when (this) {
         is Still -> UnlockFade.sameImage(this, other)
-        is Snapshot -> false
         is Blend -> to.looksLike(other) && from.looksLike(other)
     }
 
-    /** Rasterize a partial blend once before it becomes the source of another fade. */
-    fun flatten(renderer: SkyRenderer, width: Int, height: Int): Source = when (this) {
+    fun flatten(): Source = when (this) {
         is Source -> this
-        is Blend -> {
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            draw(renderer, Canvas(bitmap), width.toFloat(), height.toFloat())
-            Snapshot(bitmap)
-        }
+        is Blend -> if (progress < 0.5f) from else to
     }
 
     companion object {

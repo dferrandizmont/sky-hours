@@ -27,6 +27,13 @@ class CityIndexTest {
         assertEquals("Ávila", names("avila").first())
     }
 
+    @Test fun savedCityLabelsUseTheCurrentAppLanguage() {
+        val encoded = "@city:ES:Madrid"
+        assertEquals("Madrid, Spain", localizeCityLabel(encoded, java.util.Locale.US))
+        assertEquals("Madrid, España", localizeCityLabel(encoded, java.util.Locale.forLanguageTag("es-ES")))
+        assertEquals("Madrid, España", localizeCityLabel("Madrid, España", java.util.Locale.US))
+    }
+
     @Test fun everyWordMustStartAWordOfTheCity() {
         assertEquals(listOf("New York City"), names("york"))
         assertEquals(listOf("New York City"), names("new yo"))
@@ -85,5 +92,6 @@ class CityIndexTest {
         assertEquals(emptyMap<String, Int>(), SettingsRepository.decodeCustom(""))
         assertEquals(emptyMap<String, Int>(), SettingsRepository.decodeCustom(null))
         assertEquals(mapOf("a" to 1), SettingsRepository.decodeCustom("a=1;broken;b=x"))
+        assertEquals(mapOf("a" to 0, "b" to 1439), SettingsRepository.decodeCustom("a=0;b=1439;c=-1;d=1440"))
     }
 }

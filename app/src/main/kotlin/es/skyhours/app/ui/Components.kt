@@ -1,6 +1,7 @@
 package es.skyhours.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -32,15 +33,28 @@ fun SkySwatch(sky: Sky, modifier: Modifier = Modifier, size: Dp = 40.dp) {
         modifier
             .size(size)
             .clip(CircleShape)
-            .background(Brush.verticalGradient(sky.colors.map { Color(it) })),
+            .background(Brush.verticalGradient(sky.colors.map { Color(it) }))
+            // A thin ring: the darkest skies (#04060F) would vanish on a dark surface without it.
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), CircleShape),
     )
 }
 
-/** "Using Madrid · Change": the place was deduced from the time zone; one tap to pick another. */
+/**
+ * A message for the snackbar, with an optional action ("Undo"). [stillApplies] tells whether it is still true of the
+ * settings: once it stops being (the user went back to automatic), the message is taken down.
+ */
+data class Notice(
+    val message: String,
+    val actionLabel: String? = null,
+    val onAction: () -> Unit = {},
+    val stillApplies: (es.skyhours.app.data.AppSettings) -> Boolean = { true },
+)
+
+/** "Using Madrid · Change": where the sun is taken from (deduced from the time zone, or chosen); one tap to pick another. */
 @Composable
-fun AutoPlaceLine(placeName: String, onChange: () -> Unit, modifier: Modifier = Modifier) {
+fun AutoPlaceLine(placeName: String, onChange: () -> Unit, modifier: Modifier = Modifier, auto: Boolean = true) {
     val short = placeName.substringBefore(", ")
-    val description = stringResource(R.string.place_auto_using_cd, short)
+    val description = stringResource(if (auto) R.string.place_auto_using_cd else R.string.place_using_cd, short)
     TextButton(
         onClick = onChange,
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),

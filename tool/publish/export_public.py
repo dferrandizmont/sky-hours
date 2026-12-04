@@ -91,6 +91,9 @@ def export(revision, target, allow_missing_images=False):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
         git('init', '--quiet', '--initial-branch=main', '--template=', str(stage))
+        # Later tags and commits in the public clone must not fall back to the private identity.
+        git('config', 'user.name', IDENTITY['GIT_AUTHOR_NAME'], cwd=stage)
+        git('config', 'user.email', IDENTITY['GIT_AUTHOR_EMAIL'], cwd=stage)
         git('add', '--force', '--all', cwd=stage)
         for name, (mode, _) in selected.items():
             if mode == b'100755':

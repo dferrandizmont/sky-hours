@@ -15,11 +15,40 @@ class City(
     val timezone: String,
     val population: Int,
 ) {
-    val countryName: String get() = Locale.Builder().setRegion(countryCode).build().getDisplayCountry()
+    fun countryName(locale: Locale): String = displayCountry(countryCode, locale).orEmpty()
 
-    /** "Valencia, Spain". */
-    val label: String get() = countryName.takeIf { it.isNotBlank() }?.let { "$name, $it" } ?: name
+    /**
+     * State or nation, to tell apart cities with the same name ("Springfield · Illinois"). The base only keeps
+     * GeoNames' admin1 codes, which are readable for the United States and Great Britain; elsewhere they are
+     * numbers (Spain "29"), so nothing is shown rather than a code that means nothing.
+     */
+    fun regionName(locale: Locale): String? = when (countryCode) {
+        "US" -> US_STATES[admin1]
+        "GB" -> GB_NATIONS[admin1]?.let { (en, es) -> if (locale.language == "es") es else en }
+        else -> null
+    }
+
+    /** "Illinois, United States": what goes under the city's name in a result. */
+    fun regionAndCountry(locale: Locale): String =
+        listOfNotNull(regionName(locale), countryName(locale).ifEmpty { null }).joinToString(", ")
+
+    /** Language-independent city name and region, for saving a place. */
+    val storageLabel: String get() = "@city:$countryCode:$name"
+
+    internal val label: String get() = localizeCityLabel(storageLabel, Locale.getDefault())
 }
+
+internal fun localizeCityLabel(label: String, locale: Locale): String {
+    val parts = label.split(':', limit = 3)
+    if (parts.size != 3 || parts[0] != "@city") return label
+    val country = displayCountry(parts[1], locale)
+    return if (country == null) parts[2] else "${parts[2]}, $country"
+}
+
+private fun displayCountry(code: String, locale: Locale): String? =
+    code.takeIf { it.length == 2 && it.all { c -> c in 'A'..'Z' } }
+        ?.let { Locale.Builder().setRegion(it).build().getDisplayCountry(locale) }
+        ?.takeIf { it.isNotBlank() }
 
 /**
  * Offline city search: accent- and case-insensitive, every word of the query must start a word of
@@ -34,7 +63,7 @@ class CityIndex(cities: List<City>) {
         " " + (if (a == b) a else "$a $b")
     }
 
-    val size: Int get() = sorted.size
+    internal val size: Int get() = sorted.size
 
     fun search(query: String, limit: Int = 30): List<City> {
         val tokens = normalize(query).split(' ').filter { it.isNotEmpty() }.map { " $it" }
@@ -101,3 +130,24 @@ class CityIndex(cities: List<City>) {
         }
     }
 }
+
+private val GB_NATIONS = mapOf(
+    "ENG" to ("England" to "Inglaterra"),
+    "SCT" to ("Scotland" to "Escocia"),
+    "WLS" to ("Wales" to "Gales"),
+    "NIR" to ("Northern Ireland" to "Irlanda del Norte"),
+)
+
+private val US_STATES = mapOf(
+    "AL" to "Alabama", "AK" to "Alaska", "AZ" to "Arizona", "AR" to "Arkansas", "CA" to "California",
+    "CO" to "Colorado", "CT" to "Connecticut", "DE" to "Delaware", "DC" to "District of Columbia",
+    "FL" to "Florida", "GA" to "Georgia", "HI" to "Hawaii", "ID" to "Idaho", "IL" to "Illinois",
+    "IN" to "Indiana", "IA" to "Iowa", "KS" to "Kansas", "KY" to "Kentucky", "LA" to "Louisiana",
+    "ME" to "Maine", "MD" to "Maryland", "MA" to "Massachusetts", "MI" to "Michigan", "MN" to "Minnesota",
+    "MS" to "Mississippi", "MO" to "Missouri", "MT" to "Montana", "NE" to "Nebraska", "NV" to "Nevada",
+    "NH" to "New Hampshire", "NJ" to "New Jersey", "NM" to "New Mexico", "NY" to "New York",
+    "NC" to "North Carolina", "ND" to "North Dakota", "OH" to "Ohio", "OK" to "Oklahoma", "OR" to "Oregon",
+    "PA" to "Pennsylvania", "RI" to "Rhode Island", "SC" to "South Carolina", "SD" to "South Dakota",
+    "TN" to "Tennessee", "TX" to "Texas", "UT" to "Utah", "VT" to "Vermont", "VA" to "Virginia",
+    "WA" to "Washington", "WV" to "West Virginia", "WI" to "Wisconsin", "WY" to "Wyoming",
+)

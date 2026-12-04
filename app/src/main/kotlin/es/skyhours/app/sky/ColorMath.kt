@@ -24,11 +24,7 @@ object ColorMath {
     fun green(c: Int) = ((c shr 8) and 0xFF) / 255f
     fun blue(c: Int) = (c and 0xFF) / 255f
 
-    /** Linear-light RGB triple of an 0xFFRRGGBB colour. */
-    fun linear(c: Int): FloatArray =
-        floatArrayOf(srgbToLinear(red(c)), srgbToLinear(green(c)), srgbToLinear(blue(c)))
-
-    fun toArgb(r: Float, g: Float, b: Float): Int {
+    internal fun toArgb(r: Float, g: Float, b: Float): Int {
         fun q(v: Float) = (v.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
         return (0xFF shl 24) or (q(r) shl 16) or (q(g) shl 8) or q(b)
     }
@@ -78,13 +74,13 @@ object ColorMath {
     }
 
     /** Chroma (OKLCH) of an 0xFFRRGGBB colour. */
-    fun chroma(c: Int): Float {
+    internal fun chroma(c: Int): Float {
         val lab = toOklab(srgbToLinear(red(c)).toDouble(), srgbToLinear(green(c)).toDouble(), srgbToLinear(blue(c)).toDouble())
         return hypot(lab[1], lab[2]).toFloat()
     }
 
     /** Hue (OKLCH) in degrees 0..360 of an 0xFFRRGGBB colour. */
-    fun hueDegrees(c: Int): Float {
+    internal fun hueDegrees(c: Int): Float {
         val lab = toOklab(srgbToLinear(red(c)).toDouble(), srgbToLinear(green(c)).toDouble(), srgbToLinear(blue(c)).toDouble())
         return ((Math.toDegrees(atan2(lab[2], lab[1])) + 360.0) % 360.0).toFloat()
     }
@@ -107,7 +103,7 @@ object ColorMath {
      * line because the short hue path would cross the green band). It depends only on the pair of
      * colours, never on the position in the fade, so a fade never switches halfway.
      */
-    fun usesHuePath(c1: Int, c2: Int): Boolean {
+    internal fun usesHuePath(c1: Int, c2: Int): Boolean {
         val a = toOklab(srgbToLinear(red(c1)).toDouble(), srgbToLinear(green(c1)).toDouble(), srgbToLinear(blue(c1)).toDouble())
         val b = toOklab(srgbToLinear(red(c2)).toDouble(), srgbToLinear(green(c2)).toDouble(), srgbToLinear(blue(c2)).toDouble())
         val ha = atan2(a[2], a[1])

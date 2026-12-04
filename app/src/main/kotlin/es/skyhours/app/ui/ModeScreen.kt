@@ -45,7 +45,7 @@ fun ModeScreen(vm: SkyViewModel, onBack: () -> Unit, onOpenCustom: () -> Unit, o
                     labels.forEachIndexed { index, label ->
                         SegmentedButton(
                             selected = (index == 1) == s.fixed,
-                            onClick = { vm.update { it.withManualScheduleChoice().copy(fixed = index == 1) } },
+                            onClick = { vm.update { if (index == 1) it.withManualScheduleChoice().copy(fixed = true) else it.backToAutomatic() } },
                             shape = SegmentedButtonDefaults.itemShape(index, labels.size),
                             label = { Text(stringResource(label)) },
                         )
@@ -53,11 +53,19 @@ fun ModeScreen(vm: SkyViewModel, onBack: () -> Unit, onOpenCustom: () -> Unit, o
                 }
             }
             if (!s.fixed) {
-                item { ScheduleOption(s, ScheduleKind.ORIGINAL, R.string.mode_schedule_original, stringResource(R.string.mode_schedule_original_hint), vm, null) }
+                item {
+                    // The hours it really uses: the first light and the dusk of the built-in schedule.
+                    val sunrise = formatMinutes(vm.palette["sky-0647"]?.minutes ?: (6 * 60 + 47))
+                    val dusk = formatMinutes(vm.palette["sky-1848"]?.minutes ?: (18 * 60 + 48))
+                    ScheduleOption(
+                        s, ScheduleKind.ORIGINAL, R.string.mode_schedule_original,
+                        stringResource(R.string.mode_schedule_original_hint, sunrise, dusk), vm, null,
+                    )
+                }
                 item {
                     val hint = placeLabel(s)?.let { stringResource(R.string.mode_schedule_sun_hint_place, it) }
                         ?: stringResource(R.string.mode_schedule_sun_hint)
-                    ScheduleOption(s, ScheduleKind.SUN, R.string.mode_schedule_sun, hint, vm, onOpenSun)
+                    ScheduleOption(s, ScheduleKind.SUN, R.string.sun_title, hint, vm, onOpenSun)
                 }
                 item { ScheduleOption(s, ScheduleKind.CUSTOM, R.string.mode_schedule_custom, stringResource(R.string.mode_schedule_custom_hint), vm, onOpenCustom) }
             } else {

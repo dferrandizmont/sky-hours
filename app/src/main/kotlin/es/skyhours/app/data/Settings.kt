@@ -3,18 +3,28 @@ package es.skyhours.app.data
 import android.content.Context
 import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import es.skyhours.app.sky.RenderOptions
 import es.skyhours.app.sky.ScheduleConfig
 import es.skyhours.app.sky.ScheduleKind
 import es.skyhours.app.sky.SkyMode
+import java.io.IOException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.retryWhen
 
 enum class LockMode { NONE, STATIC, ANIMATED }
 
@@ -57,6 +67,26 @@ data class AppSettings(
         placeZone = null,
     )
 
+    /** Stops the sky changing through the day: one sky for good. */
+    fun pinned(skyId: String): AppSettings = withManualScheduleChoice().copy(fixed = true, fixedSkyId = skyId)
+
+    /** Undo of [pinned]: puts back what the pin changed, but only while that same sky is still pinned. */
+    fun unpinned(previous: AppSettings, skyId: String): AppSettings =
+        if (fixed && fixedSkyId == skyId) {
+            copy(
+                fixed = previous.fixed,
+                fixedSkyId = previous.fixedSkyId,
+                scheduleChosen = previous.scheduleChosen,
+                placeAuto = previous.placeAuto,
+                placeZone = previous.placeZone,
+            )
+        } else {
+            this
+        }
+
+    /** The sky follows the schedule again. */
+    fun backToAutomatic(): AppSettings = withManualScheduleChoice().copy(fixed = false)
+
     fun toConfig(): ScheduleConfig = ScheduleConfig(
         mode = if (fixed) SkyMode.Fixed(fixedSkyId) else SkyMode.Auto(schedule),
         customMinutes = customMinutes,
@@ -89,22 +119,45 @@ data class AppSettings(
     }
 }
 
+internal val settingsCorruptionHandler = ReplaceFileCorruptionHandler<Preferences> { emptyPreferences() }
+
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(
     name = "settings",
+    corruptionHandler = settingsCorruptionHandler,
     produceMigrations = { listOf(SettingsRepository.legacyScheduleMigration) },
 )
 
-class SettingsRepository(context: Context) {
-    private val store = context.applicationContext.settingsStore
+class SettingsRepository internal constructor(private val store: DataStore<Preferences>) {
+    constructor(context: Context) : this(context.applicationContext.settingsStore)
 
-    val flow: Flow<AppSettings> = store.data.map { it.toSettings() }
+    val flow: Flow<AppSettings> = flow {
+        val initialDelayMillis = 1_000L
+        var retryDelayMillis = initialDelayMillis
+        emitAll(
+            store.data
+                .onEach { retryDelayMillis = initialDelayMillis }
+                .retryWhen { error, _ ->
+                    if (error !is IOException) return@retryWhen false
+                    emit(emptyPreferences())
+                    delay(retryDelayMillis)
+                    retryDelayMillis = (retryDelayMillis * 2).coerceAtMost(300_000L)
+                    true
+                },
+        )
+    }.map { it.toSettings() }.distinctUntilChanged()
 
     suspend fun update(transform: (AppSettings) -> AppSettings): AppSettings =
+        updateOrNull(transform) ?: flow.first()
+
+    internal suspend fun updateOrNull(transform: (AppSettings) -> AppSettings): AppSettings? = try {
         store.edit { prefs ->
             val current = prefs.toSettings()
             val next = transform(current)
             if (next != current) prefs.write(next)
         }.toSettings()
+    } catch (_: IOException) {
+        null
+    }
 
     private object K {
         val onboarded = booleanPreferencesKey("onboarded")
@@ -213,7 +266,7 @@ class SettingsRepository(context: Context) {
             return s.split(";").mapNotNull {
                 val p = it.split("=")
                 val v = p.getOrNull(1)?.toIntOrNull()
-                if (p.size == 2 && v != null) p[0] to v else null
+                if (p.size == 2 && v != null && v in 0..1439) p[0] to v else null
             }.toMap()
         }
     }

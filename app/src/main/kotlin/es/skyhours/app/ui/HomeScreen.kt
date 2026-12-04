@@ -1,12 +1,18 @@
 package es.skyhours.app.ui
 
+import android.content.Context
+import android.content.Intent
+import android.content.res.Resources
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -25,6 +31,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Wallpaper
@@ -42,12 +50,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,14 +67,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -78,12 +94,12 @@ import es.skyhours.app.sky.ScheduleKind
 import es.skyhours.app.sky.Sky
 import es.skyhours.app.sky.SkySchedule
 import es.skyhours.app.sky.SkyState
-import es.skyhours.app.sky.formatMinutes
 import es.skyhours.app.wallpaper.AppliedState
 import es.skyhours.app.wallpaper.WallpaperActions
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -107,9 +123,9 @@ fun HomeScreen(vm: SkyViewModel, onOpenSettings: () -> Unit, onOpenMode: () -> U
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     // Landscape phones are only ~410 dp tall: there the title bar stays small and the page uses its width.
-    val window = LocalConfiguration.current
-    val wide = window.screenWidthDp >= WIDE_DP
-    val short = window.screenHeightDp < SHORT_DP
+    val window = LocalWindowInfo.current.containerSize
+    val wide = with(LocalDensity.current) { window.width.toDp() >= WIDE_DP.dp }
+    val short = with(LocalDensity.current) { window.height.toDp() < SHORT_DP.dp }
     // Portrait cards on an upright phone. Wide windows get squarer ones, and a short window with only two columns
     // (a landscape window under 600 dp wide) gets flat ones: a portrait card there would be taller than the screen.
     val tileRatio = when {
@@ -122,9 +138,24 @@ fun HomeScreen(vm: SkyViewModel, onOpenSettings: () -> Unit, onOpenMode: () -> U
     val scroll = if (short) smallBar else largeBar
     val layoutDirection = LocalLayoutDirection.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { vm.refreshApplied() }
+    val resources = LocalResources.current
+    val welcome by vm.welcomeNotice.collectAsState()
 
+    // Only the hour the user chose with the slider survives a rotation; the hour the demo is passing through does not.
     var preview by rememberSaveable { mutableStateOf<Float?>(null) }
+    var demoMinutes by remember { mutableStateOf<Double?>(null) }
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
+    // The message on screen and whether it has been true yet: when it stops being (back to automatic), it goes.
+    var shown by remember { mutableStateOf<Notice?>(null) }
+    var sawItTrue by remember { mutableStateOf(false) }
+    LaunchedEffect(shown, s.fixed, s.fixedSkyId) {
+        val notice = shown ?: return@LaunchedEffect
+        if (notice.stillApplies(s)) sawItTrue = true
+        else if (sawItTrue) {
+            snackbar.currentSnackbarData?.dismiss()
+            shown = null
+        }
+    }
 
     // Date and zone are part of every key: a change of day, of time zone or of clock must recompute.
     val date = nowDt.toLocalDate()
@@ -132,15 +163,60 @@ fun HomeScreen(vm: SkyViewModel, onOpenSettings: () -> Unit, onOpenMode: () -> U
     val config = s.toConfig()
     val anchors = remember(config, date, zone) { vm.anchors(s, date, zone) }
     val nowMinutes = nowDt.hour * 60.0 + nowDt.minute
-    val minutes = preview?.toDouble() ?: nowMinutes
+    val minutes = demoMinutes ?: preview?.toDouble() ?: nowMinutes
+    val isNow = demoMinutes == null && preview == null
     val palette = vm.palette
     val now = nowDt.toInstant()
-    val shownInstant = if (preview == null) now else SkySchedule.civilInstant(date, zone, minutes)
+    val shownInstant = if (isNow) now else SkySchedule.civilInstant(date, zone, minutes)
     val nowState = remember(s, now, zone) { vm.stateAt(s, now, zone) }
     val effective = remember(anchors, s.fixed) { SkySchedule.effectiveTimes(anchors, s.fixed) }
-    val options = s.renderOptions()
+    val options = remember(s.sunMoon, s.grain, s.stars) { s.renderOptions() }
 
-    fun launchPicker() = picker.launch(WallpaperActions.pickerIntent(context))
+    fun launchPicker() = WallpaperActions.openPicker(context) { picker.launch(it) }
+
+    /** A message at the bottom; with an action ("Undo", "See it") it stays longer and runs it on tap. */
+    fun show(notice: Notice) {
+        scope.launch {
+            shown = notice
+            sawItTrue = false
+            val result = snackbar.showSnackbar(
+                message = notice.message,
+                actionLabel = notice.actionLabel,
+                duration = if (notice.actionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) notice.onAction()
+        }
+    }
+
+    // "One day in ten seconds": the slider runs through the 24 hours by itself and stops on the real hour.
+    var demoJob by remember { mutableStateOf<Job?>(null) }
+    // Read again each time the screen comes back: the user may have changed the system setting meanwhile.
+    var canDemo by remember { mutableStateOf(animationsEnabled(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { canDemo = animationsEnabled(context) }
+    fun stopDemo() {
+        demoJob?.cancel()
+        demoJob = null
+        demoMinutes = null
+    }
+    fun playDay() {
+        if (!animationsEnabled(context)) return
+        demoJob?.cancel()
+        preview = null
+        demoJob = scope.launch {
+            playDayDemo(nowMinutes) { demoMinutes = it.coerceIn(0.0, 1439.0) }
+            // Only when it ran to the end: if the user took the slider or tapped "Back to now", that already decided.
+            demoMinutes = null
+        }
+    }
+    // The demo belongs to the card on screen: with the detail sheet open it must not keep running behind it.
+    LaunchedEffect(detailId) { if (detailId != null) stopDemo() }
+
+    // Coming from the welcome screen with the wallpaper just set: say where, once.
+    LaunchedEffect(welcome) {
+        val where = welcome ?: return@LaunchedEffect
+        vm.consumeWelcomeNotice()
+        show(welcomeNotice(resources, where, s.systemColorsFollow) { showLauncher(context) })
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -148,7 +224,7 @@ fun HomeScreen(vm: SkyViewModel, onOpenSettings: () -> Unit, onOpenMode: () -> U
             val title = @Composable { Text(stringResource(R.string.home_title)) }
             val actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
                 IconButton(onClick = onOpenSettings) {
-                    Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.action_settings))
+                    Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
                 }
             }
             if (short) TopAppBar(title = title, actions = actions, scrollBehavior = smallBar)
@@ -169,8 +245,23 @@ fun HomeScreen(vm: SkyViewModel, onOpenSettings: () -> Unit, onOpenMode: () -> U
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // Not set yet: the one thing to do comes first, above everything else.
+            if (!applied.any) {
+                item(span = { GridItemSpan(maxLineSpan) }) { AppliedRow(applied, onChange = ::launchPicker, wide = wide) }
+            }
+            if (s.fixed) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    PinnedStrip(
+                        skyName = vm.palette[s.fixedSkyId]?.let { skyName(it) } ?: s.fixedSkyId,
+                        onBack = { vm.update { it.backToAutomatic() } },
+                        wide = wide,
+                    )
+                }
+            }
             item(span = { GridItemSpan(maxLineSpan) }) {
-                val previewState = if (preview == null) nowState else remember(s, shownInstant, zone) {
+                // Scrolled out of the list the card leaves composition: stop the demo with it.
+                DisposableEffect(Unit) { onDispose { stopDemo() } }
+                val previewState = if (isNow) nowState else remember(s, shownInstant, zone) {
                     vm.stateAt(s, shownInstant, zone)
                 }
                 val moonEvent = rememberNextMoonEvent(shownInstant, s.latitude, s.longitude, options.sunMoon)
@@ -183,29 +274,48 @@ fun HomeScreen(vm: SkyViewModel, onOpenSettings: () -> Unit, onOpenMode: () -> U
                     zone = zone,
                     short = short,
                     moonEvent = moonEvent,
-                    autoPlace = if (s.placeAuto && s.schedule == ScheduleKind.SUN && !s.fixed) placeLabel(s) else null,
+                    autoPlace = if (s.schedule == ScheduleKind.SUN && !s.fixed) placeLabel(s) else null,
+                    placeIsAuto = s.placeAuto,
                     onChangePlace = onOpenSun,
-                    isNow = preview == null,
-                    onMinutes = { preview = it },
-                    onNow = { preview = null },
+                    isNow = isNow,
+                    demoRunning = demoMinutes != null,
+                    // In Pinned mode the sky never changes: nothing to watch.
+                    canDemo = canDemo && !s.fixed,
+                    onDemo = ::playDay,
+                    onMinutes = {
+                        stopDemo()
+                        preview = it
+                    },
+                    onNow = {
+                        stopDemo()
+                        preview = null
+                    },
                 )
             }
-            item(span = { GridItemSpan(maxLineSpan) }) { AppliedRow(applied, onChange = ::launchPicker, wide = wide) }
+            if (applied.any) {
+                item(span = { GridItemSpan(maxLineSpan) }) { AppliedRow(applied, onChange = ::launchPicker, wide = wide) }
+            }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 ModeRow(vm, s, onClick = onOpenMode)
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    stringResource(R.string.home_section_skies),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(start = 4.dp, top = 8.dp),
-                )
+                Column(Modifier.padding(start = 4.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(R.string.home_section_skies), style = MaterialTheme.typography.titleMedium)
+                    // Said once, here, so no tile has to explain what its time is. Pinned: the skies do not blend, so not said.
+                    if (!s.fixed) {
+                        Text(
+                            stringResource(R.string.home_skies_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
             items(palette.skies, key = { it.id }) { sky ->
                 val active = nowState.dominant.id == sky.id
                 SkyTile(
                     sky = sky,
-                    state = vm.fixedState(sky),
+                    state = remember(sky) { vm.fixedState(sky) },
                     options = options,
                     time = tileTime(sky, effective, s),
                     description = tileDescription(sky, effective, s, active),
@@ -225,7 +335,7 @@ fun HomeScreen(vm: SkyViewModel, onOpenSettings: () -> Unit, onOpenMode: () -> U
                 settings = s,
                 effectiveMinutes = effective[sky.id],
                 onDismiss = { detailId = null },
-                onMessage = { msg -> scope.launch { snackbar.showSnackbar(msg) } },
+                onMessage = ::show,
             )
         }
     }
@@ -279,6 +389,7 @@ private fun tileDescription(sky: Sky, effective: Map<String, Int>, s: AppSetting
     else stringResource(R.string.home_sky_desc_time, name, formatMinutes(m))
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PreviewCard(
     state: SkyState,
@@ -289,8 +400,12 @@ private fun PreviewCard(
     short: Boolean,
     moonEvent: MoonPhase.Event?,
     autoPlace: String?,
+    placeIsAuto: Boolean,
     onChangePlace: () -> Unit,
     isNow: Boolean,
+    demoRunning: Boolean,
+    canDemo: Boolean,
+    onDemo: () -> Unit,
     onMinutes: (Float) -> Unit,
     onNow: () -> Unit,
 ) {
@@ -312,10 +427,15 @@ private fun PreviewCard(
                 )
                 Column(Modifier.weight(1f)) {
                     Text(time, style = MaterialTheme.typography.displayMedium)
+                    val blending = state.a !== state.b
+                    val from = skyName(state.a)
+                    val to = skyName(state.b)
+                    val transitionDescription = if (blending) stringResource(R.string.sky_transition_cd, from, to) else name
                     // While two skies blend, say which; otherwise the sky's name.
                     Text(
-                        if (state.a !== state.b) "${skyName(state.a)} → ${skyName(state.b)}" else name,
+                        if (blending) "$from → $to" else name,
                         style = MaterialTheme.typography.titleMedium,
+                        modifier = if (blending) Modifier.clearAndSetSemantics { contentDescription = transitionDescription } else Modifier,
                     )
                     if (options.sunMoon) {
                         Text(
@@ -333,8 +453,8 @@ private fun PreviewCard(
                             )
                         }
                     }
-                    if (autoPlace != null) AutoPlaceLine(autoPlace, onChangePlace, Modifier.offset(x = (-8).dp))
-                    if (!isNow) {
+                    if (autoPlace != null) AutoPlaceLine(autoPlace, onChangePlace, Modifier.offset(x = (-8).dp), auto = placeIsAuto)
+                    if (!isNow && !demoRunning) {
                         Text(
                             stringResource(R.string.home_preview_hint, time),
                             style = MaterialTheme.typography.bodySmall,
@@ -345,25 +465,36 @@ private fun PreviewCard(
                 }
             }
             val slider = stringResource(R.string.home_preview_slider)
+            // While the day runs the hour changes every frame: TalkBack gets one steady state, then the hour again.
+            val sliderState = if (demoRunning) stringResource(R.string.home_watch_day) else time
             Slider(
                 value = minutes.toFloat().coerceIn(0f, 1439f),
                 onValueChange = onMinutes,
                 valueRange = 0f..1439f,
                 modifier = Modifier.semantics {
                     contentDescription = slider
-                    stateDescription = time
+                    stateDescription = sliderState
                 },
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                for (label in listOf("00", "06", "12", "18", "24")) {
-                    Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                for (mark in 0..1440 step 360) {
+                    Text(sliderTimeMark(mark), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            // Hidden until the slider moves: nothing to go back to before that.
-            AnimatedVisibility(visible = !isNow) {
-                FilledTonalButton(onClick = onNow, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Filled.Schedule, contentDescription = null)
-                    Text(stringResource(R.string.now), modifier = Modifier.padding(start = 8.dp))
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Not shown with the system animations off: there would be nothing to see.
+                if (canDemo) {
+                    TextButton(onClick = onDemo) {
+                        Icon(Icons.Filled.Replay, contentDescription = null)
+                        Text(stringResource(R.string.home_watch_day), modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+                // Hidden until the slider moves: nothing to go back to before that.
+                AnimatedVisibility(visible = !isNow) {
+                    FilledTonalButton(onClick = onNow) {
+                        Icon(Icons.Filled.Schedule, contentDescription = null)
+                        Text(stringResource(R.string.now), modifier = Modifier.padding(start = 8.dp))
+                    }
                 }
             }
         }
@@ -388,8 +519,10 @@ private fun moonLine(look: MoonLook): String {
 @Composable
 internal fun AppliedRow(applied: AppliedState, onChange: () -> Unit, wide: Boolean = false) {
     if (!applied.any) {
-        // Not applied (or not known): this row is the way in, so the button says what it does and there is no second one.
+        // Not applied (or not known): this row is the way in, so the button says what it does (the same words
+        // and icon as the welcome screen) and there is no second one.
         val title = if (applied.known) R.string.home_applied_none else R.string.home_applied_unknown
+        val hint = if (applied.known) R.string.home_applied_none_hint else R.string.home_applied_unknown_hint
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
             modifier = Modifier.fillMaxWidth(),
@@ -402,18 +535,16 @@ internal fun AppliedRow(applied: AppliedState, onChange: () -> Unit, wide: Boole
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Filled.Wallpaper, contentDescription = null)
-                    AppliedNoneText(title, Modifier.weight(1f))
-                    Button(onClick = onChange) { Text(stringResource(R.string.action_open_picker)) }
+                    AppliedNoneText(title, hint, Modifier.weight(1f))
+                    SetWallpaperButton(onChange)
                 }
             } else {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Wallpaper, contentDescription = null)
-                        AppliedNoneText(title)
+                        AppliedNoneText(title, hint)
                     }
-                    Button(onClick = onChange, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.action_open_picker))
-                    }
+                    SetWallpaperButton(onChange, Modifier.fillMaxWidth())
                 }
             }
         }
@@ -424,21 +555,86 @@ internal fun AppliedRow(applied: AppliedState, onChange: () -> Unit, wide: Boole
         applied.home -> R.string.home_applied_home
         else -> R.string.home_applied_lock
     }
-    ListItem(
-        modifier = Modifier.clip(MaterialTheme.shapes.large),
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        leadingContent = { Icon(Icons.Filled.Wallpaper, contentDescription = null) },
-        headlineContent = { Text(stringResource(headline)) },
-        trailingContent = { TextButton(onClick = onChange) { Text(stringResource(R.string.action_change)) } },
-    )
+    // Icon and words first, the action under them (aligned right): a long title never fights the button for width.
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        if (wide) {
+            Row(
+                Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Wallpaper, contentDescription = null)
+                Text(stringResource(headline), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                TextButton(onClick = onChange) { Text(stringResource(R.string.home_applied_change)) }
+            }
+        } else {
+            Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Wallpaper, contentDescription = null)
+                    Text(stringResource(headline), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                }
+                Box(Modifier.align(Alignment.End)) {
+                    TextButton(onClick = onChange) { Text(stringResource(R.string.home_applied_change)) }
+                }
+            }
+        }
+    }
 }
 
 @Composable
-private fun AppliedNoneText(title: Int, modifier: Modifier = Modifier) {
+private fun SetWallpaperButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Button(onClick = onClick, modifier = modifier) {
+        Icon(Icons.Filled.Wallpaper, contentDescription = null)
+        Text(stringResource(R.string.home_set_wallpaper), modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
+/** Mode Pinned, said on Home: the sky does not change on purpose, and one tap puts it back. */
+@Composable
+private fun PinnedStrip(skyName: String, onBack: () -> Unit, wide: Boolean) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        val text = @Composable { modifier: Modifier ->
+            Text(
+                stringResource(R.string.home_pinned_strip, skyName),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = modifier,
+            )
+        }
+        val button = @Composable {
+            TextButton(onClick = onBack) { Text(stringResource(R.string.home_pinned_back)) }
+        }
+        if (wide) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.PushPin, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                text(Modifier.weight(1f))
+                button()
+            }
+        } else {
+            Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.PushPin, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                    text(Modifier.weight(1f))
+                }
+                Box(Modifier.align(Alignment.End)) { button() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppliedNoneText(title: Int, hint: Int, modifier: Modifier = Modifier) {
     Column(modifier) {
         Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
         Text(
-            stringResource(R.string.home_applied_none_hint),
+            stringResource(hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -452,7 +648,7 @@ private fun ModeRow(vm: SkyViewModel, s: AppSettings, onClick: () -> Unit) {
     } else {
         val kind = when (s.schedule) {
             ScheduleKind.ORIGINAL -> stringResource(R.string.mode_schedule_original)
-            ScheduleKind.SUN -> stringResource(R.string.mode_schedule_sun)
+            ScheduleKind.SUN -> stringResource(R.string.sun_title)
             ScheduleKind.CUSTOM -> stringResource(R.string.mode_schedule_custom)
         }
         stringResource(R.string.home_mode_auto, kind)
@@ -461,7 +657,7 @@ private fun ModeRow(vm: SkyViewModel, s: AppSettings, onClick: () -> Unit) {
         modifier = Modifier.clip(MaterialTheme.shapes.large).clickable(onClick = onClick),
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         leadingContent = { Icon(Icons.Filled.Schedule, contentDescription = null) },
-        headlineContent = { Text(stringResource(R.string.home_mode_title)) },
+        headlineContent = { Text(stringResource(R.string.mode_title)) },
         supportingContent = { Text(summary) },
         trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
     )
@@ -492,4 +688,25 @@ private fun SkyTile(
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+/** "Done. Sky Hours is on your home screen." with, when it applies, what the system colors will do and a way to see it. */
+internal fun welcomeNotice(resources: Resources, where: AppliedState, followColors: Boolean, onSee: () -> Unit): Notice {
+    val base = when {
+        where.home && where.lock -> R.string.welcome_done_both
+        where.home -> R.string.welcome_done_home
+        else -> R.string.welcome_done_lock
+    }
+    val message = buildString {
+        append(resources.getString(base))
+        if (followColors) append(' ').append(resources.getString(R.string.welcome_done_colors))
+    }
+    // The lock screen cannot be opened from here: only the home screen gets "See it".
+    return if (where.home) Notice(message, resources.getString(R.string.welcome_see), onSee) else Notice(message)
+}
+
+/** The launcher: the app goes to the background and the user sees the home screen. */
+private fun showLauncher(context: Context) {
+    val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(home) }
 }

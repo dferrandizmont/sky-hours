@@ -1,1 +1,1 @@
--keep class es.skyhours.app.wallpaper.SkyWallpaperService { *; }
+# Android retains the wallpaper service declared in AndroidManifest.xml.

@@ -11,7 +11,7 @@
 [![Descargas](https://img.shields.io/github/downloads/dferrandizmont/sky-hours/total?label=descargas&color=A63D55)](https://github.com/dferrandizmont/sky-hours/releases)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Inv%C3%ADtame_a_un_caf%C3%A9-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/danielmfdev)
 
-Sky Hours es un fondo animado para Android que sigue el paso del día, desde la primera luz del alba hasta la medianoche. Diez cielos se funden mientras el sol y la luna recorren la pantalla. Para quien quiera un fondo tranquilo que cambie con las horas.
+Sky Hours es un fondo de pantalla animado para Android que pinta el cielo de cada hora: diez cielos en degradado, del alba a la medianoche, se funden mientras el sol y la luna recorren la pantalla. Amanece y anochece en tu móvil al ritmo del sol real de la ciudad que elijas.
 
 **Gratis · Sin anuncios · Sin cuenta · Funciona sin conexión · Código abierto**
 
@@ -21,23 +21,23 @@ Sky Hours es un fondo animado para Android que sigue el paso del día, desde la 
   <a href="https://github.com/dferrandizmont/sky-hours/releases/latest"><img src="https://img.shields.io/badge/Available_on-GitHub-181717?logo=github&amp;style=for-the-badge" alt="Disponible en GitHub"></a>
 </p>
 
-Solo para Android. Llegará a Google Play; por ahora, compílala desde el código fuente.
+Android 14 o posterior. Descarga el APK en GitHub; Google Play está en pruebas y llegará después.
 
 <details>
 <summary>Instala el APK desde GitHub</summary>
 
-Los APK se publicarán en la [página de versiones](https://github.com/dferrandizmont/sky-hours/releases) cuando estén disponibles. Todavía no hay ninguna versión. Cuando haya un APK, descárgalo en tu dispositivo Android y sigue las indicaciones del sistema para instalarlo.
+Descarga el APK de la [última versión](https://github.com/dferrandizmont/sky-hours/releases/latest), ábrelo en tu dispositivo Android y sigue las indicaciones del sistema. Desde la versión 1.0.1 lleva la firma de Google Play, por lo que podrás pasar a Play sin desinstalar cuando salga.
 
 </details>
 
 ## Capturas
 
 <p>
-  <a href="docs/readme/es/01-home.png"><img src="docs/readme/es/01-home.png" width="19%" alt="Inicio con la vista previa del cielo y el fondo ya aplicado"></a>
+  <a href="docs/readme/es/04-home.png"><img src="docs/readme/es/04-home.png" width="19%" alt="Inicio con la vista previa del cielo y el fondo ya aplicado"></a>
   <a href="docs/readme/es/02-sky-detail.png"><img src="docs/readme/es/02-sky-detail.png" width="19%" alt="Detalle del cielo y sus colores"></a>
   <a href="docs/readme/es/03-real-sun.png"><img src="docs/readme/es/03-real-sun.png" width="19%" alt="Sol real en Madrid: salida, puesta y mediodía solar"></a>
-  <a href="docs/readme/es/04-settings.png"><img src="docs/readme/es/04-settings.png" width="19%" alt="Ajustes del fondo"></a>
-  <a href="docs/readme/es/05-wallpaper.png"><img src="docs/readme/es/05-wallpaper.png" width="19%" alt="El fondo animado en la pantalla de inicio de Android"></a>
+  <a href="docs/readme/es/05-settings.png"><img src="docs/readme/es/05-settings.png" width="19%" alt="Ajustes del fondo"></a>
+  <a href="docs/readme/es/01-wallpaper.png"><img src="docs/readme/es/01-wallpaper.png" width="19%" alt="El fondo animado en la pantalla de inicio de Android"></a>
 </p>
 
 <details>
@@ -56,9 +56,9 @@ Pulsa una captura para ampliarla.
 ## Funciones
 
 - **Diez cielos cambiantes.** Los colores se funden a lo largo del día, desde el alba hasta la medianoche.
-- **Sol real.** Sigue el amanecer y el atardecer de una ciudad elegida automáticamente sin dar permiso de ubicación, o busca otra sin conexión.
+- **Sol real.** Sigue el amanecer y el atardecer de la ciudad que elijas sin dar permiso de ubicación; puedes buscarla sin conexión.
 - **Luna y estrellas.** La luna muestra su fase actual y las estrellas aparecen al oscurecer.
-- **Cuida la batería.** El fondo solo dibuja mientras se ve, como mucho cada tres minutos, salvo la transición opcional al desbloquear.
+- **Cuida la batería.** El redibujado periódico solo ocurre mientras se ve, como mucho una vez cada tres minutos. La transición opcional al desbloquear dura alrededor de un segundo.
 - **Imágenes estáticas.** Pon cualquier cielo como imagen en Inicio, Bloqueo o ambas pantallas.
 - **Colores del sistema.** Deja que los colores de Android sigan al cielo o mantenlos fijos.
 - **Sin internet.** El fondo y el buscador de ciudades funcionan en el dispositivo sin acceso a la red.
@@ -91,4 +91,4 @@ Se agradecen los informes de errores, las ideas y las traducciones. Cómo compil
 
 ## Licencia
 
-Código: [GPL-3.0](LICENSE), © 2026 Daniel Mont Ferrandiz. Los datos de ciudades proceden de [GeoNames](https://www.geonames.org/) y tienen licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Código: [GPL-3.0](LICENSE), © 2026 Daniel Mont Ferrandiz; consulta [NOTICE](NOTICE). Los datos de ciudades proceden de [GeoNames](https://www.geonames.org/) y tienen licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

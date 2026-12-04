@@ -12,6 +12,8 @@ import es.skyhours.app.sky.Sky
 import es.skyhours.app.sky.SkySchedule
 import es.skyhours.app.sky.SkyState
 import es.skyhours.app.wallpaper.AppliedState
+import es.skyhours.app.wallpaper.LiveEngines
+import es.skyhours.app.wallpaper.StaticImageResult
 import es.skyhours.app.wallpaper.WallpaperActions
 import java.time.Instant
 import java.time.LocalDate
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -34,19 +37,37 @@ class SkyViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Null until DataStore has answered (a few milliseconds): the UI shows nothing meanwhile. */
     val settings: StateFlow<AppSettings?> =
-        app.settings.flow.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        app.settings.flow.map { saved ->
+            saved.copy(fixedSkyId = palette.fixedSky(saved.fixedSkyId).id, lockSkyId = palette.fixedSky(saved.lockSkyId).id)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _applied = MutableStateFlow(AppliedState(home = false, lock = false))
     val applied: StateFlow<AppliedState> = _applied
     private val _lockApplying = MutableStateFlow(false)
     val lockApplying: StateFlow<Boolean> = _lockApplying
 
+    /** Where the wallpaper was just set from the welcome screen; Home says so once, then clears it. */
+    private val _welcomeNotice = MutableStateFlow<AppliedState?>(null)
+    val welcomeNotice: StateFlow<AppliedState?> = _welcomeNotice
+
     private val _cities = MutableStateFlow<CityIndex?>(null)
     val cities: StateFlow<CityIndex?> = _cities
     private var citiesLoading = false
 
+    init {
+        viewModelScope.launch { LiveEngines.changes.collect { refreshApplied() } }
+    }
+
     fun refreshApplied() {
         _applied.value = WallpaperActions.applied(app)
+    }
+
+    fun announceApplied(where: AppliedState) {
+        _welcomeNotice.value = where
+    }
+
+    fun consumeWelcomeNotice() {
+        _welcomeNotice.value = null
     }
 
     /** Place from the time zone while nobody has chosen one (see [es.skyhours.app.data.AutoPlace]). */
@@ -59,21 +80,51 @@ class SkyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun update(transform: (AppSettings) -> AppSettings) {
-        viewModelScope.launch { app.settings.update(transform) }
+    /** Counts every change of "automatic or pinned, and on which sky": an Undo is only valid while it has not moved. */
+    private val modeEpoch = java.util.concurrent.atomic.AtomicLong()
+
+    private fun AppSettings.changeOfMode(old: AppSettings): AppSettings {
+        if (fixed != old.fixed || fixedSkyId != old.fixedSkyId) modeEpoch.incrementAndGet()
+        return this
     }
 
-    fun applyLockStill(context: Context, s: AppSettings, skyId: String, onResult: (Boolean) -> Unit) {
-        if (!_lockApplying.compareAndSet(false, true)) return
-        val sky = palette[skyId] ?: palette.require(AppSettings.DEFAULT_FIXED_SKY)
+    fun update(transform: (AppSettings) -> AppSettings) {
+        viewModelScope.launch { app.settings.update { old -> transform(old).changeOfMode(old) } }
+    }
+
+    /** What "Always keep this sky" replaced, and which pin it was, so that its Undo can tell it is still the latest. */
+    class PinUndo internal constructor(internal val before: AppSettings, internal val epoch: Long)
+
+    /** Pins [skyId]; the previous state is read inside the same write, not from a copy the screen may have kept. */
+    suspend fun pin(skyId: String): PinUndo {
+        var before = AppSettings()
+        app.settings.update { old ->
+            before = old
+            old.pinned(skyId).changeOfMode(old)
+        }
+        return PinUndo(before, modeEpoch.get())
+    }
+
+    /** Undo of [pin]; does nothing if the mode has changed since (another pin, "Back to automatic", the Mode screen). */
+    fun undoPin(undo: PinUndo, skyId: String) {
         viewModelScope.launch {
-            val ok = try {
+            app.settings.update { old ->
+                if (modeEpoch.get() == undo.epoch) old.unpinned(undo.before, skyId).changeOfMode(old) else old
+            }
+        }
+    }
+
+    fun applyLockStill(context: Context, s: AppSettings, skyId: String, onResult: (StaticImageResult) -> Unit) {
+        if (!_lockApplying.compareAndSet(false, true)) return
+        val sky = palette.fixedSky(skyId)
+        viewModelScope.launch {
+            val result = try {
                 WallpaperActions.setLockImage(context, sky, s.renderOptions())
             } finally {
                 _lockApplying.value = false
             }
-            if (ok) refreshApplied()
-            onResult(ok)
+            if (result.imageApplied) refreshApplied()
+            onResult(result)
         }
     }
 
@@ -96,8 +147,6 @@ class SkyViewModel(application: Application) : AndroidViewModel(application) {
     /** The sky at a real instant: what the wallpaper itself shows. */
     fun stateAt(s: AppSettings, instant: Instant, zone: ZoneId = ZoneId.systemDefault()): SkyState =
         SkySchedule.resolveAt(palette, celestial, s.toConfig(), instant, zone)
-
-    fun stateNow(s: AppSettings): SkyState = stateAt(s, Instant.now())
 
     fun fixedState(sky: Sky): SkyState = SkySchedule.fixedState(celestial, sky)
 }

@@ -1,7 +1,8 @@
 """Generate the ten sky_hours wallpapers (gradient + optional sun/moon) and a contact sheet.
 
-Gradient: 4 stops from sky-hours.json (0/33/67/100 %, top to bottom), interpolated in
-linear light in float32. Stars (night skies only): the fixed field of celestial.json "stars". Sun: soft disc + gaussian halo from celestial.json. Moon: the same
+Gradient: a monotone cubic through 4 stops from sky-hours.json (0/33/67/100 %, top to bottom)
+in linear light, sampled at the same 64 positions as Android. Stars (night skies only):
+the fixed field of celestial.json "stars". Sun: soft disc + gaussian halo from celestial.json. Moon: the same
 halo scaled by the lit fraction, faint earthshine on the whole disc and the lit part cut by
 the terminator ellipse (always the waxing crescent of celestial.json "moon_phase" here).
 Output: 8-bit sRGB PNG (no alpha) with fine monochrome gaussian grain that also acts
@@ -16,6 +17,9 @@ from PIL import Image, ImageCms, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+PALETTE = ROOT / "app" / "src" / "main" / "assets" / "sky-hours.json"
+OUTPUT = HERE / "output"
+GRADIENT_SAMPLES = 64
 NEW_MOON_ILLUMINATION = 0.03
 
 
@@ -33,13 +37,49 @@ def lin_to_srgb(c):
     return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
 
 
+def _stop_positions(stops):
+    error = "Palette stops must be four finite, strictly increasing positions"
+    try:
+        positions = np.asarray(stops, dtype=np.float64) / 100.0
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(error) from exc
+    if (positions.shape != (4,) or not np.isfinite(positions).all()
+            or not (positions[1:] > positions[:-1]).all()):
+        raise ValueError(error)
+    return positions
+
+
+def _monotone_cubic(stops, values, positions):
+    """Monotone Hermite interpolation per channel, as in SkyRenderer.buildStrip."""
+    widths = np.diff(stops)
+    slopes = np.diff(values, axis=0) / widths[:, None]
+    tangents = np.zeros_like(values)
+    tangents[0], tangents[-1] = slopes[0], slopes[-1]
+    for i in range(1, len(stops) - 1):
+        w1 = 2 * widths[i] + widths[i - 1]
+        w2 = widths[i] + 2 * widths[i - 1]
+        left, right = slopes[i - 1], slopes[i]
+        same_sign = left * right > 0
+        tangents[i, same_sign] = (w1 + w2) / (w1 / left[same_sign] + w2 / right[same_sign])
+
+    seg = np.clip(np.searchsorted(stops, positions, side="left") - 1, 0, len(widths) - 1)
+    u = np.clip((positions - stops[seg]) / widths[seg], 0, 1)[:, None]
+    start, end = values[seg], values[seg + 1]
+    blend = u * u * (3 - 2 * u)
+    tangent_scale = widths[seg, None] * u * (1 - u)
+    curve = start + blend * (end - start) + tangent_scale * ((1 - u) * tangents[seg] - u * tangents[seg + 1])
+    return np.clip(curve, np.minimum(start, end), np.maximum(start, end))
+
+
 def gradient(colors, stops, h, w):
     """Vertical gradient (angle 180) as float32 sRGB (h, w, 3) in 0..1."""
+    st = _stop_positions(stops)
     t = (np.arange(h, dtype=np.float64) + 0.5) / h
     lin = srgb_to_lin(np.stack([hex_rgb(c) for c in colors]))
-    st = np.array(stops, np.float64) / 100.0
-    col = np.stack([np.interp(t, st, lin[:, k]) for k in range(3)], 1)
-    col = lin_to_srgb(col).astype(np.float32)
+    samples = np.linspace(0, 1, GRADIENT_SAMPLES)
+    strip = lin_to_srgb(_monotone_cubic(st, lin, samples))
+    # Match the shader's interpolation in sRGB between the 64 samples.
+    col = np.stack([np.interp(t, samples, channel) for channel in strip.T], axis=1).astype(np.float32)
     return np.broadcast_to(col[:, None, :], (h, w, 3)).copy()
 
 
@@ -242,9 +282,9 @@ def contact_sheet(files, skies, path, width=2400, cols=5):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--size", default="1280x2856", help="WxH in pixels (default 1280x2856, Pixel 10 Pro)")
-    ap.add_argument("--palette", default=str(ROOT / "app" / "src" / "main" / "assets" / "sky-hours.json"))
+    ap.add_argument("--palette", default=str(PALETTE))
     ap.add_argument("--celestial", default=str(HERE / "celestial.json"))
-    ap.add_argument("--out", default=str(HERE / "output"))
+    ap.add_argument("--out", default=str(OUTPUT))
     ap.add_argument("--grain", type=float, default=1.2, help="grain sigma in 8-bit levels (default 1.2)")
     ap.add_argument("--seed", type=int, default=20261204)
     ap.add_argument("--only", help="comma-separated sky ids (e.g. sky-1204) to render")
@@ -254,6 +294,10 @@ def main():
 
     w, h = (int(v) for v in a.size.lower().split("x"))
     pal = json.loads(Path(a.palette).read_text(encoding="utf-8"))
+    try:
+        _stop_positions(pal.get("stops"))
+    except ValueError as exc:
+        ap.error(f"{a.palette}: {exc}")
     cel = json.loads(Path(a.celestial).read_text(encoding="utf-8"))
     out = Path(a.out)
     icc = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()

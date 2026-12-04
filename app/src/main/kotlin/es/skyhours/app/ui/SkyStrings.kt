@@ -2,8 +2,11 @@ package es.skyhours.app.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import es.skyhours.app.R
+import es.skyhours.app.data.AppSettings
+import es.skyhours.app.data.localizeCityLabel
 import es.skyhours.app.sky.Sky
 
 @StringRes
@@ -25,13 +28,10 @@ private fun nameRes(id: String): Int? = when (id) {
 @Composable
 fun skyName(sky: Sky): String = nameRes(sky.id)?.let { stringResource(it) } ?: sky.name
 
-fun skyName(context: android.content.Context, sky: Sky): String =
-    nameRes(sky.id)?.let { context.getString(it) } ?: sky.name
-
-/** Name of the chosen place, or null when none: "My location" is translated here, not stored. */
+/** Localizes the chosen place using the app's current language. */
 @Composable
-fun placeLabel(s: es.skyhours.app.data.AppSettings): String? = when (s.placeName) {
+fun placeLabel(s: AppSettings): String? = when (val label = s.placeName) {
     null -> null
-    es.skyhours.app.data.AppSettings.PLACE_MINE -> stringResource(es.skyhours.app.R.string.sun_place_mine)
-    else -> s.placeName
+    AppSettings.PLACE_MINE -> stringResource(R.string.sun_place_mine)
+    else -> localizeCityLabel(label, LocalConfiguration.current.locales[0])
 }

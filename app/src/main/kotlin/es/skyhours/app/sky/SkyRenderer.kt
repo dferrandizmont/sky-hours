@@ -6,12 +6,16 @@ import android.graphics.BlendMode
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorSpace
 import android.graphics.ComposeShader
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
+import androidx.core.graphics.blue
+import androidx.core.graphics.green
+import androidx.core.graphics.red
 import java.util.Random
 import kotlin.math.abs
 import kotlin.math.cos
@@ -40,15 +44,19 @@ class RenderOptions(
  * Everything that does not depend on the frame is built once: the gradient positions, the
  * sun/moon colour tables, the grain shader and the colour strips of the skies already drawn.
  * [draw] may be called from several threads at once (engine, previews, image export): the caches
- * are immutable once published and the paints are per call.
+ * are immutable once published, strip construction protects its scratch arrays, and the paints
+ * are per call.
  *
  * @param stops positions (0..1) of the four colour stops, from the palette.
  */
 class SkyRenderer(private val celestial: Celestial, stops: FloatArray = DEFAULT_STOPS) {
-    private val stopPositions = stops.copyOf()
+    private val stopPositions = stops.copyOf().also(::requireSkyStopPositions)
+    private val widths = FloatArray(SKY_STOP_COUNT - 1) { stopPositions[it + 1] - stopPositions[it] }
+    private val stripScratch = StripScratch()
     private val sunProfile = bodyProfile(celestial.sun, celestial)
     private val moonHaloProfile = bodyProfile(celestial.moon, celestial, haloOnly = true)
     private val samplePositions = FloatArray(SAMPLES) { it / (SAMPLES - 1f) }
+    private val stripColorSpace = ColorSpace.get(ColorSpace.Named.EXTENDED_SRGB)
 
     /** Colour strips (64 float colours) of recent skies: fixed skies and idle frames reuse them. */
     private val strips = object : LinkedHashMap<StripKey, LongArray>(16, 0.75f, true) {
@@ -58,16 +66,13 @@ class SkyRenderer(private val celestial: Celestial, stops: FloatArray = DEFAULT_
     @Volatile
     private var noiseCache: Pair<Float, Shader>? = null
 
-    init {
-        require(stopPositions.size == STOPS) { "the palette needs $STOPS stops" }
-    }
-
     /** Builds the grain tile now. Call it off the main thread (the first frame then does not pay for it). */
     fun warmUp() {
         GrainTile.bitmap
     }
 
     fun draw(canvas: Canvas, width: Float, height: Float, state: SkyState, options: RenderOptions = RenderOptions()) {
+        if (width <= 0f || height <= 0f) return
         drawSky(canvas, width, height, state, options)
         if (options.stars && state.starsOpacity > MIN_LAYER_OPACITY) drawStars(canvas, width, height, state)
         if (!options.sunMoon) return
@@ -84,7 +89,7 @@ class SkyRenderer(private val celestial: Celestial, stops: FloatArray = DEFAULT_
      * [from] melting into [to]: [to] drawn over [from] with [progress] as its opacity. The unlock
      * fade uses it (~60 times a second for one second); at 0 and 1 it is just one sky.
      */
-    fun drawCrossfade(canvas: Canvas, width: Float, height: Float, from: SkyState, to: SkyState, progress: Float, options: RenderOptions = RenderOptions()) {
+    internal fun drawCrossfade(canvas: Canvas, width: Float, height: Float, from: SkyState, to: SkyState, progress: Float, options: RenderOptions = RenderOptions()) {
         drawCrossfade(canvas, width, height, progress,
             from = { draw(canvas, width, height, from, options) },
             to = { draw(canvas, width, height, to, options) },
@@ -114,20 +119,61 @@ class SkyRenderer(private val celestial: Celestial, stops: FloatArray = DEFAULT_
         return built
     }
 
-    private fun buildStrip(stops: FloatArray, shift: Float): LongArray {
-        val lin = Array(STOPS) { ColorMath.srgbToLinear3(stops, it) }
+    private class StripScratch {
+        val linear = Array(SKY_STOP_COUNT) { FloatArray(3) }
+        val slopes = Array(SKY_STOP_COUNT - 1) { FloatArray(3) }
+        val tangents = Array(SKY_STOP_COUNT) { i ->
+            when (i) {
+                0 -> slopes.first()
+                SKY_STOP_COUNT - 1 -> slopes.last()
+                else -> FloatArray(3)
+            }
+        }
+    }
+
+    private fun buildStrip(stops: FloatArray, shift: Float): LongArray = synchronized(stripScratch) {
+        val lin = stripScratch.linear
+        val slopes = stripScratch.slopes
+        val tangents = stripScratch.tangents
+        for (i in lin.indices) for (c in 0..2) {
+            lin[i][c] = ColorMath.srgbToLinear(stops[i * 3 + c])
+        }
+        for (i in slopes.indices) for (c in 0..2) {
+            slopes[i][c] = (lin[i + 1][c] - lin[i][c]) / widths[i]
+        }
+        // Weighted harmonic mean of neighbouring secants. Flat intervals and local extrema
+        // need zero tangent so the Hermite curve stays monotone within each segment.
+        for (i in 1 until SKY_STOP_COUNT - 1) {
+            val w1 = 2f * widths[i] + widths[i - 1]
+            val w2 = widths[i] + 2f * widths[i - 1]
+            for (c in 0..2) {
+                val left = slopes[i - 1][c]
+                val right = slopes[i][c]
+                tangents[i][c] = if (left * right > 0f) (w1 + w2) / (w1 / left + w2 / right) else 0f
+            }
+        }
+
         val colors = LongArray(SAMPLES)
+        var segment = 0
         for (i in 0 until SAMPLES) {
             val t = samplePositions[i]
-            var seg = 0
-            while (seg < STOPS - 2 && t > stopPositions[seg + 1]) seg++
-            val f = ((t - stopPositions[seg]) / (stopPositions[seg + 1] - stopPositions[seg])).coerceIn(0f, 1f)
-            val r = ColorMath.linearToSrgb(lin[seg][0] + (lin[seg + 1][0] - lin[seg][0]) * f) - shift
-            val g = ColorMath.linearToSrgb(lin[seg][1] + (lin[seg + 1][1] - lin[seg][1]) * f) - shift
-            val b = ColorMath.linearToSrgb(lin[seg][2] + (lin[seg + 1][2] - lin[seg][2]) * f) - shift
-            colors[i] = Color.pack(r.coerceIn(0f, 1f), g.coerceIn(0f, 1f), b.coerceIn(0f, 1f))
+            while (segment < SKY_STOP_COUNT - 2 && t > stopPositions[segment + 1]) segment++
+            val seg = segment
+            val u = ((t - stopPositions[seg]) / widths[seg]).coerceIn(0f, 1f)
+            val blend = u * u * (3f - 2f * u)
+            val tangentScale = widths[seg] * u * (1f - u)
+            fun channel(c: Int): Float {
+                val start = lin[seg][c]
+                val end = lin[seg + 1][c]
+                val value = start + blend * (end - start) +
+                    tangentScale * ((1f - u) * tangents[seg][c] - u * tangents[seg + 1][c])
+                return (ColorMath.linearToSrgb(value.coerceIn(minOf(start, end), maxOf(start, end))) - shift)
+                    .coerceIn(0f, 1f)
+            }
+            // Extended sRGB packs half-floats, preserving the strip before dithering.
+            colors[i] = Color.pack(channel(0), channel(1), channel(2), 1f, stripColorSpace)
         }
-        return colors
+        colors
     }
 
     /** tile * amp, the signed-noise part of the shader; it only depends on the amplitude. */
@@ -161,9 +207,9 @@ class SkyRenderer(private val celestial: Celestial, stops: FloatArray = DEFAULT_
         val st = celestial.stars
         val strip = strip(state, 0f)
         val lum = FloatArray(SAMPLES) { i ->
-            0.2126f * ColorMath.srgbToLinear(Color.red(strip[i])) +
-                0.7152f * ColorMath.srgbToLinear(Color.green(strip[i])) +
-                0.0722f * ColorMath.srgbToLinear(Color.blue(strip[i]))
+            0.2126f * ColorMath.srgbToLinear(strip[i].red) +
+                0.7152f * ColorMath.srgbToLinear(strip[i].green) +
+                0.0722f * ColorMath.srgbToLinear(strip[i].blue)
         }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val red = ColorMath.red(st.color)
@@ -265,7 +311,6 @@ class SkyRenderer(private val celestial: Celestial, stops: FloatArray = DEFAULT_
 
     private companion object {
         const val SAMPLES = 64
-        const val STOPS = 4
         const val REACH = 14f
         const val MAX_STRIPS = 32
         const val TERMINATOR_STEPS = 96
@@ -302,9 +347,6 @@ class SkyRenderer(private val celestial: Celestial, stops: FloatArray = DEFAULT_
         }
     }
 }
-
-private fun ColorMath.srgbToLinear3(stops: FloatArray, i: Int) =
-    floatArrayOf(srgbToLinear(stops[i * 3]), srgbToLinear(stops[i * 3 + 1]), srgbToLinear(stops[i * 3 + 2]))
 
 /** 256 x 256 gaussian noise (sigma = 1/8 of the range, clipped at +-4 sigma), fixed seed. */
 internal object GrainTile {

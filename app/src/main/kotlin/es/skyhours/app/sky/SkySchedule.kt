@@ -190,7 +190,7 @@ object SkySchedule {
 
     fun anchors(palette: SkyPalette, config: ScheduleConfig, date: LocalDate, zone: ZoneId): List<Anchor> {
         val mode = config.mode
-        if (mode is SkyMode.Fixed) return listOf(Anchor(palette.require(mode.skyId), 0.0))
+        if (mode is SkyMode.Fixed) return listOf(Anchor(palette.fixedSky(mode.skyId), 0.0))
         return when ((mode as SkyMode.Auto).kind) {
             ScheduleKind.ORIGINAL -> originalAnchors(palette)
             ScheduleKind.CUSTOM -> customAnchors(palette, config.customMinutes)
@@ -232,7 +232,7 @@ object SkySchedule {
         var moonWeight = 0f
         if (a.id == celestial.moonSkyId) moonWeight += 1f - mix
         if (b.id == celestial.moonSkyId) moonWeight += mix
-        val moon = ColorMath.smoothstep(0f, 1f, moonWeight.coerceIn(0f, 1f))
+        val moon = ColorMath.smoothstep(0f, 0.35f, moonWeight.coerceIn(0f, 1f))
         return SkyState(
             a, b, mix, elevation, sun, moon,
             MoonLook(celestial.moonStaticIllumination, waxing = true, north = true),
@@ -298,7 +298,7 @@ object SkySchedule {
     }
 
     /** One-stop helper: state for [config] at [minutes] (civil time of day) of [date]. */
-    fun resolve(
+    internal fun resolve(
         palette: SkyPalette,
         celestial: Celestial,
         config: ScheduleConfig,

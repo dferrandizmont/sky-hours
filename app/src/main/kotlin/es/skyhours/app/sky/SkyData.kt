@@ -1,6 +1,17 @@
 package es.skyhours.app.sky
 
+import java.text.DateFormatSymbols
+import java.util.Locale
 import org.json.JSONObject
+
+internal const val SKY_STOP_COUNT = 4
+private const val INVALID_STOP_POSITIONS = "Palette stops must be four finite, strictly increasing positions"
+
+internal fun requireSkyStopPositions(stops: FloatArray) {
+    require(stops.size == SKY_STOP_COUNT && stops.indices.all { i ->
+        stops[i].isFinite() && (i == 0 || stops[i] > stops[i - 1])
+    }) { INVALID_STOP_POSITIONS }
+}
 
 /** One of the ten skies of the palette (sky-hours.json). Colours are 0xFFRRGGBB, top to bottom. */
 class Sky(
@@ -24,6 +35,9 @@ class SkyPalette(val skies: List<Sky>, val stops: FloatArray) {
 
     fun require(id: String): Sky = byId[id] ?: error("Unknown sky $id")
 
+    internal fun fixedSky(id: String): Sky =
+        byId[id] ?: byId[es.skyhours.app.data.AppSettings.DEFAULT_FIXED_SKY] ?: skies.last()
+
     fun byOrder(order: Int): Sky = skies.first { it.order == order }
 
     /** The sky whose original time is [fraction] of the way (0..1) between two skies. */
@@ -36,8 +50,9 @@ class SkyPalette(val skies: List<Sky>, val stops: FloatArray) {
     companion object {
         fun parse(json: String): SkyPalette {
             val root = JSONObject(json)
-            val stopsJson = root.getJSONArray("stops")
-            val stops = FloatArray(stopsJson.length()) { stopsJson.getDouble(it).toFloat() / 100f }
+            val stopsJson = requireNotNull(root.optJSONArray("stops")) { INVALID_STOP_POSITIONS }
+            val stops = FloatArray(stopsJson.length()) { stopsJson.optDouble(it).toFloat() / 100f }
+            requireSkyStopPositions(stops)
             val arr = root.getJSONArray("skies")
             val skies = (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
@@ -184,7 +199,10 @@ class Stars(
 
 fun parseHex(hex: String): Int = (0xFF000000L or hex.trimStart('#').toLong(16)).toInt()
 
-fun formatMinutes(minutes: Int): String {
-    val m = ((minutes % 1440) + 1440) % 1440
-    return "%02d:%02d".format(m / 60, m % 60)
+internal fun formatMinutes(minutes: Int, is24Hour: Boolean = true, locale: Locale = Locale.getDefault()): String {
+    val m = minutes.mod(1440)
+    if (is24Hour) return String.format(Locale.ROOT, "%02d:%02d", m / 60, m % 60)
+    val hour = m / 60
+    val marker = DateFormatSymbols.getInstance(locale).amPmStrings[hour / 12]
+    return String.format(Locale.ROOT, "%d:%02d", (hour + 11) % 12 + 1, m % 60) + " " + marker
 }

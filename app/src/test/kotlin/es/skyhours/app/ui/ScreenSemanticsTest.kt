@@ -2,6 +2,7 @@ package es.skyhours.app.ui
 
 import android.app.Application
 import android.os.Looper
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Slider
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import es.skyhours.app.R
 import es.skyhours.app.SkyHoursApp
@@ -81,8 +83,8 @@ class ScreenSemanticsTest {
     @Test fun unappliedHomeOffersThePickerOnceAndNoDuplicateButton() {
         configure()
         show { HomeScreen(it, {}, {}, {}) }
-        rule.onNodeWithText(str(R.string.action_open_picker)).assertIsDisplayed()
-        rule.onAllNodes(hasText(str(R.string.home_set_wallpaper))).assertCountEquals(0)
+        rule.onNodeWithText(str(R.string.home_set_wallpaper)).assertIsDisplayed()
+        rule.onAllNodes(hasText(str(R.string.home_set_wallpaper))).assertCountEquals(1)
     }
 
     @Test fun nowButtonAppearsOnlyAfterTheSliderMoves() {
@@ -123,22 +125,53 @@ class ScreenSemanticsTest {
         assertEquals(LockMode.ANIMATED, runBlocking { app.settings.flow.first().lockMode })
     }
 
+    @Test fun resumingUpdatesTheClockFormatWithTheTimePickerOpen() {
+        configure()
+        val resolver = rule.activity.contentResolver
+        val preference = Settings.System.TIME_12_24
+        val previous = Settings.System.getString(resolver, preference)
+        try {
+            Settings.System.putString(resolver, preference, "12")
+            show { ProvideClockFormat { CustomScreen(it) {} } }
+            val skyName = str(R.string.sky_1822)
+            rule.onNodeWithText(skyName).performClick()
+            rule.onNodeWithText("PM").assertIsDisplayed()
+
+            rule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+            Settings.System.putString(resolver, preference, "24")
+            rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+
+            rule.onNodeWithText(rule.activity.getString(R.string.custom_time_dialog_title, skyName)).assertIsDisplayed()
+            rule.onAllNodes(hasText("PM")).assertCountEquals(0)
+            rule.onNodeWithText(str(R.string.action_cancel)).performClick()
+            rule.onNodeWithText("18:22").assertIsDisplayed()
+        } finally {
+            Settings.System.putString(resolver, preference, previous)
+        }
+    }
+
     @Test fun skyDetailsDistinguishPinnedOtherFixedAndSkippedSkies() {
         configure()
         val sky = app.palette.require("sky-2330")
         val details = mutableStateOf(AppSettings(fixed = true, fixedSkyId = sky.id))
-        show { SkyDetailBody(it, sky, details.value, null, {}, {}) }
+        show { SkyDetailBody(it, sky, details.value, null, {}) }
         val pinned = str(R.string.detail_sky_pinned)
         val skipped = str(R.string.skipped_today)
-        val original = rule.activity.getString(R.string.detail_time_original, formatMinutes(sky.minutes))
+        val why = str(R.string.detail_skipped_why)
+        val original = rule.activity.run {
+            val is24Hour = android.text.format.DateFormat.is24HourFormat(this)
+            getString(R.string.detail_time_original, formatMinutes(sky.minutes, is24Hour, resources.configuration.locales[0]))
+        }
+        // "Original time" is only for who changed the times (Custom): not on the fixed or real-sun schedules.
         rule.onNodeWithText(pinned).assertIsDisplayed()
-        rule.onNodeWithText(original).assertIsDisplayed()
-        rule.onAllNodes(hasText(skipped)).assertCountEquals(0)
+        rule.onAllNodes(hasText(skipped).or(hasText(original))).assertCountEquals(0)
         rule.runOnIdle { details.value = details.value.copy(fixedSkyId = "sky-1204") }
-        rule.onNodeWithText(original).assertIsDisplayed()
-        rule.onAllNodes(hasText(pinned).or(hasText(skipped))).assertCountEquals(0)
+        rule.onAllNodes(hasText(pinned).or(hasText(skipped)).or(hasText(original))).assertCountEquals(0)
         rule.runOnIdle { details.value = details.value.copy(fixed = false, schedule = ScheduleKind.SUN) }
         rule.onNodeWithText(skipped).assertIsDisplayed()
+        rule.onNodeWithText(why).assertIsDisplayed()
+        rule.onAllNodes(hasText(original)).assertCountEquals(0)
+        rule.runOnIdle { details.value = details.value.copy(schedule = ScheduleKind.CUSTOM) }
         rule.onNodeWithText(original).assertIsDisplayed()
     }
 

@@ -2,6 +2,8 @@ package es.skyhours.app.wallpaper
 
 import android.app.Application
 import android.app.WallpaperManager
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
@@ -47,12 +49,21 @@ class WallpaperActionsTest {
     private fun export(target: Target, setter: (Bitmap, Int) -> Int) =
         runBlocking { WallpaperActions.setStaticImage(app, state, RenderOptions(), target, setter) }
 
+    @Test fun theGenericPickerOpensIfTheLivePreviewIsUnavailable() {
+        val actions = mutableListOf<String?>()
+        WallpaperActions.openPicker(app) { intent ->
+            actions += intent.action
+            if (intent.action == WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER) throw ActivityNotFoundException()
+        }
+        assertEquals(listOf(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER, Intent.ACTION_SET_WALLPAPER), actions)
+    }
+
     @Test fun aZeroIdIsAFailure() {
-        assertFalse(export(Target.HOME) { _, _ -> 0 })
+        assertEquals(StaticImageResult.FAILED, export(Target.HOME) { _, _ -> 0 })
     }
 
     @Test fun aPositiveIdIsSuccess() {
-        assertTrue(export(Target.HOME) { _, _ -> 7 })
+        assertEquals(StaticImageResult.APPLIED, export(Target.HOME) { _, _ -> 7 })
     }
 
     @Test fun eachTargetPassesItsOwnFlags() {
@@ -69,8 +80,17 @@ class WallpaperActionsTest {
         assertTrue(size.first > 100 && size.second > size.first)
     }
 
+    @Test
+    @Config(qualifiers = "w915dp-h412dp-land-xxhdpi")
+    fun anImageForALandscapePhoneIsPortrait() {
+        assertEquals(StaticImageResult.APPLIED, export(Target.HOME) { image, _ ->
+            assertTrue(image.height > image.width)
+            1
+        })
+    }
+
     @Test fun anExceptionIsAFailure() {
-        assertFalse(export(Target.LOCK) { _, _ -> throw IllegalStateException("boom") })
+        assertEquals(StaticImageResult.FAILED, export(Target.LOCK) { _, _ -> throw IllegalStateException("boom") })
     }
 
     @Test fun cancellationPropagatesInsteadOfBeingReportedAsFailure() {
@@ -81,18 +101,28 @@ class WallpaperActionsTest {
         runBlocking {
             val original = app.settings.update { it.copy(lockMode = LockMode.ANIMATED, lockSkyId = "sky-2330") }
             val sky = app.palette.require("sky-1204")
-            assertFalse(WallpaperActions.setLockImage(app, sky, RenderOptions(grain = false)) { _, flags ->
+            assertEquals(StaticImageResult.FAILED, WallpaperActions.setLockImage(app, sky, RenderOptions(grain = false)) { _, flags ->
                 assertEquals(WallpaperManager.FLAG_LOCK, flags)
                 0
             })
             assertEquals(original, app.settings.flow.first())
-            assertTrue(WallpaperActions.setLockImage(app, sky, RenderOptions(grain = false)) { _, _ ->
+            assertEquals(StaticImageResult.APPLIED, WallpaperActions.setLockImage(app, sky, RenderOptions(grain = false)) { _, _ ->
                 assertEquals(original, runBlocking { app.settings.flow.first() })
                 1
             })
             val saved = app.settings.flow.first()
             assertEquals(LockMode.STATIC, saved.lockMode)
             assertEquals(sky.id, saved.lockSkyId)
+        }
+    }
+
+    @Test fun settingBothScreensFromTheDetailUpdatesTheLockChoice() {
+        runBlocking {
+            app.settings.update { it.copy(lockMode = LockMode.NONE, lockSkyId = "sky-2330") }
+            assertEquals(StaticImageResult.APPLIED, export(Target.BOTH) { _, _ -> 1 })
+            val saved = app.settings.flow.first()
+            assertEquals(LockMode.STATIC, saved.lockMode)
+            assertEquals(state.dominant.id, saved.lockSkyId)
         }
     }
 

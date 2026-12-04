@@ -83,20 +83,20 @@ class ColorMathTest {
         assertTrue("chroma ${ColorMath.chroma(packed)}", ColorMath.chroma(packed) > 0.1f)
     }
 
-    @Test fun theBlueToWarmStepsOfThePaletteAreStraightLines() {
-        // High Noon -> Afternoon Gold (lower stops) and Afternoon Gold -> Golden Hour (top stop)
-        // would go through green on the hue path (blue 250 deg to yellow 85 deg).
-        for ((from, to, stop) in listOf(Triple("sky-1204", "sky-1540", 2), Triple("sky-1204", "sky-1540", 3), Triple("sky-1540", "sky-1755", 0))) {
-            val a = palette.require(from).colors[stop]
-            val b = palette.require(to).colors[stop]
-            assertTrue("$from to $to stop $stop should not follow the hue path", !ColorMath.usesHuePath(a, b))
-        }
+    @Test fun paletteTransitionsUseTheExpectedHuePaths() {
+        val noon = palette.require("sky-1204").colors
+        val afternoon = palette.require("sky-1540").colors
+        val goldenHour = palette.require("sky-1755").colors
+        fun huePaths(from: IntArray, to: IntArray) =
+            from.indices.map { ColorMath.usesHuePath(from[it], to[it]) }
+
+        assertEquals("High Noon to Afternoon Gold", listOf(true, true, false, false), huePaths(noon, afternoon))
+        assertEquals("Afternoon Gold to Golden Hour", listOf(false, false, true, true), huePaths(afternoon, goldenHour))
         // Yellow into purple keeps the hue path (orange, red, pink).
         assertTrue(ColorMath.usesHuePath(argb("#FFD84A"), argb("#6A3FA0")))
         // Golden Hour -> Sunset Fire (the 18:13 case) keeps it on every stop.
-        val gh = palette.require("sky-1755").colors
-        val sf = palette.require("sky-1822").colors
-        for (k in gh.indices) assertTrue("stop $k", ColorMath.usesHuePath(gh[k], sf[k]))
+        val sunset = palette.require("sky-1822").colors
+        assertTrue(huePaths(goldenHour, sunset).all { it })
     }
 
     @Test fun noPaletteStepShowsAGreenBand() {

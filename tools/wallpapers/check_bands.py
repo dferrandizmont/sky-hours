@@ -27,8 +27,8 @@ def longest_run(col):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dir", default=str(mw.DESIGN / "wallpapers" / "pixel10pro"))
-    ap.add_argument("--palette", default=str(mw.DESIGN / "sky-hours.json"))
+    ap.add_argument("--dir", default=str(mw.OUTPUT))
+    ap.add_argument("--palette", default=str(mw.PALETTE))
     ap.add_argument("--celestial", default=str(mw.HERE / "celestial.json"))
     ap.add_argument("--zoom-dir", default=None)
     a = ap.parse_args()

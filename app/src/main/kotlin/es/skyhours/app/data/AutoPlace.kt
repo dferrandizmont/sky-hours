@@ -41,7 +41,7 @@ object AutoPlace {
     }
 
     private fun AppSettings.withAutoPlace(city: City, zoneId: String) = copy(
-        latitude = city.latitude, longitude = city.longitude, placeName = city.label,
+        latitude = city.latitude, longitude = city.longitude, placeName = city.storageLabel,
         placeAuto = true, placeZone = zoneId,
     )
 

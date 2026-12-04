@@ -77,8 +77,13 @@ class RedrawLoopTest {
         f.results.addAll(List(20) { false })
         f.loop.redraw()
         var guard = 0
-        while (f.pending != null && guard++ < 50) f.fire()
+        while (f.delay == RedrawLoop.RETRY_MS && f.pending != null && guard++ < 50) f.fire()
         assertEquals(1 + RedrawLoop.MAX_RETRIES, f.draws)
+        assertEquals(RedrawLoop.FIXED_RECOVERY_MS, f.delay)
+        f.fire()
+        assertEquals(RedrawLoop.FIXED_RECOVERY_MS, f.delay)
+        f.results.clear()
+        f.fire()
         assertNull(f.pending)
     }
 

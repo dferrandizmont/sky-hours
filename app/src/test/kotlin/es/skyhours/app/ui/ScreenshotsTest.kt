@@ -143,7 +143,7 @@ class ScreenshotsTest {
 
     @Test fun fixedSegmentedButtonPinsTheMode() {
         val vm = open { ModeScreen(it, {}, {}, {}) }
-        rule.onNodeWithText("Fixed").performClick()
+        rule.onNodeWithText("Pinned").performClick()
         await { vm.settings.value?.fixed == true }
         rule.onNodeWithText("Midnight").assertExists()
         rule.onNodeWithText("Blue Hour").performClick()
@@ -153,11 +153,11 @@ class ScreenshotsTest {
     @Test fun customTimeDialogOpens() {
         open { CustomScreen(it) {} }
         rule.onNodeWithText("Golden Hour").performClick()
-        rule.onNodeWithText("Hour for Golden Hour").assertExists()
+        rule.onNodeWithText("Time for Golden Hour").assertExists()
         rule.onNodeWithText("OK").assertIsEnabled()
         rule.onNodeWithText("Cancel").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Hour for Golden Hour").assertDoesNotExist()
+        rule.onNodeWithText("Time for Golden Hour").assertDoesNotExist()
     }
 
     @Test fun citySearchFindsAnAccentedCity() {

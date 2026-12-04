@@ -10,6 +10,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
@@ -110,16 +112,16 @@ class LandscapeBoundsTest {
                         Modifier
                             .testTag("sheet")
                             .widthIn(max = 640.dp)
-                            .height(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp - sheetTop),
+                            .height(with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } - sheetTop),
                     ) {
-                        SkyDetailBody(vm, vm.palette.require("sky-1822"), s, 17 * 60 + 38, {}, {})
+                        SkyDetailBody(vm, vm.palette.require("sky-1822"), s, 17 * 60 + 38, {})
                     }
                 }
             }
         }
         // Layout bounds are not clipped by the scroll area, so compare with the sheet's own bounds: no scrolling needed.
         val sheet = rule.onNodeWithTag("sheet").getBoundsInRoot()
-        for (label in listOf("Pin this sky", "Set as image")) {
+        for (label in listOf("Always keep this sky", "Set as image")) {
             val b = rule.onNodeWithText(label).getBoundsInRoot()
             assertTrue("$label starts above the sheet: $b vs $sheet", b.top >= sheet.top)
             assertTrue("$label ends below the sheet: $b vs $sheet", b.bottom <= sheet.bottom)
@@ -127,7 +129,7 @@ class LandscapeBoundsTest {
         // Two panes: the button is a pane wide, not the sheet wide.
         assertTrue(
             "actions not in their own pane",
-            rule.onNodeWithText("Pin this sky").getBoundsInRoot().width < 340.dp,
+            rule.onNodeWithText("Always keep this sky").getBoundsInRoot().width < 340.dp,
         )
     }
 
@@ -149,13 +151,13 @@ class LandscapeBoundsTest {
             val s = vm.settings.collectAsState().value ?: return@start
             Surface(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-                    Surface(Modifier.widthIn(max = 640.dp)) { SkyDetailBody(vm, vm.palette.require("sky-1822"), s, 17 * 60 + 38, {}, {}) }
+                    Surface(Modifier.widthIn(max = 640.dp)) { SkyDetailBody(vm, vm.palette.require("sky-1822"), s, 17 * 60 + 38, {}) }
                 }
             }
         }
         assertTrue(
             "portrait tablet must keep the single column",
-            rule.onNodeWithText("Pin this sky").getBoundsInRoot().width > 450.dp,
+            rule.onNodeWithText("Always keep this sky").getBoundsInRoot().width > 450.dp,
         )
     }
 }

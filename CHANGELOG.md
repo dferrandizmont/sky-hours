@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.1 — 2026-12-04
+
+- La bienvenida enseña un día entero en diez segundos y explica la pantalla de fondos de Android. Al volver, te dice si el fondo quedó puesto y, si no, te deja intentarlo otra vez.
+- Si el fondo aún no está puesto, Inicio lo dice lo primero, con el mismo botón «Establecer como fondo».
+- «Ver el día» en la vista previa de Inicio repite el recorrido de las 24 horas.
+- Dejar un cielo fijo se puede deshacer, e Inicio avisa cuando el cielo no cambia, con un botón para volver a automático.
+- «Poner como imagen» propone la pantalla de bloqueo y pide confirmación antes de sustituir el fondo animado.
+- Las horas siguen el formato de 12 o 24 horas del móvil.
+- El buscador de ciudades enseña la región y, si no encuentra nada, sugiere qué probar.
+- Degradados más suaves, sin líneas al pasar de un tono a otro, y nuevos colores para «Oro de la tarde» y «Mediodía».
+- La luna se ve entera casi toda la noche, y la barra de estado se lee mejor al amanecer.
+- Arreglados un cierre al abrir la pantalla de fondos en algunos móviles, una pantalla en blanco al pulsar Atrás dos veces y un fallo si los ajustes guardados se dañaban.
+- Textos más claros en toda la app.
+
 ## 1.0.0 — 2026-12-04
 
 Primera versión.
@@ -9,7 +23,7 @@ Sky Hours es un fondo de pantalla animado para Android que dibuja el cielo segú
 - Diez cielos, desde la primera luz del amanecer hasta la medianoche, que se funden suavemente entre sí a lo largo del día, con el sol y la luna en su camino.
 - Tres horarios: el original, el sol real de tu lugar (con tu ubicación una sola vez o buscando una ciudad, sin conexión a internet) y uno personalizado donde eliges la hora de cada cielo.
 - Cielo fijo: deja un solo cielo siempre, sin que la pantalla se redibuje.
-- Elige dónde aplicarlo: inicio, bloqueo o ambos. Para el bloqueo también puedes usar una imagen fija del cielo del momento.
+- Elige dónde aplicarlo: inicio, bloqueo o ambos. Para el bloqueo también puedes usar una imagen fija del cielo que elijas.
 - Los colores del sistema pueden seguir al cielo (o quedarse como están), y el grano fino evita las bandas en el degradado.
 - Cuida la batería: solo dibuja mientras se ve, como mucho cada tres minutos, y nada con la pantalla apagada.
 - Sin cuenta, sin anuncios y sin permiso de internet. La ubicación es opcional y solo se lee cuando la pides.

@@ -19,13 +19,20 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import es.skyhours.app.R
@@ -33,7 +40,6 @@ import es.skyhours.app.data.AppSettings
 import es.skyhours.app.sky.CustomError
 import es.skyhours.app.sky.Sky
 import es.skyhours.app.sky.SkySchedule
-import es.skyhours.app.sky.formatMinutes
 
 /** One hour per sky, fixed all year. The ten hours must keep the order of the day. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,7 +74,7 @@ fun CustomScreen(vm: SkyViewModel, onBack: () -> Unit) {
             }
             items(vm.palette.skies, key = { it.id }) { sky ->
                 ListItem(
-                    modifier = Modifier.clickable { editingId = sky.id },
+                    modifier = Modifier.clickable(role = Role.Button) { editingId = sky.id },
                     leadingContent = { SkySwatch(sky) },
                     headlineContent = { Text(skyName(sky)) },
                     trailingContent = {
@@ -94,8 +100,18 @@ fun CustomScreen(vm: SkyViewModel, onBack: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TimeDialog(vm: SkyViewModel, s: AppSettings, sky: Sky, current: Int, onDismiss: () -> Unit) {
-    val state = rememberTimePickerState(initialHour = current / 60, initialMinute = current % 60, is24Hour = true)
+    val is24Hour = use24HourClock()
+    var draftMinutes by rememberSaveable { mutableIntStateOf(current) }
+    // Material 3's clock format is not observable. Recreate the picker state with the same time.
+    val state = key(is24Hour) {
+        rememberTimePickerState(
+            initialHour = draftMinutes / 60,
+            initialMinute = draftMinutes % 60,
+            is24Hour = is24Hour,
+        )
+    }
     val minutes = state.hour * 60 + state.minute
+    SideEffect { draftMinutes = minutes }
     val candidate = SkySchedule.customTimes(vm.palette, s.customMinutes) + (sky.id to minutes)
     val error = SkySchedule.validateCustom(vm.palette, candidate)
     val message = when (error) {
@@ -119,7 +135,7 @@ private fun TimeDialog(vm: SkyViewModel, s: AppSettings, sky: Sky, current: Int,
                         message,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 12.dp),
+                        modifier = Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
             }

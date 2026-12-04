@@ -9,19 +9,18 @@ import org.junit.Test
 class ResourcesTest {
     private val res = File("src/main/res")
 
-    private fun strings(dir: String): Map<String, String> =
+    private fun strings(dir: String, translatableOnly: Boolean = false): Map<String, String> =
         Regex("""<string name="([^"]+)"[^>]*>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL)
             .findAll(File(res, "$dir/strings.xml").readText())
+            .filter { !translatableOnly || !it.value.substringBefore('>').contains("translatable=\"false\"") }
             .associate { it.groupValues[1] to it.groupValues[2] }
 
     @Test fun spanishHasEveryString() {
-        val en = strings("values")
+        val en = strings("values", translatableOnly = true)
         val es = strings("values-es")
         assertEquals("missing in values-es", emptySet<String>(), en.keys - es.keys)
         assertEquals("extra in values-es", emptySet<String>(), es.keys - en.keys)
-        // Only these may read the same in both languages (a brand, a format and an address with no words).
-        val same = en.keys.filter { en[it] == es[it] }.toSet()
-        assertEquals(setOf("app_name", "sun_coordinates", "settings_source_hint"), same)
+        assertTrue("each translatable string is localized", en.keys.none { en[it] == es[it] })
     }
 
     @Test fun wallpaperDescriptionIsTranslated() {

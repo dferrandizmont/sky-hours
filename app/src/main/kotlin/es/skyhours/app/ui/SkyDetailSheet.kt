@@ -1,15 +1,19 @@
 package es.skyhours.app.ui
 
-import android.content.res.Configuration
+import android.content.ClipData
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -18,7 +22,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -31,6 +37,8 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,24 +49,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import es.skyhours.app.R
 import es.skyhours.app.data.AppSettings
-import es.skyhours.app.sky.RenderOptions
+import es.skyhours.app.sky.ScheduleKind
 import es.skyhours.app.sky.Sky
-import es.skyhours.app.sky.formatMinutes
+import es.skyhours.app.wallpaper.StaticImageResult
+import es.skyhours.app.wallpaper.AppliedState
 import es.skyhours.app.wallpaper.Target
 import es.skyhours.app.wallpaper.WallpaperActions
 import kotlinx.coroutines.launch
 
-/** One sky: pin it for ever, or put it on the home / lock screen as a still image. */
+/** One sky: pin it for good (with Undo), or put it on the home / lock screen as a still image. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SkyDetailSheet(
@@ -67,19 +81,18 @@ fun SkyDetailSheet(
     settings: AppSettings,
     effectiveMinutes: Int?,
     onDismiss: () -> Unit,
-    onMessage: (String) -> Unit,
+    onMessage: (Notice) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         SkyDetailBody(
             vm, sky, settings, effectiveMinutes,
-            onPinned = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
             // The snackbar lives under the sheet's window: close the sheet first so the result can be seen.
-            onMessage = { msg ->
+            onMessage = { notice ->
                 scope.launch { sheetState.hide() }.invokeOnCompletion {
                     onDismiss()
-                    onMessage(msg)
+                    onMessage(notice)
                 }
             },
         )
@@ -87,36 +100,63 @@ fun SkyDetailSheet(
 }
 
 /** The sheet's content, apart from its window so that tests can render it at any font size. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SkyDetailBody(
     vm: SkyViewModel,
     sky: Sky,
     settings: AppSettings,
     effectiveMinutes: Int?,
-    onPinned: () -> Unit,
-    onMessage: (String) -> Unit,
+    onMessage: (Notice) -> Unit,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    var target by rememberSaveable { mutableStateOf(Target.HOME) }
+    // Lock is the natural place for a still image (the animated wallpaper stays on Home) and destroys nothing there.
+    var target by rememberSaveable { mutableStateOf(DEFAULT_IMAGE_TARGET) }
     var busy by remember { mutableStateOf(false) }
+    val applied by vm.applied.collectAsState()
+    // The screen the user is about to replace the animated wallpaper on, until they confirm.
+    var confirm by rememberSaveable { mutableStateOf<Target?>(null) }
+    val clipboard = LocalClipboard.current
     val name = skyName(sky)
     val options = settings.renderOptions()
 
     // A window held in landscape (the sheet is then at most 640 dp wide, still room for two panes): the sky and its
     // facts on the left, what to do with it on the right, so the buttons are in view without scrolling.
     // Upright, also on a 600-840 dp tablet, everything stacks as before.
-    val window = LocalConfiguration.current
-    val landscape = window.orientation == Configuration.ORIENTATION_LANDSCAPE && window.screenWidthDp >= 560
+    val window = LocalWindowInfo.current.containerSize
+    val landscape = window.width > window.height && with(LocalDensity.current) { window.width.toDp() >= 560.dp }
     // Under ~400 dp tall (a small landscape window) the gaps shrink so the last button still fits.
-    val tight = landscape && window.screenHeightDp < 400
+    val tight = landscape && with(LocalDensity.current) { window.height.toDp() < 400.dp }
     val phoneRatio = 9f / 19.5f
     val scrollBody = Modifier
         .verticalScroll(rememberScrollState())
         .navigationBarsPadding()
         .padding(horizontal = 24.dp)
         .padding(bottom = if (tight) 12.dp else 24.dp)
+
+    fun applyImage(chosen: Target) {
+        busy = true
+        scope.launch {
+            val result = try {
+                WallpaperActions.setStaticImage(context, vm.fixedState(sky), options, chosen)
+            } finally {
+                busy = false
+            }
+            val message = when (result) {
+                StaticImageResult.FAILED -> R.string.detail_image_failed
+                StaticImageResult.APPLIED_WITH_UNSAVED_LOCK_CHOICE -> R.string.detail_image_lock_choice_unsaved
+                StaticImageResult.APPLIED -> when (chosen) {
+                    Target.HOME -> R.string.detail_image_done_home
+                    Target.LOCK -> R.string.detail_image_done_lock
+                    Target.BOTH -> R.string.detail_image_done_both
+                }
+            }
+            onMessage(Notice(resources.getString(message)))
+            if (result.imageApplied) vm.refreshApplied()
+        }
+    }
 
     val header = @Composable {
         Row(horizontalArrangement = Arrangement.spacedBy(if (landscape) 16.dp else 20.dp)) {
@@ -129,57 +169,94 @@ internal fun SkyDetailBody(
             // The sky's own facts fill the column: its name, its time today and its four colours.
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(name, style = if (landscape) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium)
-                val original = stringResource(R.string.detail_time_original, formatMinutes(sky.minutes))
                 val pinned = settings.fixed && settings.fixedSkyId == sky.id
-                Text(
-                    when {
-                        pinned -> stringResource(R.string.detail_sky_pinned)
-                        settings.fixed -> original
-                        effectiveMinutes != null -> stringResource(R.string.detail_time_effective, formatMinutes(effectiveMinutes))
-                        else -> stringResource(R.string.skipped_today)
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                if (pinned || (!settings.fixed && effectiveMinutes != sky.minutes)) {
+                // "Original time" only means something to who changed the times: the Custom schedule.
+                val custom = settings.schedule == ScheduleKind.CUSTOM
+                val primary = when {
+                    pinned -> stringResource(R.string.detail_sky_pinned)
+                    settings.fixed -> null
+                    effectiveMinutes != null -> stringResource(R.string.detail_time_effective, formatMinutes(effectiveMinutes))
+                    else -> stringResource(R.string.skipped_today)
+                }
+                if (primary != null) Text(primary, style = MaterialTheme.typography.bodyLarge)
+                if (custom && effectiveMinutes != sky.minutes) {
                     Text(
-                        original,
+                        stringResource(R.string.detail_time_original, formatMinutes(sky.minutes)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (!settings.fixed && effectiveMinutes == null) {
+                    Text(
+                        stringResource(R.string.detail_skipped_why),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 val hexes = sky.colors.map { "#%06X".format(it and 0xFFFFFF) }
-                val colorsDescription = stringResource(R.string.detail_colors_cd, hexes.joinToString(", "))
-                Column(
-                    Modifier.padding(top = 8.dp).semantics(mergeDescendants = true) { contentDescription = colorsDescription },
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+                // The four colours, top to bottom, as one row of swatches; a tap copies the code.
+                FlowRow(Modifier.padding(top = 8.dp).offset(x = (-8).dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     sky.colors.forEachIndexed { i, c ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val copy = stringResource(R.string.detail_color_copy_cd, hexes[i])
+                        Box(
+                            Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .clickable(role = Role.Button, onClickLabel = copy) {
+                                    scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(hexes[i], hexes[i]))) }
+                                }
+                                .semantics { contentDescription = copy },
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Box(
                                 Modifier
-                                    .size(24.dp)
+                                    .size(32.dp)
                                     .clip(CircleShape)
                                     .background(Color(c))
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                                    // A visible ring: the darkest sky (#04060F) would vanish on the dark sheet.
+                                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
                             )
-                            Text(hexes[i], style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
+                Text(
+                    stringResource(R.string.detail_colors_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
 
     val actions = @Composable {
-        // The main action of this sheet.
-        Button(
-            onClick = {
-                vm.update { it.withManualScheduleChoice().copy(fixed = true, fixedSkyId = sky.id) }
-                onMessage(resources.getString(R.string.detail_pinned, name))
-                onPinned()
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(stringResource(R.string.detail_pin)) }
+        val pinnedHere = settings.fixed && settings.fixedSkyId == sky.id
+        if (pinnedHere) {
+            // Already pinned on this sky: the one thing to do is to let go.
+            FilledTonalButton(
+                onClick = {
+                    vm.update { it.backToAutomatic() }
+                    onMessage(Notice(resources.getString(R.string.detail_unpinned)))
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.detail_unpin)) }
+        } else {
+            FilledTonalButton(
+                onClick = {
+                    scope.launch {
+                        val undo = vm.pin(sky.id)
+                        onMessage(
+                            Notice(
+                                resources.getString(R.string.detail_pinned, name),
+                                resources.getString(R.string.action_undo),
+                                onAction = { vm.undoPin(undo, sky.id) },
+                                stillApplies = { it.fixed && it.fixedSkyId == sky.id },
+                            ),
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.detail_pin)) }
+        }
 
         HorizontalDivider()
 
@@ -196,7 +273,13 @@ internal fun SkyDetailBody(
         )
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             targets.forEachIndexed { index, (t, label) ->
+                val description = stringResource(when (t) {
+                    Target.HOME -> R.string.detail_target_home_cd
+                    Target.LOCK -> R.string.detail_target_lock_cd
+                    Target.BOTH -> R.string.detail_target_both_cd
+                })
                 SegmentedButton(
+                    modifier = Modifier.semantics { contentDescription = description },
                     selected = target == t,
                     onClick = { target = t },
                     enabled = !busy,
@@ -205,30 +288,25 @@ internal fun SkyDetailBody(
                 )
             }
         }
+        val working = stringResource(R.string.working)
+        val imageAction = stringResource(R.string.detail_as_image)
         FilledTonalButton(
             onClick = {
-                // The destination is the one chosen at this tap, also for the confirmation.
-                val chosen = target
-                busy = true
-                scope.launch {
-                    val ok = try {
-                        WallpaperActions.setStaticImage(context, vm.fixedState(sky), options, chosen)
-                    } finally {
-                        busy = false
-                    }
-                    val where = resources.getString(targets.first { it.first == chosen }.second)
-                    onMessage(
-                        if (ok) resources.getString(R.string.detail_image_done, where)
-                        else resources.getString(R.string.detail_image_failed),
-                    )
-                    if (ok) vm.refreshApplied()
-                }
+                // Ask Android again: what is set may have changed since the sheet opened. The destination is the one
+                // chosen at this tap, also for the confirmation.
+                vm.refreshApplied()
+                if (replacedLive(vm.applied.value, target).any) confirm = target else applyImage(target)
             },
             enabled = !busy,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().semantics {
+                if (busy) {
+                    contentDescription = imageAction
+                    stateDescription = working
+                }
+            },
         ) {
             if (busy) CircularProgressIndicator(Modifier.width(20.dp).aspectRatio(1f), strokeWidth = 2.dp)
-            else Text(stringResource(R.string.detail_as_image))
+            else Text(imageAction)
         }
     }
 
@@ -247,4 +325,47 @@ internal fun SkyDetailBody(
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { actions() }
         }
     }
+
+    // If, while the question is open, the screen it is about stops having the animated wallpaper, there is nothing to ask.
+    LaunchedEffect(applied, confirm) {
+        val asked = confirm ?: return@LaunchedEffect
+        if (!replacedLive(vm.applied.value, asked).any) confirm = null
+    }
+
+    confirm?.let { chosen ->
+        // What would be lost, said for the screens where Sky Hours is set now.
+        val lost = replacedLive(applied, chosen)
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(stringResource(R.string.detail_replace_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        when {
+                            lost.home && lost.lock -> R.string.detail_replace_both
+                            lost.home -> R.string.detail_replace_home
+                            else -> R.string.detail_replace_lock
+                        },
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = null
+                    applyImage(chosen)
+                }) { Text(stringResource(R.string.detail_replace_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
 }
+
+/** The screen a still image goes to when the sheet opens. */
+internal val DEFAULT_IMAGE_TARGET = Target.LOCK
+
+/** Of the screens in [target], the ones where the animated Sky Hours is set now, so a still image would replace it. */
+internal fun replacedLive(applied: AppliedState, target: Target): AppliedState = AppliedState(
+    home = applied.home && target != Target.LOCK,
+    lock = applied.lock && target != Target.HOME,
+    known = applied.known,
+)

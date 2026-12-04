@@ -7,11 +7,13 @@ import android.content.IntentFilter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -44,34 +46,44 @@ fun SkyHoursNav(vm: SkyViewModel = viewModel()) {
         onStopOrDispose { context.unregisterReceiver(receiver) }
     }
 
-    NavHost(navController = nav, startDestination = if (s.onboarded) Routes.HOME else Routes.ONBOARDING) {
+    val start = rememberSaveable { if (s.onboarded) Routes.HOME else Routes.ONBOARDING }
+    fun backFrom(entry: NavBackStackEntry) {
+        if (nav.currentBackStackEntry == entry && nav.previousBackStackEntry != null) {
+            nav.popBackStack()
+        }
+    }
+
+    NavHost(navController = nav, startDestination = start) {
         composable(Routes.ONBOARDING) {
             OnboardingScreen(
                 vm = vm,
                 onDone = {
                     vm.update { it.copy(onboarded = true) }
-                    nav.navigate(Routes.HOME) { popUpTo(Routes.ONBOARDING) { inclusive = true } }
+                    nav.navigate(Routes.HOME) {
+                        popUpTo(Routes.ONBOARDING) { inclusive = true }
+                        launchSingleTop = true
+                    }
                 },
             )
         }
         composable(Routes.HOME) {
             HomeScreen(
                 vm = vm,
-                onOpenSettings = { nav.navigate(Routes.SETTINGS) },
-                onOpenMode = { nav.navigate(Routes.MODE) },
-                onOpenSun = { nav.navigate(Routes.SUN) },
+                onOpenSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
+                onOpenMode = { nav.navigate(Routes.MODE) { launchSingleTop = true } },
+                onOpenSun = { nav.navigate(Routes.SUN) { launchSingleTop = true } },
             )
         }
-        composable(Routes.MODE) {
+        composable(Routes.MODE) { entry ->
             ModeScreen(
                 vm = vm,
-                onBack = { nav.popBackStack() },
-                onOpenCustom = { nav.navigate(Routes.CUSTOM) },
-                onOpenSun = { nav.navigate(Routes.SUN) },
+                onBack = { backFrom(entry) },
+                onOpenCustom = { nav.navigate(Routes.CUSTOM) { launchSingleTop = true } },
+                onOpenSun = { nav.navigate(Routes.SUN) { launchSingleTop = true } },
             )
         }
-        composable(Routes.CUSTOM) { CustomScreen(vm = vm, onBack = { nav.popBackStack() }) }
-        composable(Routes.SUN) { SunScreen(vm = vm, onBack = { nav.popBackStack() }) }
-        composable(Routes.SETTINGS) { SettingsScreen(vm = vm, onBack = { nav.popBackStack() }) }
+        composable(Routes.CUSTOM) { entry -> CustomScreen(vm = vm, onBack = { backFrom(entry) }) }
+        composable(Routes.SUN) { entry -> SunScreen(vm = vm, onBack = { backFrom(entry) }) }
+        composable(Routes.SETTINGS) { entry -> SettingsScreen(vm = vm, onBack = { backFrom(entry) }) }
     }
 }

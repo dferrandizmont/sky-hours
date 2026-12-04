@@ -27,7 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 class SkyRendererTest {
     private val palette = TestData.palette
     private val celestial = TestData.celestial
-    private val renderer = SkyRenderer(celestial)
+    private val renderer = SkyRenderer(celestial, palette.stops)
     private val out = File("build/preview").apply { mkdirs() }
 
     private fun render(state: SkyState, w: Int, h: Int, options: RenderOptions = RenderOptions()): Bitmap {
@@ -132,6 +132,15 @@ class SkyRendererTest {
         val first = render(state, 200, 400)
         val second = render(state, 200, 400) // second one comes from the strip cache
         assertTrue(first.sameAs(second))
+    }
+
+    @Test fun interpolatesTheMixedStopsDuringATransition() {
+        val state = SkyState(palette.require("sky-0612"), palette.require("sky-0647"), 0.5f, -3f, 0f, 0f)
+        val gradient = render(state, 8, 1000, RenderOptions(sunMoon = false, grain = false, stars = false))
+        // Reference from the review's monotone cubic applied to the four mixed stops.
+        val pixel = gradient.getPixel(4, 450)
+        assertTrue("mixed gradient at row 450: ${Integer.toHexString(pixel)}",
+            abs(Color.red(pixel) - 150) <= 1 && abs(Color.green(pixel) - 130) <= 1 && abs(Color.blue(pixel) - 188) <= 1)
     }
 
     /** The ten skies, rendered at the Pixel 10 Pro size, against the PNGs of tools/wallpapers. */

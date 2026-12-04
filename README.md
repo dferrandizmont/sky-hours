@@ -11,7 +11,7 @@
 [![Downloads](https://img.shields.io/github/downloads/dferrandizmont/sky-hours/total?label=downloads&color=A63D55)](https://github.com/dferrandizmont/sky-hours/releases)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Buy_me_a_coffee-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/danielmfdev)
 
-Sky Hours is an Android live wallpaper that follows the day, from the first light of dawn to midnight. Ten skies blend into one another as the sun and moon move across your screen. It is for anyone who wants a quiet background that changes with the hours.
+Sky Hours is a live wallpaper for Android that paints the sky for each hour: ten gradient skies, from dawn to midnight, blend into one another as the sun and moon move across your screen. Sunrise and nightfall reach your phone in step with the real sun in the city you choose.
 
 **Free · No ads · No account · Works offline · Open source**
 
@@ -21,23 +21,23 @@ Sky Hours is an Android live wallpaper that follows the day, from the first ligh
   <a href="https://github.com/dferrandizmont/sky-hours/releases/latest"><img src="https://img.shields.io/badge/Available_on-GitHub-181717?logo=github&amp;style=for-the-badge" alt="Available on GitHub"></a>
 </p>
 
-Android only. Coming to Google Play; for now, build it from source.
+Android 14 or later. Download the APK from GitHub; Google Play is in testing and will follow.
 
 <details>
 <summary>Install the APK from GitHub</summary>
 
-APKs will be published on the [releases page](https://github.com/dferrandizmont/sky-hours/releases) when available. There is no release yet. Once an APK is available, download it to your Android device and follow the system prompts to install it.
+Download the APK from the [latest release](https://github.com/dferrandizmont/sky-hours/releases/latest), open it on your Android device and follow the system prompts. From version 1.0.1, it has the Google Play signature, so you can switch to Play without uninstalling when it launches.
 
 </details>
 
 ## Screenshots
 
 <p>
-  <a href="docs/readme/en/01-home.png"><img src="docs/readme/en/01-home.png" width="19%" alt="Home screen with the live sky preview and the wallpaper applied"></a>
+  <a href="docs/readme/en/04-home.png"><img src="docs/readme/en/04-home.png" width="19%" alt="Home screen with the live sky preview and the wallpaper applied"></a>
   <a href="docs/readme/en/02-sky-detail.png"><img src="docs/readme/en/02-sky-detail.png" width="19%" alt="Sky detail and colours"></a>
   <a href="docs/readme/en/03-real-sun.png"><img src="docs/readme/en/03-real-sun.png" width="19%" alt="Real sun for Madrid: sunrise, sunset and solar noon"></a>
-  <a href="docs/readme/en/04-settings.png"><img src="docs/readme/en/04-settings.png" width="19%" alt="Wallpaper settings"></a>
-  <a href="docs/readme/en/05-wallpaper.png"><img src="docs/readme/en/05-wallpaper.png" width="19%" alt="The live wallpaper on the Android home screen"></a>
+  <a href="docs/readme/en/05-settings.png"><img src="docs/readme/en/05-settings.png" width="19%" alt="Wallpaper settings"></a>
+  <a href="docs/readme/en/01-wallpaper.png"><img src="docs/readme/en/01-wallpaper.png" width="19%" alt="The live wallpaper on the Android home screen"></a>
 </p>
 
 <details>
@@ -56,9 +56,9 @@ Tap a screenshot to enlarge it.
 ## Features
 
 - **Ten changing skies.** Colours blend throughout the day, from dawn to midnight.
-- **Real sun.** Follow sunrise and sunset for an automatically chosen city without granting location permission, or pick a city offline.
+- **Real sun.** Follow sunrise and sunset for the city you choose without granting location permission; you can search for one offline.
 - **Moon and stars.** The moon shows its current phase and stars appear as the sky darkens.
-- **Gentle on the battery.** The wallpaper draws only while visible, at most every three minutes, apart from the optional unlock transition.
+- **Gentle on the battery.** Periodic redraws happen only while visible, at most once every three minutes. The optional unlock transition lasts about a second.
 - **Still images.** Set any sky as a static image on the home screen, lock screen or both.
 - **System colours.** Let Android's colours follow the sky, or keep them fixed.
 - **No internet.** The wallpaper and city search work on your device without network access.
@@ -91,4 +91,4 @@ Bug reports, ideas and translations are welcome. How to build, test and contribu
 
 ## License
 
-Code: [GPL-3.0](LICENSE), © 2026 Daniel Mont Ferrandiz. City data comes from [GeoNames](https://www.geonames.org/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Code: [GPL-3.0](LICENSE), © 2026 Daniel Mont Ferrandiz; see [NOTICE](NOTICE). City data comes from [GeoNames](https://www.geonames.org/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

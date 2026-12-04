@@ -63,6 +63,20 @@ class UnlockFadeTest {
         assertTrue(UnlockFade.worthFading(true, true, 120_000, previous, still(night)))
     }
 
+    @Test fun aRecentlyPublishedLockBlendMatchesItsDestinationOnHome() {
+        val lock = Any()
+        val home = Any()
+        val drawnAt = 120_000L
+        try {
+            LiveEngines.publish(lock, WallpaperFrame.blend(still(night), still(noon), 0.25f), drawnAt)
+            assertTrue(LiveEngines.recentMatching(home, still(noon), drawnAt + 500))
+            assertFalse(LiveEngines.recentMatching(home, still(night), drawnAt + 500))
+            assertFalse(LiveEngines.recentMatching(home, still(noon), drawnAt + UnlockFade.MIN_AGE_MS))
+        } finally {
+            LiveEngines.remove(lock)
+        }
+    }
+
     @Test fun progressIsEasedFromZeroToOne() {
         assertEquals(0f, UnlockFade.progress(0), 0f)
         assertEquals(1f, UnlockFade.progress(1000), 0f)

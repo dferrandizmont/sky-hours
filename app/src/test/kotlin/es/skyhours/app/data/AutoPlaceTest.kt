@@ -75,7 +75,7 @@ class AutoPlaceTest {
         assertTrue(s.placeAuto)
         assertEquals("Europe/Madrid", s.placeZone)
         assertEquals(40.4165, s.latitude!!, 1e-6)
-        assertEquals(madrid.label, s.placeName)
+        assertEquals(madrid.storageLabel, s.placeName)
         assertFalse("choosing nothing is not choosing", s.scheduleChosen)
         assertFalse(s.fixed)
     }
@@ -97,7 +97,7 @@ class AutoPlaceTest {
         val s = AutoPlace.resolve(AppSettings(), "Europe/Madrid", madrid)
         assertTrue(AutoPlace.needed(s, "Atlantic/Canary"))
         val moved = AutoPlace.resolve(s, "Atlantic/Canary", canarias)
-        assertEquals(canarias.label, moved.placeName)
+        assertEquals(canarias.storageLabel, moved.placeName)
         assertEquals("Atlantic/Canary", moved.placeZone)
         assertTrue(moved.placeAuto)
         assertEquals(ScheduleKind.SUN, moved.schedule)
@@ -229,7 +229,7 @@ class AutoPlaceTest {
         val preview = resolver.resolveAndSave(original, preview = true)
         assertSame(original, stored)
         assertEquals(ScheduleKind.SUN, preview.schedule)
-        assertEquals(madrid.label, preview.placeName)
+        assertEquals(madrid.storageLabel, preview.placeName)
         assertEquals(preview, resolver.resolveAndSave(stored))
         assertEquals(preview, stored)
     }
@@ -256,7 +256,7 @@ class AutoPlaceTest {
         }
         old.await()
         assertEquals(canarias.timezone, stored.placeZone)
-        assertEquals(canarias.label, stored.placeName)
+        assertEquals(canarias.storageLabel, stored.placeName)
     }
 
     @Test fun theZoneAndManualChoiceAreCheckedInsideTheWrite() = runBlocking {

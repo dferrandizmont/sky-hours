@@ -46,7 +46,8 @@ class SkyWallpaperService : WallpaperService() {
         private var width = 0
         private var height = 0
         private var receiverRegistered = false
-        private var lastColorsSkyId: String? = null
+        private var lastColors: ColorSelection? = null
+        private var publishedColors: ColorSelection? = null
         private var frozenFallback: String? = null
         private var freezeRequested = false
         private var lastFrame: PublishedFrame? = null
@@ -144,6 +145,7 @@ class SkyWallpaperService : WallpaperService() {
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             loop.surfaceReady = false
+            publishedColors = null
             cancelFade()
             loop.cancel()
             super.onSurfaceDestroyed(holder)
@@ -171,6 +173,7 @@ class SkyWallpaperService : WallpaperService() {
             } else {
                 autoPlaceJob?.cancel()
                 resumePending = false
+                publishedColors = null
                 cancelFade()
                 loop.cancel()
                 unregisterReceiver()
@@ -199,7 +202,12 @@ class SkyWallpaperService : WallpaperService() {
             val posted = drawAndPostCanvas(surfaceHolder) {
                 frame.draw(app.renderer, it, width.toFloat(), height.toFloat())
             }
-            if (posted) lastFrame = PublishedFrame(frame, SystemClock.elapsedRealtime(), width, height)
+            if (posted) {
+                val time = SystemClock.elapsedRealtime()
+                lastFrame = PublishedFrame(frame, time)
+                if (!isPreview) LiveEngines.publish(this, frame, time)
+                publishedColors = settings?.let { colorSelection(it, launcherColorSky(frame)) }
+            }
             return posted
         }
 
@@ -215,9 +223,11 @@ class SkyWallpaperService : WallpaperService() {
             if (!loop.configured || !loop.surfaceReady || width == 0 || height == 0) return false
             val previous = lastFrame ?: return false
             val current = WallpaperFrame.Still(currentState(s), s.renderOptions())
-            val age = SystemClock.elapsedRealtime() - previous.drawnAt
+            val now = SystemClock.elapsedRealtime()
+            val age = now - previous.drawnAt
+            if (!isPreview && LiveEngines.recentMatching(this, current, now)) return false
             if (!UnlockFade.worthFading(s.unlockFade, ValueAnimator.areAnimatorsEnabled(), age, previous.frame, current)) return false
-            val source = previous.frame.flatten(app.renderer, previous.width, previous.height)
+            val source = previous.frame.flatten()
             if (source !== previous.frame) lastFrame = previous.copy(frame = source)
             fadeFrom = source
             fadeTo = current
@@ -228,7 +238,9 @@ class SkyWallpaperService : WallpaperService() {
         private fun drawFadeFrame(progress: Float): Boolean {
             val from = fadeFrom ?: return false
             val to = fadeTo ?: return false
-            return publish(WallpaperFrame.blend(from, to, progress))
+            val posted = publish(WallpaperFrame.blend(from, to, progress))
+            if (posted) refreshColors()
+            return posted
         }
 
         private fun cancelFade() {
@@ -239,10 +251,10 @@ class SkyWallpaperService : WallpaperService() {
 
         // ---- system colours --------------------------------------------------------------------
 
-        private fun colorsSky(s: AppSettings, state: SkyState): Sky {
-            if (s.systemColorsFollow) return state.dominant
+        private fun colorsSky(s: AppSettings, visibleSky: Sky): Sky {
+            if (s.systemColorsFollow) return visibleSky
             s.frozenColorsSkyId?.let { app.palette[it] }?.let { return it }
-            return frozenFallback?.let { app.palette[it] } ?: state.dominant
+            return frozenFallback?.let { app.palette[it] } ?: visibleSky
         }
 
         /**
@@ -251,33 +263,38 @@ class SkyWallpaperService : WallpaperService() {
          */
         private fun ensureFrozen(s: AppSettings) {
             if (s.frozenColorsSkyId != null) return
-            val id = colorsSky(s, currentState(s)).id
+            val id = frozenFallback ?: (publishedColors?.sky ?: launcherColorSky(currentState(s))).id
             frozenFallback = id
             if (isPreview || freezeRequested) return
             freezeRequested = true
             scope.launch {
-                app.settings.update {
+                app.settings.updateOrNull {
                     if (!it.systemColorsFollow && it.frozenColorsSkyId == null) it.copy(frozenColorsSkyId = id) else it
                 }
+                freezeRequested = false
             }
         }
 
-        /** Tells Android about new colours only when the sky they come from changes (<= 10 a day). */
+        private fun colorSelection(s: AppSettings, visibleSky: Sky): ColorSelection =
+            ColorSelection(colorsSky(s, visibleSky), visibleSky.darkText)
+
+        /** Tells Android when the palette or the launcher text hint changes. */
         private fun refreshColors() {
-            val s = settings ?: return
-            val sky = colorsSky(s, (lastFrame?.frame as? WallpaperFrame.Still)?.state ?: currentState(s))
-            if (lastColorsSkyId != sky.id) {
-                lastColorsSkyId = sky.id
+            val selection = publishedColors ?: return
+            if (lastColors != selection) {
+                lastColors = selection
                 notifyColorsChanged()
             }
         }
 
         override fun onComputeColors(): WallpaperColors? {
-            val s = (if (isPreview && loop.visible && loop.configured) settings else storedSettings) ?: return null
-            val sky = colorsSky(s, currentState(s))
-            lastColorsSkyId = sky.id
-            val c = sky.colors
-            val hints = if (sky.darkText) WallpaperColors.HINT_SUPPORTS_DARK_TEXT else 0
+            val selection = publishedColors?.takeIf { loop.visible && loop.surfaceReady } ?: run {
+                val s = (if (isPreview && loop.visible && loop.configured) settings else storedSettings) ?: return null
+                colorSelection(s, launcherColorSky(currentState(s)))
+            }
+            lastColors = selection
+            val c = selection.sky.colors
+            val hints = if (selection.darkText) WallpaperColors.HINT_SUPPORTS_DARK_TEXT else 0
             return WallpaperColors(Color.valueOf(c[1]), Color.valueOf(c[0]), Color.valueOf(c[3]), hints)
         }
 
@@ -301,7 +318,8 @@ class SkyWallpaperService : WallpaperService() {
     }
 }
 
-private data class PublishedFrame(val frame: WallpaperFrame, val drawnAt: Long, val width: Int, val height: Int)
+private data class PublishedFrame(val frame: WallpaperFrame, val drawnAt: Long)
+private data class ColorSelection(val sky: Sky, val darkText: Boolean)
 
 /** Once acquired, the canvas must be released even when drawing throws an Error. */
 internal fun drawAndPostCanvas(holder: SurfaceHolder, draw: (Canvas) -> Unit): Boolean {

@@ -34,7 +34,7 @@ enum class PhaseName {
  * hour, far inside the half day the picture needs. No tables, no network.
  */
 object MoonPhase {
-    const val SYNODIC_DAYS = 29.530588853
+    internal const val SYNODIC_DAYS = 29.530588853
 
     private fun rad(deg: Double) = Math.toRadians(deg)
 
@@ -159,10 +159,10 @@ object MoonPhase {
     /** Lit fraction 0..1 for an elongation in degrees. */
     fun illuminationOf(elongation: Double): Double = (1.0 - cos(rad(elongation))) / 2.0
 
-    fun illumination(instant: Instant): Double = illuminationOf(elongation(instant))
+    internal fun illumination(instant: Instant): Double = illuminationOf(elongation(instant))
 
     /** Waxing: between new and full (elongation 0..180). */
-    fun isWaxing(instant: Instant): Boolean = elongation(instant) < 180.0
+    internal fun isWaxing(instant: Instant): Boolean = elongation(instant) < 180.0
 
     fun lookAt(instant: Instant, north: Boolean = true): MoonLook {
         val e = elongation(instant)

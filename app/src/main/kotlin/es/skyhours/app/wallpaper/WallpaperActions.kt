@@ -1,13 +1,16 @@
 package es.skyhours.app.wallpaper
 
 import android.app.WallpaperManager
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.core.graphics.createBitmap
+import es.skyhours.app.R
 import es.skyhours.app.SkyHoursApp
 import es.skyhours.app.data.LockMode
 import es.skyhours.app.sky.RenderOptions
@@ -29,6 +32,14 @@ enum class Target(val flags: Int) {
     BOTH(WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK),
 }
 
+enum class StaticImageResult {
+    FAILED,
+    APPLIED,
+    APPLIED_WITH_UNSAVED_LOCK_CHOICE;
+
+    val imageApplied get() = this != FAILED
+}
+
 /**
  * Where the Sky Hours live wallpaper is applied right now. [known] is false when the system
  * would not say (so the screen can tell "unknown" from "not applied").
@@ -46,6 +57,21 @@ object WallpaperActions {
     fun pickerIntent(context: Context): Intent =
         Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
             .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, component(context))
+
+    fun openPicker(context: Context, launch: (Intent) -> Unit) {
+        if (tryLaunch(pickerIntent(context), launch)) return
+        if (tryLaunch(Intent(Intent.ACTION_SET_WALLPAPER), launch)) return
+        Toast.makeText(context, R.string.picker_unavailable, Toast.LENGTH_LONG).show()
+    }
+
+    private fun tryLaunch(intent: Intent, launch: (Intent) -> Unit): Boolean = try {
+        launch(intent)
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
 
     /**
      * Android answers per screen, but a lock screen that simply shares the home wallpaper has no
@@ -71,9 +97,8 @@ object WallpaperActions {
     }
 
     /**
-     * Renders [state] at the screen size and sets it as a still image on [target]. Returns false on
-     * failure (including the system refusing the image: setBitmap answers 0). Cancellation is not
-     * a failure: it propagates. [setBitmap] is injectable for tests.
+     * Renders [state] at the screen size, applies it to [target] and saves the lock choice when
+     * applicable. A zero bitmap ID means Android refused the image. Cancellation propagates.
      */
     suspend fun setStaticImage(
         context: Context,
@@ -81,26 +106,46 @@ object WallpaperActions {
         options: RenderOptions,
         target: Target,
         setBitmap: (Bitmap, Int) -> Int = systemSetBitmap(context),
-    ): Boolean = withRenderedImage(context, state, options) { bitmap ->
-        withContext(Dispatchers.IO) { bitmapAccepted(bitmap, target, setBitmap) }
+    ): StaticImageResult = withRenderedImage(context, state, options) { bitmap ->
+        if (target == Target.HOME) {
+            withContext(Dispatchers.IO) {
+                if (bitmapAccepted(bitmap, target, setBitmap)) StaticImageResult.APPLIED else StaticImageResult.FAILED
+            }
+        } else {
+            val app = context.applicationContext as SkyHoursApp
+            lockImageWrite.withLock {
+                currentCoroutineContext().ensureActive()
+                // Once Android can change the wallpaper, finish saving its matching settings even if the UI closes.
+                withContext(Dispatchers.IO + NonCancellable) {
+                    if (!bitmapAccepted(bitmap, target, setBitmap)) return@withContext StaticImageResult.FAILED
+                    val saved = app.settings.updateOrNull {
+                        it.copy(lockMode = LockMode.STATIC, lockSkyId = state.dominant.id)
+                    }
+                    if (saved != null) StaticImageResult.APPLIED else StaticImageResult.APPLIED_WITH_UNSAVED_LOCK_CHOICE
+                }
+            }
+        }
     }
 
     private suspend fun withRenderedImage(
         context: Context,
         state: SkyState,
         options: RenderOptions,
-        applyImage: suspend (Bitmap) -> Boolean,
-    ): Boolean = withContext(Dispatchers.Default) {
+        applyImage: suspend (Bitmap) -> StaticImageResult,
+    ): StaticImageResult = withContext(Dispatchers.Default) {
         val app = context.applicationContext as SkyHoursApp
         val bounds = context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
-        val bitmap = createBitmap(bounds.width(), bounds.height())
+        val phone = context.resources.configuration.smallestScreenWidthDp < 600
+        val w = if (phone) minOf(bounds.width(), bounds.height()) else bounds.width()
+        val h = if (phone) maxOf(bounds.width(), bounds.height()) else bounds.height()
+        val bitmap = createBitmap(w, h)
         try {
             try {
-                app.renderer.draw(Canvas(bitmap), bounds.width().toFloat(), bounds.height().toFloat(), state, options)
+                app.renderer.draw(Canvas(bitmap), w.toFloat(), h.toFloat(), state, options)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                return@withContext false
+                return@withContext StaticImageResult.FAILED
             }
             applyImage(bitmap)
         } finally {
@@ -122,19 +167,9 @@ object WallpaperActions {
         sky: Sky,
         options: RenderOptions,
         setBitmap: (Bitmap, Int) -> Int = systemSetBitmap(context),
-    ): Boolean {
+    ): StaticImageResult {
         val app = context.applicationContext as SkyHoursApp
-        return withRenderedImage(context, stateOf(app, sky), options) { bitmap ->
-            lockImageWrite.withLock {
-                currentCoroutineContext().ensureActive()
-                // Once Android can change the wallpaper, finish saving its matching settings even if the UI closes.
-                withContext(Dispatchers.IO + NonCancellable) {
-                    if (!bitmapAccepted(bitmap, Target.LOCK, setBitmap)) return@withContext false
-                    app.settings.update { it.copy(lockMode = LockMode.STATIC, lockSkyId = sky.id) }
-                    true
-                }
-            }
-        }
+        return setStaticImage(context, stateOf(app, sky), options, Target.LOCK, setBitmap)
     }
 
     private fun systemSetBitmap(context: Context): (Bitmap, Int) -> Int = { bitmap, flags ->

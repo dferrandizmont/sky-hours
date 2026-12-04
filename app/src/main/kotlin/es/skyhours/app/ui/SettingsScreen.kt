@@ -49,7 +49,7 @@ import es.skyhours.app.BuildConfig
 import es.skyhours.app.R
 import es.skyhours.app.data.LockMode
 import es.skyhours.app.sky.Sky
-import es.skyhours.app.sky.formatMinutes
+import es.skyhours.app.wallpaper.StaticImageResult
 import es.skyhours.app.wallpaper.WallpaperActions
 import kotlinx.coroutines.launch
 
@@ -75,15 +75,23 @@ fun SettingsScreen(vm: SkyViewModel, onBack: () -> Unit) {
      * the moment). "Still sky" is saved only once the system took it.
      */
     fun applyLockStill(skyId: String = s.lockSkyId) {
-        vm.applyLockStill(context, s, skyId) { ok ->
+        vm.applyLockStill(context, s, skyId) { result ->
             scope.launch {
-                snackbar.showSnackbar(resources.getString(if (ok) R.string.settings_lock_static_done else R.string.detail_image_failed))
+                val message = when (result) {
+                    StaticImageResult.FAILED -> R.string.detail_image_failed
+                    StaticImageResult.APPLIED -> R.string.settings_lock_static_done
+                    StaticImageResult.APPLIED_WITH_UNSAVED_LOCK_CHOICE -> R.string.detail_image_lock_choice_unsaved
+                }
+                snackbar.showSnackbar(resources.getString(message))
             }
         }
     }
 
     fun openUrl(url: String) {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        val intent = Intent(Intent.ACTION_VIEW, url.toUri())
+        if (runCatching { context.startActivity(intent) }.isFailure) {
+            scope.launch { snackbar.showSnackbar(resources.getString(R.string.settings_browser_failed)) }
+        }
     }
 
     Scaffold(
@@ -163,39 +171,15 @@ fun SettingsScreen(vm: SkyViewModel, onBack: () -> Unit) {
             if (s.lockMode == LockMode.ANIMATED) {
                 item {
                     FilledTonalButton(
-                        onClick = { context.startActivity(WallpaperActions.pickerIntent(context)) },
+                        onClick = { WallpaperActions.openPicker(context) { context.startActivity(it) } },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    ) { Text(stringResource(R.string.action_open_picker)) }
+                    ) { Text(stringResource(R.string.home_set_wallpaper)) }
                 }
             }
 
             item { Header(R.string.settings_section_about) }
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.settings_attribution_title)) },
-                    supportingContent = {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(stringResource(R.string.settings_attribution_body))
-                            Column {
-                                TextButton(onClick = { openUrl("https://www.geonames.org") }) {
-                                    Text(stringResource(R.string.settings_attribution_link))
-                                }
-                                TextButton(onClick = { openUrl("https://creativecommons.org/licenses/by/4.0/") }) {
-                                    Text(stringResource(R.string.settings_license_link))
-                                }
-                            }
-                        }
-                    },
-                )
-            }
-            item {
-                LinkRow(R.string.settings_source, R.string.settings_source_hint, R.string.settings_privacy_open) { openUrl(SOURCE_URL) }
-            }
-            item {
-                LinkRow(R.string.settings_license, R.string.settings_license_hint, R.string.settings_privacy_open) { openUrl(LICENSE_URL) }
-            }
-            item {
-                LinkRow(R.string.settings_feedback, R.string.settings_feedback_hint, R.string.settings_feedback_opens, mail = true) {
+                LinkRow(R.string.settings_feedback, R.string.settings_feedback_hint, mail = true) {
                     val intent = Intent(Intent.ACTION_SENDTO, "mailto:$FEEDBACK_EMAIL".toUri())
                         .putExtra(Intent.EXTRA_SUBJECT, "Sky Hours ${BuildConfig.VERSION_NAME}")
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -213,7 +197,32 @@ fun SettingsScreen(vm: SkyViewModel, onBack: () -> Unit) {
                 )
             }
             item {
+                LinkRow(R.string.settings_source, R.string.settings_source_hint, R.string.settings_privacy_open) { openUrl(SOURCE_URL) }
+            }
+            item {
+                LinkRow(R.string.settings_license, R.string.settings_license_hint, R.string.settings_privacy_open) { openUrl(LICENSE_URL) }
+            }
+            item {
                 ListItem(headlineContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME)) })
+            }
+            // The attribution is long and legal: it goes last, after what people open this section for.
+            item {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_attribution_title)) },
+                    supportingContent = {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(stringResource(R.string.settings_attribution_body))
+                            Column {
+                                TextButton(onClick = { openUrl("https://www.geonames.org") }) {
+                                    Text(stringResource(R.string.settings_attribution_link))
+                                }
+                                TextButton(onClick = { openUrl("https://creativecommons.org/licenses/by/4.0/") }) {
+                                    Text(stringResource(R.string.settings_license_link))
+                                }
+                            }
+                        }
+                    },
+                )
             }
         }
     }
@@ -286,7 +295,7 @@ private fun SwitchRow(
 private fun LinkRow(
     @androidx.annotation.StringRes title: Int,
     @androidx.annotation.StringRes hint: Int,
-    @androidx.annotation.StringRes opens: Int,
+    @androidx.annotation.StringRes opens: Int? = null,
     mail: Boolean = false,
     onClick: () -> Unit,
 ) {
@@ -297,7 +306,7 @@ private fun LinkRow(
         trailingContent = {
             Icon(
                 if (mail) Icons.Filled.Email else Icons.AutoMirrored.Filled.OpenInNew,
-                contentDescription = stringResource(opens),
+                contentDescription = opens?.let { stringResource(it) },
             )
         },
     )

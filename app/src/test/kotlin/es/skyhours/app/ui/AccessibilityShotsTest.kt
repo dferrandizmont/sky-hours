@@ -118,7 +118,7 @@ class AccessibilityShotsTest {
         shots("detail") { vm ->
             val s = vm.settings.collectAsState().value ?: return@shots
             Surface(Modifier.fillMaxSize()) {
-                SkyDetailBody(vm, vm.palette.require("sky-1822"), s, 17 * 60 + 38, {}, {})
+                SkyDetailBody(vm, vm.palette.require("sky-1822"), s, 17 * 60 + 38, {})
             }
         }
     }

@@ -28,6 +28,8 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,11 +45,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -60,7 +68,6 @@ import es.skyhours.app.data.City
 import es.skyhours.app.data.LocationReader
 import es.skyhours.app.sky.ScheduleKind
 import es.skyhours.app.sky.Solar
-import es.skyhours.app.sky.formatMinutes
 import es.skyhours.app.sky.wrapDay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -80,6 +87,8 @@ fun SunScreen(vm: SkyViewModel, onBack: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val searchFocus = remember { FocusRequester() }
+    val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
     var locating by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<Int?>(null) }
 
@@ -125,9 +134,14 @@ fun SunScreen(vm: SkyViewModel, onBack: () -> Unit) {
         if (granted) useDeviceLocation() else status = R.string.sun_location_denied
     }
 
+    fun locate() {
+        if (LocationReader.hasPermission(context)) useDeviceLocation()
+        else permission.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+    }
+
     fun choose(city: City) {
         cancelLocation()
-        vm.update { it.withChosenPlace(city.latitude, city.longitude, city.label) }
+        vm.update { it.withChosenPlace(city.latitude, city.longitude, city.storageLabel) }
         expanded = false
         query = ""
     }
@@ -139,6 +153,7 @@ fun SunScreen(vm: SkyViewModel, onBack: () -> Unit) {
                 BackButton { if (expanded) expanded = false else onBack() }
             })
         },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
             Modifier
@@ -149,13 +164,11 @@ fun SunScreen(vm: SkyViewModel, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val locatingDescription = stringResource(R.string.sun_locating)
                 FilledTonalButton(
-                    onClick = {
-                        if (LocationReader.hasPermission(context)) useDeviceLocation()
-                        else permission.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
-                    },
+                    onClick = ::locate,
                     enabled = !locating,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().semantics { if (locating) stateDescription = locatingDescription },
                 ) {
                     if (locating) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     else Icon(Icons.Filled.MyLocation, contentDescription = null)
@@ -173,7 +186,7 @@ fun SunScreen(vm: SkyViewModel, onBack: () -> Unit) {
                         stringResource(it),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 4.dp),
+                        modifier = Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
             }
@@ -203,17 +216,31 @@ fun SunScreen(vm: SkyViewModel, onBack: () -> Unit) {
                             modifier = Modifier.padding(16.dp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        query.isNotBlank() && results.isEmpty() -> Text(
-                            stringResource(R.string.sun_search_empty, query),
-                            modifier = Modifier.padding(16.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        query.isNotBlank() && results.isEmpty() -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // Says what was searched and what to do next, with the way out one tap away.
+                            Text(
+                                stringResource(R.string.sun_search_empty, query),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            TextButton(
+                                onClick = {
+                                    expanded = false
+                                    locate()
+                                },
+                                enabled = !locating,
+                            ) {
+                                Icon(Icons.Filled.MyLocation, contentDescription = null)
+                                Text(stringResource(R.string.sun_use_location), modifier = Modifier.padding(start = 8.dp))
+                            }
+                        }
                         else -> LazyColumn {
                             items(results) { city ->
+                                val locale = LocalConfiguration.current.locales[0]
                                 ListItem(
-                                    modifier = Modifier.clickable { choose(city) },
+                                    modifier = Modifier.clickable(role = Role.Button) { choose(city) },
                                     headlineContent = { Text(city.name) },
-                                    supportingContent = { Text(city.countryName) },
+                                    // The state or nation when the base has a readable one: two Springfields differ there.
+                                    supportingContent = { Text(city.regionAndCountry(locale)) },
                                     leadingContent = { Icon(Icons.Filled.Place, contentDescription = null) },
                                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                                 )
@@ -238,7 +265,14 @@ fun SunScreen(vm: SkyViewModel, onBack: () -> Unit) {
                 TextButton(
                     onClick = {
                         cancelLocation()
+                        // Forgetting also drops the real-sun schedule back to the fixed one: say so.
+                        val wasRealSun = s.schedule == ScheduleKind.SUN
                         vm.update { it.forgetPlace() }
+                        scope.launch {
+                            snackbar.showSnackbar(
+                                resources.getString(if (wasRealSun) R.string.sun_forgotten_schedule else R.string.sun_forgotten),
+                            )
+                        }
                     },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 ) { Text(stringResource(R.string.sun_forget_place)) }
@@ -280,15 +314,19 @@ private fun PlaceSummary(s: AppSettings) {
             val day = remember(lat, lon, date, zone) { Solar.day(date, lat, lon, zone) }
             val rise = day.sunrise
             val set = day.sunset
-            val polar = when {
-                day.isPolarDay() -> stringResource(R.string.sun_polar_day)
+            val sunrise = when {
+                rise != null -> formatMinutes(Math.round(rise.wrapDay()).toInt())
                 day.isPolarNight() -> stringResource(R.string.sun_polar_night)
-                else -> null
+                else -> "—"
             }
-            fun t(m: Double) = formatMinutes(Math.round(m.wrapDay()).toInt())
-            SunRow(R.drawable.ic_sunrise, R.string.sun_sunrise, rise?.let { t(it) } ?: polar.orEmpty(), colors, shape)
-            SunRow(R.drawable.ic_sunset, R.string.sun_sunset, set?.let { t(it) } ?: polar.orEmpty(), colors, shape)
-            SunRow(R.drawable.ic_noon, R.string.sun_noon, t(day.noonMinutes), colors, shape)
+            val sunset = when {
+                set != null -> formatMinutes(Math.round(set.wrapDay()).toInt())
+                day.isPolarDay() -> stringResource(R.string.sun_polar_day)
+                else -> "—"
+            }
+            SunRow(R.drawable.ic_sunrise, R.string.sun_sunrise, sunrise, colors, shape)
+            SunRow(R.drawable.ic_sunset, R.string.sun_sunset, sunset, colors, shape)
+            SunRow(R.drawable.ic_noon, R.string.sun_noon, formatMinutes(Math.round(day.noonMinutes.wrapDay()).toInt()), colors, shape)
         }
     }
 }
