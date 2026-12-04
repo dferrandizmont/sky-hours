@@ -1,0 +1,218 @@
+package es.skyhours.app.wallpaper
+
+import android.app.Application
+import android.app.WallpaperManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import android.service.wallpaper.WallpaperService
+import android.view.SurfaceHolder
+import androidx.test.core.app.ApplicationProvider
+import es.skyhours.app.SkyHoursApp
+import es.skyhours.app.data.LockMode
+import es.skyhours.app.sky.RenderOptions
+import es.skyhours.app.sky.SkySchedule
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import java.lang.reflect.Proxy
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w412dp-h915dp-port-xxhdpi")
+class WallpaperActionsTest {
+    private val app get() = ApplicationProvider.getApplicationContext<Application>() as SkyHoursApp
+    private val state get() = SkySchedule.fixedState(app.celestial, app.palette.require("sky-1204"))
+
+    private fun export(target: Target, setter: (Bitmap, Int) -> Int) =
+        runBlocking { WallpaperActions.setStaticImage(app, state, RenderOptions(), target, setter) }
+
+    @Test fun aZeroIdIsAFailure() {
+        assertFalse(export(Target.HOME) { _, _ -> 0 })
+    }
+
+    @Test fun aPositiveIdIsSuccess() {
+        assertTrue(export(Target.HOME) { _, _ -> 7 })
+    }
+
+    @Test fun eachTargetPassesItsOwnFlags() {
+        val seen = mutableMapOf<Target, Int>()
+        for (t in Target.entries) export(t) { _, flags -> seen[t] = flags; 1 }
+        assertEquals(WallpaperManager.FLAG_SYSTEM, seen.getValue(Target.HOME))
+        assertEquals(WallpaperManager.FLAG_LOCK, seen.getValue(Target.LOCK))
+        assertEquals(WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK, seen.getValue(Target.BOTH))
+    }
+
+    @Test fun theBitmapIsTheScreenSize() {
+        var size = 0 to 0
+        export(Target.BOTH) { b, _ -> size = b.width to b.height; 1 }
+        assertTrue(size.first > 100 && size.second > size.first)
+    }
+
+    @Test fun anExceptionIsAFailure() {
+        assertFalse(export(Target.LOCK) { _, _ -> throw IllegalStateException("boom") })
+    }
+
+    @Test fun cancellationPropagatesInsteadOfBeingReportedAsFailure() {
+        assertThrows(CancellationException::class.java) { export(Target.HOME) { _, _ -> throw CancellationException("cancelled") } }
+    }
+
+    @Test fun theLockSkyAndModeAreSavedTogetherOnlyAfterAndroidAcceptsTheImage() {
+        runBlocking {
+            val original = app.settings.update { it.copy(lockMode = LockMode.ANIMATED, lockSkyId = "sky-2330") }
+            val sky = app.palette.require("sky-1204")
+            assertFalse(WallpaperActions.setLockImage(app, sky, RenderOptions(grain = false)) { _, flags ->
+                assertEquals(WallpaperManager.FLAG_LOCK, flags)
+                0
+            })
+            assertEquals(original, app.settings.flow.first())
+            assertTrue(WallpaperActions.setLockImage(app, sky, RenderOptions(grain = false)) { _, _ ->
+                assertEquals(original, runBlocking { app.settings.flow.first() })
+                1
+            })
+            val saved = app.settings.flow.first()
+            assertEquals(LockMode.STATIC, saved.lockMode)
+            assertEquals(sky.id, saved.lockSkyId)
+        }
+    }
+
+    @Test fun cancellingWhileAndroidSetsTheLockImageStillSavesTheAcceptedChoice() {
+        runBlocking {
+            app.settings.update { it.copy(lockMode = LockMode.ANIMATED, lockSkyId = "sky-2330") }
+            val sky = app.palette.require("sky-1204")
+            val settingBitmap = CompletableDeferred<Unit>()
+            val release = CountDownLatch(1)
+            val action = launch {
+                WallpaperActions.setLockImage(app, sky, RenderOptions(grain = false)) { _, flags ->
+                    assertEquals(WallpaperManager.FLAG_LOCK, flags)
+                    settingBitmap.complete(Unit)
+                    assertTrue(release.await(10, TimeUnit.SECONDS))
+                    7
+                }
+            }
+            try {
+                withTimeout(5_000) { settingBitmap.await() }
+                action.cancel()
+            } finally {
+                release.countDown()
+            }
+            action.join()
+            assertTrue(action.isCancelled)
+            val saved = app.settings.flow.first()
+            assertEquals(LockMode.STATIC, saved.lockMode)
+            assertEquals(sky.id, saved.lockSkyId)
+        }
+    }
+
+    @Test
+    @Config(shadows = [EngineWithoutSystemConnection::class])
+    fun aHiddenEngineReturnsCurrentColorsBeforeDrawingAndAfterASettingsChange() {
+        runBlocking {
+            val night = app.palette.require("sky-2330")
+            val noon = app.palette.require("sky-1204")
+            app.settings.update { it.withManualScheduleChoice().copy(fixed = true, fixedSkyId = night.id) }
+            val service = Robolectric.buildService(SkyWallpaperService::class.java).create()
+            val engine = service.get().onCreateEngine()
+            engine.onCreate(engine.surfaceHolder)
+            suspend fun awaitColors(expected: Int) = withTimeout(5_000) {
+                while (true) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    if (engine.onComputeColors()?.primaryColor?.toArgb() == expected) break
+                    delay(1)
+                }
+            }
+
+            try {
+                awaitColors(night.colors[1])
+                engine.onVisibilityChanged(true)
+                engine.onVisibilityChanged(false)
+                app.settings.update { it.copy(fixedSkyId = noon.id) }
+                awaitColors(noon.colors[1])
+            } finally {
+                engine.onDestroy()
+                service.destroy()
+            }
+        }
+    }
+
+    @Implements(WallpaperService.Engine::class)
+    class EngineWithoutSystemConnection {
+        @Implementation
+        protected fun isPreview() = false
+
+        @Implementation
+        protected fun getWallpaperFlags() = WallpaperManager.FLAG_SYSTEM
+    }
+
+    @Test fun drawingAnErrorReleasesTheCanvasAndPropagatesTheOriginalError() {
+        val canvas = Canvas()
+        val original = AssertionError("drawing failed")
+        val postFailure = AssertionError("posting failed")
+        var posts = 0
+        val holder = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SurfaceHolder::class.java)) { _, method, args ->
+            when (method.name) {
+                "lockHardwareCanvas" -> canvas
+                "unlockCanvasAndPost" -> {
+                    assertSame(canvas, args.single())
+                    posts++
+                    throw postFailure
+                }
+                else -> error("unexpected call ${method.name}")
+            }
+        } as SurfaceHolder
+        val thrown = assertThrows(AssertionError::class.java) { drawAndPostCanvas(holder) { throw original } }
+        assertSame(original, thrown)
+        assertSame(postFailure, thrown.suppressed.single())
+        assertEquals(1, posts)
+    }
+
+    // ---- where it is applied --------------------------------------------------------------------
+
+    @Test fun aLiveEngineOnBothScreensMeansBoth() {
+        val engine = Any()
+        LiveEngines.set(engine, WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK)
+        try {
+            val a = WallpaperActions.applied(app)
+            assertTrue(a.home)
+            assertTrue("the lock screen shares the home engine", a.lock)
+        } finally {
+            LiveEngines.remove(engine)
+        }
+    }
+
+    @Test fun aLiveEngineOnlyOnTheLockScreen() {
+        val engine = Any()
+        LiveEngines.set(engine, WallpaperManager.FLAG_LOCK)
+        try {
+            val a = WallpaperActions.applied(app)
+            assertFalse(a.home)
+            assertTrue(a.lock)
+        } finally {
+            LiveEngines.remove(engine)
+        }
+    }
+
+    @Test fun noEngineAndNoInfoMeansNotApplied() {
+        assertFalse(WallpaperActions.applied(app).any)
+    }
+}

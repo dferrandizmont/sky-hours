@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sky Hours</string>
+    <string name="wallpaper_description">The sky above you, drawn live: ten skies from first light to midnight, with the sun and moon on their way.</string>
+
+    <!-- Sky names -->
+    <string name="sky_0458">Astronomical Dawn</string>
+    <string name="sky_0612">Blue Hour</string>
+    <string name="sky_0647">First Light</string>
+    <string name="sky_0830">Morning Haze</string>
+    <string name="sky_1204">High Noon</string>
+    <string name="sky_1540">Afternoon Gold</string>
+    <string name="sky_1755">Golden Hour</string>
+    <string name="sky_1822">Sunset Fire</string>
+    <string name="sky_1848">Dusk Violet</string>
+    <string name="sky_2330">Midnight</string>
+
+    <!-- Common -->
+    <string name="action_back">Back</string>
+    <string name="action_settings">Settings</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_ok">OK</string>
+    <string name="action_change">Change</string>
+    <string name="action_reset">Reset</string>
+    <string name="action_open_picker">Open picker</string>
+    <string name="skipped_today">Skipped today</string>
+    <string name="now">Now</string>
+
+    <!-- First run -->
+    <string name="onboarding_title">The sky above you, on your screen</string>
+    <string name="onboarding_body">Sky Hours draws ten skies and blends them with the hour of the day. No account, no internet. Location is optional.</string>
+    <string name="onboarding_skip">Not now</string>
+
+    <!-- Home -->
+    <string name="home_title">Skies</string>
+    <string name="home_set_wallpaper">Set as wallpaper</string>
+    <string name="home_preview_slider">Preview time</string>
+    <string name="home_preview_hint">Previewing %1$s. Your clock does not change.</string>
+    <string name="moon_new">New moon</string>
+    <string name="moon_waxing_crescent">Waxing crescent</string>
+    <string name="moon_first_quarter">First quarter</string>
+    <string name="moon_waxing_gibbous">Waxing gibbous</string>
+    <string name="moon_full">Full moon</string>
+    <string name="moon_waning_gibbous">Waning gibbous</string>
+    <string name="moon_last_quarter">Last quarter</string>
+    <string name="moon_waning_crescent">Waning crescent</string>
+    <string name="home_moon_line">%1$s · %2$d%%</string>
+    <string name="home_applied_home">Applied on: Home screen</string>
+    <string name="home_applied_lock">Applied on: Lock screen</string>
+    <string name="home_applied_both">Applied on: Home and Lock screens</string>
+    <string name="home_applied_none">Not applied yet</string>
+    <string name="home_applied_unknown">Could not check where it is applied</string>
+    <string name="home_applied_none_hint">Pick Sky Hours in the Android wallpaper picker.</string>
+    <string name="home_section_skies">The ten skies</string>
+    <string name="home_sky_desc_time">%1$s, today at %2$s</string>
+    <string name="home_sky_desc_active">%1$s, today at %2$s, active</string>
+    <string name="home_sky_desc_skipped">%1$s, not used today</string>
+    <string name="home_sky_desc_pinned">%1$s, pinned</string>
+    <string name="home_sky_desc_normally">%1$s, normally at %2$s</string>
+    <string name="moon_rises">Moonrise %1$s</string>
+    <string name="moon_sets">Moonset %1$s</string>
+    <string name="home_sky_time_active">%1$s · now</string>
+    <string name="home_mode_auto">Automatic · %1$s</string>
+    <string name="home_mode_fixed">Fixed · %1$s</string>
+    <string name="home_mode_title">Mode</string>
+
+    <!-- Sky detail -->
+    <string name="detail_pin">Pin this sky</string>
+    <string name="detail_pinned">%1$s is now fixed</string>
+    <string name="detail_image_title">Still image</string>
+    <string name="detail_as_image">Set as image</string>
+    <string name="detail_target_home">Home</string>
+    <string name="detail_target_lock">Lock</string>
+    <string name="detail_target_both">Both</string>
+    <string name="detail_image_done">Image set on %1$s</string>
+    <string name="detail_image_failed">Could not set the image</string>
+    <string name="detail_image_hint">A still picture of this sky, not the animated wallpaper.</string>
+    <string name="detail_time_effective">Today at %1$s</string>
+    <string name="detail_colors_cd">Colours from top to bottom: %1$s</string>
+    <string name="detail_time_original">Original time %1$s</string>
+    <string name="detail_sky_pinned">Pinned sky</string>
+
+    <!-- Mode -->
+    <string name="mode_title">Mode</string>
+    <string name="mode_auto">Automatic</string>
+    <string name="mode_fixed">Fixed</string>
+    <string name="mode_schedule_original">Original schedule</string>
+    <string name="mode_schedule_original_hint">The hours of the palette, the same all year.</string>
+    <string name="mode_schedule_sun">Real sun</string>
+    <string name="mode_schedule_sun_hint">Sunrise and sunset of your place, every day.</string>
+    <string name="mode_schedule_sun_hint_place">Sunrise and sunset in %1$s.</string>
+    <string name="mode_schedule_custom">Custom</string>
+    <string name="mode_schedule_custom_hint">Your own hour for every sky, the same all year.</string>
+    <string name="mode_configure">Configure</string>
+    <string name="mode_fixed_hint">One sky for good. The wallpaper never redraws on its own.</string>
+    <string name="mode_fixed_pick">Pick the sky</string>
+
+    <!-- Custom -->
+    <string name="custom_title">Custom schedule</string>
+    <string name="custom_hint">Tap a sky to change its hour. They must follow the order of the day.</string>
+    <string name="custom_time_dialog_title">Hour for %1$s</string>
+    <string name="custom_error_after">Must be later than %1$s (%2$s).</string>
+    <string name="custom_error_range">Pick a time within the day.</string>
+    <string name="custom_error_before">Must be earlier than %1$s (%2$s).</string>
+
+    <!-- Real sun -->
+    <string name="sun_title">Real sun</string>
+    <string name="sun_use_location">Use my location</string>
+    <string name="sun_use_location_hint">Read once, while the app is open, and kept on this phone. Approximate location only.</string>
+    <string name="sun_locating">Locating…</string>
+    <string name="sun_location_failed">Could not read your location. Search a city instead.</string>
+    <string name="sun_location_denied">Location permission denied. Search a city instead.</string>
+    <string name="sun_search_hint">Search a city</string>
+    <string name="sun_search_empty">No city matches “%1$s”.</string>
+    <string name="sun_search_loading">Loading cities…</string>
+    <string name="sun_forget_place">Forget location</string>
+    <string name="sun_place">Place</string>
+    <string name="sun_place_none">Nothing chosen yet</string>
+    <string name="sun_place_mine">My location</string>
+    <string name="place_auto_using">Using %1$s · Change</string>
+    <string name="place_auto_using_cd">Using %1$s, chosen from your time zone. Change place.</string>
+    <string name="place_auto_hint">Chosen from your phone\'s time zone, without using your location. Pick another place or use your location if you want it exact.</string>
+    <string name="sun_sunrise">Sunrise today</string>
+    <string name="sun_sunset">Sunset today</string>
+    <string name="sun_noon">Solar noon</string>
+    <string name="sun_polar_day">The sun does not set today</string>
+    <string name="sun_polar_night">The sun does not rise today</string>
+    <string name="sun_none_hint">Without a place, the original schedule is used.</string>
+    <string name="sun_coordinates">%1$s, %2$s</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_look">Look</string>
+    <string name="settings_sun_moon">Sun and moon</string>
+    <string name="settings_sun_moon_hint">Draw the sun and the moon on their way.</string>
+    <string name="settings_stars">Stars</string>
+    <string name="settings_stars_hint">A fixed field of stars that fades in at night and out at dawn.</string>
+    <string name="settings_unlock_fade">Fade on unlock</string>
+    <string name="settings_unlock_fade_hint">When you wake the phone after a while, the sky melts from the last one to the current one in about a second. Off if the system animations are off.</string>
+    <string name="settings_grain">Smooth gradient</string>
+    <string name="settings_grain_hint">Adds a very fine grain so the gradients have no visible bands.</string>
+    <string name="settings_section_system">System</string>
+    <string name="settings_system_colors">System colors follow the sky</string>
+    <string name="settings_system_colors_hint">Material You takes its colors from the sky of the moment. Off: the colors stay on the sky they had.</string>
+    <string name="settings_section_lock">Lock screen</string>
+    <string name="settings_lock_none">Leave it alone</string>
+    <string name="settings_lock_none_hint">Sky Hours does not touch your lock screen.</string>
+    <string name="settings_lock_static">Still sky</string>
+    <string name="settings_lock_static_hint">A still picture of the sky you choose on the lock screen.</string>
+    <string name="settings_lock_static_apply">Apply again</string>
+    <string name="settings_lock_sky">Sky of the picture</string>
+    <string name="settings_lock_sky_choose">Choose</string>
+    <string name="settings_lock_sky_title">Sky for the lock screen</string>
+    <string name="settings_source">Source code</string>
+    <string name="settings_source_hint">github.com/dferrandizmont/sky-hours</string>
+    <string name="settings_license">License GPL-3.0</string>
+    <string name="settings_license_hint">Free software: use it, study it, share it and improve it.</string>
+    <string name="settings_feedback">Send feedback</string>
+    <string name="settings_feedback_hint">Opens your email app. Nothing is sent from here.</string>
+    <string name="settings_feedback_opens">Opens your email app</string>
+    <string name="settings_feedback_failed">No email app found</string>
+    <string name="settings_lock_static_done">Lock screen updated</string>
+    <string name="settings_lock_animated">Animated</string>
+    <string name="settings_lock_animated_hint">Pick Lock screen or Both in the Android picker when you set the wallpaper.</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_attribution_title">City data</string>
+    <string name="settings_attribution_body">City names, coordinates and time zones come from GeoNames (geonames.org), licensed under Creative Commons Attribution 4.0. This is an adapted extract: only the cities of 15,000 or more inhabitants, with some columns dropped and the coordinates rounded to three decimals.</string>
+    <string name="settings_attribution_link">Open geonames.org</string>
+    <string name="settings_license_link">Open CC BY 4.0</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_privacy_title">Privacy policy</string>
+    <string name="settings_privacy_open">Opens in your browser</string>
+    <string name="settings_privacy">No account, no internet permission, no ads. Settings and your place stay on this phone.</string>
+</resources>

@@ -1,0 +1,1 @@
+-keep class es.skyhours.app.wallpaper.SkyWallpaperService { *; }

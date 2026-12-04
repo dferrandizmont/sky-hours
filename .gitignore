@@ -1,0 +1,25 @@
+.gradle/
+.kotlin/
+.idea/
+*.iml
+local.properties
+build/
+**/build/
+.cxx/
+captures/
+*.apk
+*.aab
+*.jks
+*.keystore
+*.log
+.DS_Store
+__pycache__/
+
+# Upload signing: never versioned
+key.properties
+*.jks
+*.keystore
+
+# QA evidence (screenshots, logs): local only
+qa/*/evidence/
+qa/*/layer0-*/

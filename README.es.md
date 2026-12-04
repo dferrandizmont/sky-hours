@@ -1,0 +1,94 @@
+[English](README.md) · **Español**
+
+<p align="center">
+  <img src="docs/readme/es/header.png" alt="Sky Hours: un cielo que cambia a lo largo del día" width="1024">
+</p>
+
+# Sky Hours
+
+[![Código: GPL-3.0](https://img.shields.io/badge/C%C3%B3digo-GPL--3.0-A63D55)](LICENSE)
+[![Versión](https://img.shields.io/github/v/release/dferrandizmont/sky-hours?include_prereleases&label=versi%C3%B3n&color=A63D55)](https://github.com/dferrandizmont/sky-hours/releases)
+[![Descargas](https://img.shields.io/github/downloads/dferrandizmont/sky-hours/total?label=descargas&color=A63D55)](https://github.com/dferrandizmont/sky-hours/releases)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Inv%C3%ADtame_a_un_caf%C3%A9-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/danielmfdev)
+
+Sky Hours es un fondo animado para Android que sigue el paso del día, desde la primera luz del alba hasta la medianoche. Diez cielos se funden mientras el sol y la luna recorren la pantalla. Para quien quiera un fondo tranquilo que cambie con las horas.
+
+**Gratis · Sin anuncios · Sin cuenta · Funciona sin conexión · Código abierto**
+
+## Descargas
+
+<p>
+  <a href="https://github.com/dferrandizmont/sky-hours/releases/latest"><img src="https://img.shields.io/badge/Available_on-GitHub-181717?logo=github&amp;style=for-the-badge" alt="Disponible en GitHub"></a>
+</p>
+
+Solo para Android. Llegará a Google Play; por ahora, compílala desde el código fuente.
+
+<details>
+<summary>Instala el APK desde GitHub</summary>
+
+Los APK se publicarán en la [página de versiones](https://github.com/dferrandizmont/sky-hours/releases) cuando estén disponibles. Todavía no hay ninguna versión. Cuando haya un APK, descárgalo en tu dispositivo Android y sigue las indicaciones del sistema para instalarlo.
+
+</details>
+
+## Capturas
+
+<p>
+  <a href="docs/readme/es/01-home.png"><img src="docs/readme/es/01-home.png" width="19%" alt="Inicio con la vista previa del cielo y el fondo ya aplicado"></a>
+  <a href="docs/readme/es/02-sky-detail.png"><img src="docs/readme/es/02-sky-detail.png" width="19%" alt="Detalle del cielo y sus colores"></a>
+  <a href="docs/readme/es/03-real-sun.png"><img src="docs/readme/es/03-real-sun.png" width="19%" alt="Sol real en Madrid: salida, puesta y mediodía solar"></a>
+  <a href="docs/readme/es/04-settings.png"><img src="docs/readme/es/04-settings.png" width="19%" alt="Ajustes del fondo"></a>
+  <a href="docs/readme/es/05-wallpaper.png"><img src="docs/readme/es/05-wallpaper.png" width="19%" alt="El fondo animado en la pantalla de inicio de Android"></a>
+</p>
+
+<details>
+<summary>Más capturas</summary>
+
+<p>
+  <a href="docs/readme/es/06-custom.png"><img src="docs/readme/es/06-custom.png" width="19%" alt="Horas personalizadas de los cielos"></a>
+  <a href="docs/readme/es/07-mode.png"><img src="docs/readme/es/07-mode.png" width="19%" alt="Modos automático y fijo"></a>
+  <a href="docs/readme/es/08-home-dark.png"><img src="docs/readme/es/08-home-dark.png" width="19%" alt="Pantalla de inicio en tema oscuro"></a>
+</p>
+
+</details>
+
+Pulsa una captura para ampliarla.
+
+## Funciones
+
+- **Diez cielos cambiantes.** Los colores se funden a lo largo del día, desde el alba hasta la medianoche.
+- **Sol real.** Sigue el amanecer y el atardecer de una ciudad elegida automáticamente sin dar permiso de ubicación, o busca otra sin conexión.
+- **Luna y estrellas.** La luna muestra su fase actual y las estrellas aparecen al oscurecer.
+- **Cuida la batería.** El fondo solo dibuja mientras se ve, como mucho cada tres minutos, salvo la transición opcional al desbloquear.
+- **Imágenes estáticas.** Pon cualquier cielo como imagen en Inicio, Bloqueo o ambas pantallas.
+- **Colores del sistema.** Deja que los colores de Android sigan al cielo o mantenlos fijos.
+- **Sin internet.** El fondo y el buscador de ciudades funcionan en el dispositivo sin acceso a la red.
+
+<details>
+<summary>Más funciones</summary>
+
+- **Elige el horario.** Usa las horas originales, el sol real o una hora personalizada para cada cielo.
+- **Un solo cielo.** El modo fijo mantiene tu favorito sin redibujos periódicos.
+- **Anticipa el día.** Mueve el deslizador para ver los cielos y sus transiciones antes de aplicarlos.
+- **A tu gusto.** Activa o desactiva el sol y la luna, las estrellas, el degradado suave y la transición al desbloquear.
+- **Elige un lugar.** Busca en la base de ciudades incluida o solicita una vez la ubicación aproximada con la app abierta.
+- **Usa tu idioma.** La app está en español e inglés y admite el ajuste de idioma por aplicación de Android.
+
+</details>
+
+## Privacidad
+
+Sky Hours no tiene permiso de internet y no envía datos fuera del dispositivo. La ubicación aproximada es opcional y solo se lee al pulsar «Usar mi ubicación»; también puedes elegir una ciudad. Los ajustes y el lugar elegido se guardan en el dispositivo, y puedes olvidar la ubicación desde la app.
+
+[Política de privacidad](docs/legal/politica-privacidad.md) · Soporte: **skyhours@mainshai.com**.
+
+## Novedades
+
+La primera versión trae diez cielos que se funden, tres horarios, cielo fijo, imágenes estáticas y opciones de color del sistema. Consulta [CHANGELOG.md](CHANGELOG.md) o las [versiones](https://github.com/dferrandizmont/sky-hours/releases).
+
+## Contribuir
+
+Se agradecen los informes de errores, las ideas y las traducciones. Cómo compilar, probar y contribuir: [CONTRIBUTING.es.md](CONTRIBUTING.es.md).
+
+## Licencia
+
+Código: [GPL-3.0](LICENSE), © 2026 Daniel Mont Ferrandiz. Los datos de ciudades proceden de [GeoNames](https://www.geonames.org/) y tienen licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

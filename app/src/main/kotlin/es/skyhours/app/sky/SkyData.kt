@@ -1,0 +1,190 @@
+package es.skyhours.app.sky
+
+import org.json.JSONObject
+
+/** One of the ten skies of the palette (sky-hours.json). Colours are 0xFFRRGGBB, top to bottom. */
+class Sky(
+    val id: String,
+    val order: Int,
+    /** Original time of the sky, in minutes after local midnight. */
+    val minutes: Int,
+    /** Sun elevation (degrees) this sky stands for. */
+    val sunElevation: Int,
+    val name: String,
+    val colors: IntArray,
+    val darkText: Boolean,
+) {
+    override fun toString() = "Sky($id $name)"
+}
+
+class SkyPalette(val skies: List<Sky>, val stops: FloatArray) {
+    private val byId = skies.associateBy { it.id }
+
+    operator fun get(id: String): Sky? = byId[id]
+
+    fun require(id: String): Sky = byId[id] ?: error("Unknown sky $id")
+
+    fun byOrder(order: Int): Sky = skies.first { it.order == order }
+
+    /** The sky whose original time is [fraction] of the way (0..1) between two skies. */
+    fun fractionBetween(id: String, from: String, to: String): Double {
+        val a = require(from).minutes.toDouble()
+        val b = require(to).minutes.toDouble()
+        return (require(id).minutes - a) / (b - a)
+    }
+
+    companion object {
+        fun parse(json: String): SkyPalette {
+            val root = JSONObject(json)
+            val stopsJson = root.getJSONArray("stops")
+            val stops = FloatArray(stopsJson.length()) { stopsJson.getDouble(it).toFloat() / 100f }
+            val arr = root.getJSONArray("skies")
+            val skies = (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                val colorsJson = o.getJSONArray("colors")
+                val (h, m) = o.getString("time").split(":").map { it.toInt() }
+                Sky(
+                    id = o.getString("id"),
+                    order = o.getInt("order"),
+                    minutes = h * 60 + m,
+                    sunElevation = o.getInt("sun"),
+                    name = o.getString("name"),
+                    colors = IntArray(colorsJson.length()) { parseHex(colorsJson.getString(it)) },
+                    darkText = o.getString("text") == "dark",
+                )
+            }.sortedBy { it.order }
+            return SkyPalette(skies, stops)
+        }
+    }
+}
+
+class Body(val color: Int, val halo: List<Pair<Float, Float>>)
+
+/** Sun and moon description (celestial.json). Positions are fractions of the canvas. */
+class Celestial(
+    /** Disc radius as a fraction of the canvas width. */
+    val radiusW: Float,
+    val edgeSigma: Float,
+    val sun: Body,
+    val moon: Body,
+    val sunX: Float,
+    val sunY0: Float,
+    val sunPerDegree: Float,
+    /** Slope below the horizon: steeper, so the disc crosses the bottom edge while it is still lit. */
+    val sunBelowPerDegree: Float,
+    val sunFadeFrom: Float,
+    val sunFadeTo: Float,
+    val moonSkyId: String,
+    val moonX: Float,
+    val moonY: Float,
+    /** Lit fraction of the moon in still images and PNGs (a waxing crescent). */
+    val moonStaticIllumination: Float,
+    /** Alpha of the unlit part of the disc at new moon (earthshine); it fades out with the lit fraction. */
+    val earthshineAlpha: Float,
+    val stars: Stars,
+) {
+    /** Vertical position (fraction of height) of the sun at [elevation] degrees. */
+    fun sunY(elevation: Float): Float =
+        sunY0 - (if (elevation >= 0f) sunPerDegree else sunBelowPerDegree) * elevation
+
+    companion object {
+        fun parse(json: String): Celestial {
+            val root = JSONObject(json)
+            val bodies = root.getJSONObject("bodies")
+            fun body(name: String): Body {
+                val o = bodies.getJSONObject(name)
+                val halo = o.getJSONArray("halo")
+                return Body(
+                    parseHex(o.getString("color")),
+                    (0 until halo.length()).map {
+                        val p = halo.getJSONArray(it)
+                        p.getDouble(0).toFloat() to p.getDouble(1).toFloat()
+                    },
+                )
+            }
+            val path = root.getJSONObject("sun_path")
+            val skies = root.getJSONObject("skies")
+            val moonId = skies.keys().asSequence().first { skies.getJSONObject(it).getString("body") == "moon" }
+            val moon = skies.getJSONObject(moonId)
+            return Celestial(
+                radiusW = root.getDouble("radius_w").toFloat(),
+                edgeSigma = root.getDouble("edge_sigma").toFloat(),
+                sun = body("sun"),
+                moon = body("moon"),
+                sunX = path.getDouble("x").toFloat(),
+                sunY0 = path.getDouble("y0").toFloat(),
+                sunPerDegree = path.getDouble("per_degree").toFloat(),
+                sunBelowPerDegree = path.getDouble("below_per_degree").toFloat(),
+                sunFadeFrom = path.getDouble("fade_from").toFloat(),
+                sunFadeTo = path.getDouble("fade_to").toFloat(),
+                moonSkyId = moonId,
+                moonX = moon.getDouble("x").toFloat(),
+                moonY = moon.getDouble("y").toFloat(),
+                moonStaticIllumination = root.getJSONObject("moon_phase").getDouble("static_illumination").toFloat(),
+                earthshineAlpha = root.getJSONObject("moon_phase").getDouble("earthshine_alpha").toFloat(),
+                stars = Stars.parse(root.getJSONObject("stars")),
+            )
+        }
+    }
+}
+
+/**
+ * The fixed star field of celestial.json: positions (fractions of width/height), radii (fraction
+ * of the width) and base opacities, in parallel arrays, plus the rules that fade and dim them.
+ */
+class Stars(
+    val x: FloatArray,
+    val y: FloatArray,
+    val radiusW: FloatArray,
+    val alpha: FloatArray,
+    /** Sun elevation where the stars start to show (going down) and where they are complete. */
+    val fadeFrom: Float,
+    val fadeTo: Float,
+    /** Relative luminance of the sky colour above which a star starts to be dimmed, and where it is gone. */
+    val dimFrom: Float,
+    val dimTo: Float,
+    val minRadiusPx: Float,
+    val color: Int,
+) {
+    val size: Int get() = x.size
+
+    /** 0 by day, 1 at night, along the sun's elevation. */
+    fun strength(elevation: Float): Float = 1f - ColorMath.smoothstep(fadeTo, fadeFrom, elevation)
+
+    /** How much of a star survives in front of a sky of relative luminance [luminance]. */
+    fun survival(luminance: Float): Float = 1f - ColorMath.smoothstep(dimFrom, dimTo, luminance)
+
+    companion object {
+        fun parse(o: JSONObject): Stars {
+            val list = o.getJSONArray("list")
+            val n = list.length()
+            val x = FloatArray(n)
+            val y = FloatArray(n)
+            val r = FloatArray(n)
+            val a = FloatArray(n)
+            for (i in 0 until n) {
+                val row = list.getJSONArray(i)
+                x[i] = row.getDouble(0).toFloat()
+                y[i] = row.getDouble(1).toFloat()
+                r[i] = row.getDouble(2).toFloat()
+                a[i] = row.getDouble(3).toFloat()
+            }
+            return Stars(
+                x, y, r, a,
+                fadeFrom = o.getDouble("fade_from").toFloat(),
+                fadeTo = o.getDouble("fade_to").toFloat(),
+                dimFrom = o.getDouble("dim_from").toFloat(),
+                dimTo = o.getDouble("dim_to").toFloat(),
+                minRadiusPx = o.getDouble("min_radius_px").toFloat(),
+                color = parseHex(o.getString("color")),
+            )
+        }
+    }
+}
+
+fun parseHex(hex: String): Int = (0xFF000000L or hex.trimStart('#').toLong(16)).toInt()
+
+fun formatMinutes(minutes: Int): String {
+    val m = ((minutes % 1440) + 1440) % 1440
+    return "%02d:%02d".format(m / 60, m % 60)
+}
