@@ -13,6 +13,6 @@
     { "id": "sky-1755", "order": 7, "time": "17:55", "sun": 6, "name": "Golden Hour", "colors": ["#F2C14E", "#F29A4A", "#E8644C", "#A63D55"], "text": "dark" },
     { "id": "sky-1822", "order": 8, "time": "18:22", "sun": 0, "name": "Sunset Fire", "colors": ["#2B1B4A", "#8A2F5E", "#E8554A", "#FFB45E"], "text": "light" },
     { "id": "sky-1848", "order": 9, "time": "18:48", "sun": -8, "name": "Dusk Violet", "colors": ["#141B3D", "#3D2C6B", "#8C4F8E", "#E58A86"], "text": "light" },
-    { "id": "sky-2330", "order": 10, "time": "23:30", "sun": -52, "name": "Midnight", "colors": ["#04060F", "#0A1024", "#14213F", "#22355E"], "text": "light" }
+    { "id": "sky-2330", "order": 10, "time": "23:30", "sun": -52, "name": "Midnight", "colors": ["#04060F", "#0A1024", "#14213F", "#22355E"], "oled": ["#000000", "#000000", "#060A14", "#101A30"], "text": "light" }
   ]
 }

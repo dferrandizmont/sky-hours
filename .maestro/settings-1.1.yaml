@@ -1,0 +1,23 @@
+appId: es.skyhours.app
+name: settings-1.1
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: "(Skies|Cielos)"
+    timeout: 30000
+- tapOn: "(Settings|Ajustes)"
+- extendedWaitUntil:
+    visible: "(Look|Aspecto)"
+    timeout: 10000
+- assertVisible: ".*(The sun crosses the sky|El sol cruza el cielo).*"
+- assertVisible: ".*(Real moon|Luna real).*"
+- assertVisible: ".*(OLED night|Noche OLED).*"
+- takeScreenshot: 1.1-look
+- scrollUntilVisible:
+    element: ".*(Living sky|Cielo vivo).*"
+    direction: DOWN
+- assertVisible: ".*(Sky events|Fenómenos del cielo).*"
+- takeScreenshot: 1.1-events-motion
+- back
+- assertVisible: "(Skies|Cielos)"

@@ -11,7 +11,7 @@
 [![Descargas](https://img.shields.io/github/downloads/dferrandizmont/sky-hours/total?label=descargas&color=A63D55)](https://github.com/dferrandizmont/sky-hours/releases)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Inv%C3%ADtame_a_un_caf%C3%A9-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/danielmfdev)
 
-Sky Hours es un fondo de pantalla animado para Android que pinta el cielo de cada hora: diez cielos en degradado, del alba a la medianoche, se funden mientras el sol y la luna recorren la pantalla. Amanece y anochece en tu móvil al ritmo del sol real de la ciudad que elijas.
+Sky Hours es un fondo de pantalla animado para Android que pinta el cielo de cada hora: diez cielos en degradado, del alba a la medianoche, se funden mientras el sol cruza la pantalla de un lado a otro y la luna sale y se pone. Amanece y anochece en tu móvil al ritmo del sol real de la ciudad que elijas.
 
 **Gratis · Sin anuncios · Sin cuenta · Funciona sin conexión · Código abierto**
 
@@ -33,20 +33,23 @@ Descarga el APK de la [última versión](https://github.com/dferrandizmont/sky-h
 ## Capturas
 
 <p>
-  <a href="docs/readme/es/04-home.png"><img src="docs/readme/es/04-home.png" width="19%" alt="Inicio con la vista previa del cielo y el fondo ya aplicado"></a>
-  <a href="docs/readme/es/02-sky-detail.png"><img src="docs/readme/es/02-sky-detail.png" width="19%" alt="Detalle del cielo y sus colores"></a>
-  <a href="docs/readme/es/03-real-sun.png"><img src="docs/readme/es/03-real-sun.png" width="19%" alt="Sol real en Madrid: salida, puesta y mediodía solar"></a>
-  <a href="docs/readme/es/05-settings.png"><img src="docs/readme/es/05-settings.png" width="19%" alt="Ajustes del fondo"></a>
-  <a href="docs/readme/es/01-wallpaper.png"><img src="docs/readme/es/01-wallpaper.png" width="19%" alt="El fondo animado en la pantalla de inicio de Android"></a>
+  <a href="docs/readme/es/04-home.png"><img src="docs/readme/es/04-home.png" width="19%" alt="Inicio con la vista previa del cielo: el sol abajo a la derecha de su arco"></a>
+  <a href="docs/readme/es/09-sky-events.png"><img src="docs/readme/es/09-sky-events.png" width="19%" alt="Inicio avisa de las Gemínidas tres días antes"></a>
+  <a href="docs/readme/es/10-moon-night.png"><img src="docs/readme/es/10-moon-night.png" width="19%" alt="Luna llena sobre un cielo de noche en la pantalla de inicio de Android"></a>
+  <a href="docs/readme/es/11-settings-events.png"><img src="docs/readme/es/11-settings-events.png" width="19%" alt="Ajustes: interruptores de Fenómenos del cielo y Cielo vivo"></a>
+  <a href="docs/readme/es/01-wallpaper.png"><img src="docs/readme/es/01-wallpaper.png" width="19%" alt="El fondo animado en la pantalla de inicio de Android, con el sol alto en un cielo azul"></a>
 </p>
 
 <details>
 <summary>Más capturas</summary>
 
 <p>
+  <a href="docs/readme/es/02-sky-detail.png"><img src="docs/readme/es/02-sky-detail.png" width="19%" alt="Detalle del cielo con colores, imagen estática y Guardar como PNG"></a>
+  <a href="docs/readme/es/03-real-sun.png"><img src="docs/readme/es/03-real-sun.png" width="19%" alt="Sol real en Madrid: salida, puesta y mediodía solar"></a>
+  <a href="docs/readme/es/05-settings.png"><img src="docs/readme/es/05-settings.png" width="19%" alt="Ajustes del fondo: sol, luna, estrellas y noche OLED"></a>
   <a href="docs/readme/es/06-custom.png"><img src="docs/readme/es/06-custom.png" width="19%" alt="Horas personalizadas de los cielos"></a>
   <a href="docs/readme/es/07-mode.png"><img src="docs/readme/es/07-mode.png" width="19%" alt="Modos automático y fijo"></a>
-  <a href="docs/readme/es/08-home-dark.png"><img src="docs/readme/es/08-home-dark.png" width="19%" alt="Pantalla de inicio en tema oscuro"></a>
+  <a href="docs/readme/es/08-home-dark.png"><img src="docs/readme/es/08-home-dark.png" width="19%" alt="Pantalla de inicio en tema oscuro de noche, con luna llena"></a>
 </p>
 
 </details>
@@ -56,20 +59,24 @@ Pulsa una captura para ampliarla.
 ## Funciones
 
 - **Diez cielos cambiantes.** Los colores se funden a lo largo del día, desde el alba hasta la medianoche.
+- **Un sol que cruza el cielo.** Sale por un lado, sube a mediodía y se pone por el otro, a la hora del sol real.
 - **Sol real.** Sigue el amanecer y el atardecer de la ciudad que elijas sin dar permiso de ubicación; puedes buscarla sin conexión.
-- **Luna y estrellas.** La luna muestra su fase actual y las estrellas aparecen al oscurecer.
-- **Cuida la batería.** El redibujado periódico solo ocurre mientras se ve, como mucho una vez cada tres minutos. La transición opcional al desbloquear dura alrededor de un segundo.
-- **Imágenes estáticas.** Pon cualquier cielo como imagen en Inicio, Bloqueo o ambas pantallas.
-- **Colores del sistema.** Deja que los colores de Android sigan al cielo o mantenlos fijos.
-- **Sin internet.** El fondo y el buscador de ciudades funcionan en el dispositivo sin acceso a la red.
+- **Luna real y estrellas.** La luna muestra su fase y sale y se pone a su hora en tu lugar. Las estrellas aparecen al oscurecer.
+- **Fenómenos del cielo.** Inicio menciona, unos días antes, solsticios, equinoccios, lluvias de estrellas y eclipses de luna visibles desde tu ciudad. Sin notificaciones.
+- **Cielo vivo.** Opcional: las estrellas laten, el sol y la luna brillan con suavidad y de vez en cuando cruza una estrella fugaz. Viene apagado.
+- **Cuida la batería.** De forma predeterminada solo se redibuja mientras se ve, como mucho una vez cada tres minutos. El Cielo vivo se detiene con la pantalla apagada y en ahorro de batería.
 
 <details>
 <summary>Más funciones</summary>
 
+- **Imágenes estáticas.** Pon cualquier cielo como imagen en Inicio, Bloqueo o ambas pantallas, o guárdalo como archivo PNG.
+- **Noche OLED.** Opcional: el cielo de medianoche llega al negro puro en la parte alta y esos píxeles se apagan.
+- **Colores del sistema.** Deja que los colores de Android sigan al cielo o mantenlos fijos.
+- **Sin internet.** El fondo, la luna, los fenómenos del cielo y el buscador de ciudades funcionan en el dispositivo sin acceso a la red.
 - **Elige el horario.** Usa las horas originales, el sol real o una hora personalizada para cada cielo.
 - **Un solo cielo.** El modo fijo mantiene tu favorito sin redibujos periódicos.
 - **Anticipa el día.** Mueve el deslizador para ver los cielos y sus transiciones antes de aplicarlos.
-- **A tu gusto.** Activa o desactiva el sol y la luna, las estrellas, el degradado suave y la transición al desbloquear.
+- **A tu gusto.** Activa o desactiva el sol y la luna, las estrellas, el degradado suave, los fenómenos del cielo y la transición al desbloquear.
 - **Elige un lugar.** Busca en la base de ciudades incluida o solicita una vez la ubicación aproximada con la app abierta.
 - **Usa tu idioma.** La app está en español e inglés y admite el ajuste de idioma por aplicación de Android.
 
@@ -77,13 +84,13 @@ Pulsa una captura para ampliarla.
 
 ## Privacidad
 
-Sky Hours no tiene permiso de internet y no envía datos fuera del dispositivo. La ubicación aproximada es opcional y solo se lee al pulsar «Usar mi ubicación»; también puedes elegir una ciudad. Los ajustes y el lugar elegido se guardan en el dispositivo, y puedes olvidar la ubicación desde la app.
+Sky Hours no tiene permiso de internet y no envía datos fuera del dispositivo. La ubicación aproximada es opcional y solo se lee al pulsar «Usar mi ubicación»; también puedes elegir una ciudad. Los ajustes y el lugar elegido se guardan en el dispositivo, y puedes olvidar la ubicación desde la app. El sol, la luna y los fenómenos del cielo se calculan en tu móvil.
 
 [Política de privacidad](docs/legal/politica-privacidad.md) · Soporte: **skyhours@mainshai.com**.
 
 ## Novedades
 
-La primera versión trae diez cielos que se funden, tres horarios, cielo fijo, imágenes estáticas y opciones de color del sistema. Consulta [CHANGELOG.md](CHANGELOG.md) o las [versiones](https://github.com/dferrandizmont/sky-hours/releases).
+Versión 1.1.0 (diciembre de 2026): el sol cruza el cielo de este a oeste y la luna sale y se pone a su hora real. Inicio menciona solsticios, equinoccios, lluvias de estrellas y eclipses de luna unos días antes. Llegan el Cielo vivo y la noche OLED, ambos opcionales, y puedes guardar cualquier cielo como PNG. Todo se calcula en el móvil, sin permisos nuevos. Consulta [CHANGELOG.md](CHANGELOG.md) o las [versiones](https://github.com/dferrandizmont/sky-hours/releases).
 
 ## Contribuir
 

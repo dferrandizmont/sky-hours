@@ -116,7 +116,7 @@ class StarsTest {
 
     @Test fun noStarOnABrightHorizon() {
         // Dusk Violet: dark violet on top, a bright peach horizon below. Stars only in the dark part.
-        val dusk = SkyState(palette.require("sky-1848"), palette.require("sky-1848"), 0f, -52f, 0f, 0f, MoonLook.CRESCENT, 1f)
+        val dusk = fixed("sky-1848").copy(sunElevation = -52f, starsOpacity = 1f)
         val on = render(dusk, RenderOptions(grain = false, sunMoon = false))
         val off = render(dusk, RenderOptions(grain = false, sunMoon = false, stars = false))
         assertEquals("nothing in the bottom fifth", 0, differing(on, off, h * 4 / 5, h))

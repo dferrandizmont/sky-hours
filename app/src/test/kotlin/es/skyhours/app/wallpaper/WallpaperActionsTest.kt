@@ -3,12 +3,22 @@ package es.skyhours.app.wallpaper
 import android.app.Application
 import android.app.WallpaperManager
 import android.content.ActivityNotFoundException
+import android.content.ContentProvider
+import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.ProviderInfo
+import android.database.Cursor
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.net.Uri
+import android.os.Bundle
 import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
+import androidx.core.graphics.createBitmap
 import androidx.test.core.app.ApplicationProvider
 import es.skyhours.app.SkyHoursApp
 import es.skyhours.app.data.LockMode
@@ -23,6 +33,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.io.OutputStream
 import java.lang.reflect.Proxy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,6 +53,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowContentResolver
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -48,6 +64,134 @@ class WallpaperActionsTest {
 
     private fun export(target: Target, setter: (Bitmap, Int) -> Int) =
         runBlocking { WallpaperActions.setStaticImage(app, state, RenderOptions(), target, setter) }
+
+    private fun png(open: () -> OutputStream?) =
+        runBlocking { WallpaperActions.writePng(app, state, RenderOptions(grain = false), open = open) }
+
+    @Test fun aSavedPngDecodesAtTheScreenSizeWithTheSkyCorners() {
+        val out = ByteArrayOutputStream()
+        assertTrue(png { out })
+        val decoded = BitmapFactory.decodeByteArray(out.toByteArray(), 0, out.size())
+        val (w, h) = WallpaperActions.imageSize(app)
+        assertEquals(w, decoded.width)
+        assertEquals(h, decoded.height)
+        val expected = createBitmap(w, h)
+        app.renderer.draw(Canvas(expected), w.toFloat(), h.toFloat(), state, RenderOptions(grain = false))
+        for ((x, y) in listOf(0 to 0, w - 1 to 0, 0 to h - 1, w - 1 to h - 1)) {
+            assertEquals("corner $x,$y", expected.getPixel(x, y), decoded.getPixel(x, y))
+            assertEquals(255, decoded.getPixel(x, y) ushr 24)
+        }
+    }
+
+    @Test fun aMissingStreamIsAFailureWithoutAnException() {
+        assertFalse(png { null })
+    }
+
+    @Test fun aStreamThatThrowsIsAFailureWithoutAnException() {
+        assertFalse(png { throw IOException("no space") })
+        assertFalse(png {
+            object : OutputStream() {
+                override fun write(b: Int) = throw IOException("disk full")
+            }
+        })
+    }
+
+    @Test fun cancellingWhileTheStreamOpensPropagates() {
+        assertThrows(CancellationException::class.java) { png { throw CancellationException("cancelled") } }
+    }
+
+    @Test fun theStreamIsClosedAfterWriting() {
+        var closed = false
+        assertTrue(png { object : ByteArrayOutputStream() { override fun close() { closed = true } } })
+        assertTrue(closed)
+    }
+
+    @Test fun aDocumentIsDeletedWhenRenderingCannotAllocateTheBitmap() {
+        val provider = pngProvider { error("The renderer must fail before opening the document") }
+        assertFalse(runBlocking { WallpaperActions.savePng(app, state, RenderOptions(), provider.uri, 0 to 160) })
+        assertEquals(listOf(provider.uri), provider.deleted)
+    }
+
+    @Test fun aDocumentIsDeletedWhenTheProviderRefusesToOpenIt() {
+        val provider = pngProvider { throw FileNotFoundException("Cannot open the document") }
+        assertFalse(runBlocking { WallpaperActions.savePng(app, state, RenderOptions(), provider.uri) })
+        assertEquals(listOf(provider.uri), provider.deleted)
+    }
+
+    @Test fun aDocumentIsDeletedWhenSavingIsCancelled() = runBlocking {
+        val opening = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        val file = File.createTempFile("cancelled-sky", ".png", app.cacheDir)
+        val provider = pngProvider {
+            opening.complete(Unit)
+            check(release.await(10, TimeUnit.SECONDS))
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_WRITE_ONLY)
+        }
+        try {
+            val action = launch { WallpaperActions.savePng(app, state, RenderOptions(), provider.uri) }
+            try {
+                withTimeout(5_000) { opening.await() }
+                action.cancel()
+            } finally {
+                release.countDown()
+            }
+            action.join()
+            assertTrue(action.isCancelled)
+            assertEquals(listOf(provider.uri), provider.deleted)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test fun savingUsesTheRequestedSizeInPlaceOfCurrentWindowMetrics() {
+        val file = File.createTempFile("saved-sky", ".png", app.cacheDir)
+        val provider = pngProvider { ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_WRITE_ONLY) }
+        try {
+            val size = 160 to 256
+            assertTrue(size != WallpaperActions.imageSize(app))
+            assertTrue(runBlocking { WallpaperActions.savePng(app, state, RenderOptions(), provider.uri, size) })
+            val image = BitmapFactory.decodeFile(file.path)
+            assertEquals(size, image.width to image.height)
+            assertTrue(provider.deleted.isEmpty())
+        } finally {
+            file.delete()
+        }
+    }
+
+    private fun pngProvider(open: () -> ParcelFileDescriptor): RecordingPngProvider =
+        RecordingPngProvider(open).also {
+            val info = ProviderInfo().apply { authority = it.uri.authority }
+            it.attachInfo(app, info)
+            ShadowContentResolver.registerProviderInternal(info.authority, it)
+        }
+
+    private class RecordingPngProvider(private val open: () -> ParcelFileDescriptor) : ContentProvider() {
+        val uri: Uri = DocumentsContract.buildDocumentUri("es.skyhours.test", "sky.png")
+        val deleted = mutableListOf<Uri?>()
+
+        override fun onCreate() = true
+        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor = open()
+        override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
+            check(method == "android:deleteDocument")
+            deleted += extras?.getParcelable("uri", Uri::class.java)
+            return Bundle()
+        }
+
+        override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, order: String?): Cursor? = null
+        override fun getType(uri: Uri) = "image/png"
+        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+        override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<out String>?) = 0
+        override fun delete(uri: Uri, selection: String?, args: Array<out String>?) = 0
+    }
+
+    @Test fun theProposedFileNameIsPlainAsciiWithoutSpacesAndWithTheSize() {
+        assertEquals("sky-hours-golden-hour-1080x2400.png", WallpaperActions.pngFileName("Golden Hour", 1080, 2400))
+        assertEquals("sky-hours-amanecer-astronomico-720x1600.png", WallpaperActions.pngFileName("  Amanecer  Astronómico ", 720, 1600))
+        val (w, h) = WallpaperActions.imageSize(app)
+        val real = WallpaperActions.pngFileName(app.palette.require("sky-1204").name, w, h)
+        assertTrue(real, real.matches(Regex("sky-hours-[a-z0-9-]+-${w}x$h[.]png")))
+        for (sky in app.palette.skies) assertFalse(WallpaperActions.pngFileName(sky.name, w, h).any { it == ' ' || it.code > 127 })
+    }
 
     @Test fun theGenericPickerOpensIfTheLivePreviewIsUnavailable() {
         val actions = mutableListOf<String?>()
@@ -174,10 +318,18 @@ class WallpaperActionsTest {
 
             try {
                 awaitColors(night.colors[1])
+                val original = engine.onComputeColors()!!
                 engine.onVisibilityChanged(true)
                 engine.onVisibilityChanged(false)
                 app.settings.update { it.copy(fixedSkyId = noon.id) }
                 awaitColors(noon.colors[1])
+                app.settings.update { it.copy(fixedSkyId = night.id, oledNight = true) }
+                awaitColors(night.colors[1])
+                val oled = engine.onComputeColors()!!
+                assertEquals(original.primaryColor, oled.primaryColor)
+                assertEquals(original.secondaryColor, oled.secondaryColor)
+                assertEquals(original.tertiaryColor, oled.tertiaryColor)
+                assertEquals(original.colorHints, oled.colorHints)
             } finally {
                 engine.onDestroy()
                 service.destroy()
@@ -214,6 +366,22 @@ class WallpaperActionsTest {
         assertSame(original, thrown)
         assertSame(postFailure, thrown.suppressed.single())
         assertEquals(1, posts)
+    }
+
+    @Test fun aFailedHardwareLockPostsTheFrameOnTheSoftwareCanvas() {
+        val canvas = Canvas()
+        val calls = mutableListOf<String>()
+        val holder = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SurfaceHolder::class.java)) { _, method, args ->
+            calls += method.name
+            when (method.name) {
+                "lockHardwareCanvas" -> throw IllegalStateException("Hardware canvas unavailable")
+                "lockCanvas" -> canvas
+                "unlockCanvasAndPost" -> assertSame(canvas, args.single())
+                else -> error("unexpected call ${method.name}")
+            }
+        } as SurfaceHolder
+        assertTrue(drawAndPostCanvas(holder) { assertSame(canvas, it) })
+        assertEquals(listOf("lockHardwareCanvas", "lockCanvas", "unlockCanvasAndPost"), calls)
     }
 
     // ---- where it is applied --------------------------------------------------------------------

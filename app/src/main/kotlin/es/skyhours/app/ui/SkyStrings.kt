@@ -3,11 +3,13 @@ package es.skyhours.app.ui
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import es.skyhours.app.R
 import es.skyhours.app.data.AppSettings
 import es.skyhours.app.data.localizeCityLabel
 import es.skyhours.app.sky.Sky
+import es.skyhours.app.sky.SkyEvents
 
 @StringRes
 private fun nameRes(id: String): Int? = when (id) {
@@ -34,4 +36,44 @@ fun placeLabel(s: AppSettings): String? = when (val label = s.placeName) {
     null -> null
     AppSettings.PLACE_MINE -> stringResource(R.string.sun_place_mine)
     else -> localizeCityLabel(label, LocalConfiguration.current.locales[0])
+}
+
+/** Localised line for the next event, using the device's clock format for eclipse maximum. */
+@Composable
+fun skyEventLabel(event: SkyEvents.Upcoming): String {
+    val name = stringResource(eventNameRes(event.nameKey))
+    val subject = if (event.type == SkyEvents.Type.METEOR_SHOWER) stringResource(R.string.event_meteor_peak, name) else name
+    val timed = event.time?.let {
+        stringResource(R.string.event_with_time, subject, formatMinutes(it.hour * 60 + it.minute))
+    } ?: subject
+    return when {
+        event.tonight -> stringResource(R.string.event_tonight, timed)
+        event.days == 0 -> stringResource(R.string.event_today, timed)
+        event.days == 1 -> stringResource(R.string.event_tomorrow, timed)
+        else -> pluralStringResource(R.plurals.event_in_days, event.days, event.days, timed)
+    }
+}
+
+@StringRes
+private fun eventNameRes(key: String): Int = when (key) {
+    "event_solstice_summer" -> R.string.event_solstice_summer
+    "event_solstice_winter" -> R.string.event_solstice_winter
+    "event_solstice_june" -> R.string.event_solstice_june
+    "event_solstice_december" -> R.string.event_solstice_december
+    "event_equinox_spring" -> R.string.event_equinox_spring
+    "event_equinox_autumn" -> R.string.event_equinox_autumn
+    "event_equinox_march" -> R.string.event_equinox_march
+    "event_equinox_september" -> R.string.event_equinox_september
+    "event_lunar_total" -> R.string.event_lunar_total
+    "event_lunar_partial" -> R.string.event_lunar_partial
+    "shower_quadrantids" -> R.string.shower_quadrantids
+    "shower_lyrids" -> R.string.shower_lyrids
+    "shower_eta_aquariids" -> R.string.shower_eta_aquariids
+    "shower_southern_delta_aquariids" -> R.string.shower_southern_delta_aquariids
+    "shower_perseids" -> R.string.shower_perseids
+    "shower_orionids" -> R.string.shower_orionids
+    "shower_leonids" -> R.string.shower_leonids
+    "shower_geminids" -> R.string.shower_geminids
+    "shower_ursids" -> R.string.shower_ursids
+    else -> error("Unknown sky event name: $key")
 }

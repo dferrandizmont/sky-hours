@@ -107,9 +107,31 @@ fun SettingsScreen(vm: SkyViewModel, onBack: () -> Unit) {
                     vm.update { it.copy(sunMoon = on) }
                 }
             }
+            // The two that depend on "Sun and moon" sit under it, indented, and go quiet while it is off.
+            item {
+                SwitchRow(
+                    R.string.settings_sun_arc, R.string.settings_sun_arc_hint, s.sunArc,
+                    enabled = s.sunMoon, nested = true,
+                    disabledNote = R.string.settings_needs_sun_moon,
+                ) { on -> vm.update { it.copy(sunArc = on) } }
+            }
+            item {
+                SwitchRow(
+                    R.string.settings_moon_real, R.string.settings_moon_real_hint, s.moonReal,
+                    enabled = s.sunMoon, nested = true,
+                    disabledNote = R.string.settings_needs_sun_moon,
+                    // It needs coordinates: without a place the moon keeps its midnight path, and the row says why.
+                    activeNote = if (s.moonReal && !s.hasPlace) R.string.settings_moon_real_needs_place else null,
+                ) { on -> vm.update { it.copy(moonReal = on) } }
+            }
             item {
                 SwitchRow(R.string.settings_stars, R.string.settings_stars_hint, s.stars) { on ->
                     vm.update { it.copy(stars = on) }
+                }
+            }
+            item {
+                SwitchRow(R.string.settings_oled, R.string.settings_oled_hint, s.oledNight) { on ->
+                    vm.update { it.copy(oledNight = on) }
                 }
             }
             item {
@@ -120,6 +142,18 @@ fun SettingsScreen(vm: SkyViewModel, onBack: () -> Unit) {
             item {
                 SwitchRow(R.string.settings_grain, R.string.settings_grain_hint, s.grain) { on ->
                     vm.update { it.copy(grain = on) }
+                }
+            }
+
+            item { Header(R.string.settings_section_events) }
+            item {
+                SwitchRow(R.string.settings_events, R.string.settings_events_hint, s.skyEvents) { on ->
+                    vm.update { it.copy(skyEvents = on) }
+                }
+            }
+            item {
+                SwitchRow(R.string.settings_live_sky, R.string.settings_live_sky_hint, s.liveSky) { on ->
+                    vm.update { it.copy(liveSky = on) }
                 }
             }
 
@@ -205,7 +239,13 @@ fun SettingsScreen(vm: SkyViewModel, onBack: () -> Unit) {
             item {
                 ListItem(headlineContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME)) })
             }
-            // The attribution is long and legal: it goes last, after what people open this section for.
+            // The attributions are long and legal: they go last, after what people open this section for.
+            item {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_attribution_events_title)) },
+                    supportingContent = { Text(stringResource(R.string.settings_attribution_events)) },
+                )
+            }
             item {
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.settings_attribution_title)) },
@@ -275,18 +315,48 @@ private fun Header(@androidx.annotation.StringRes title: Int) {
     )
 }
 
+/**
+ * A row with a switch. [nested] indents it under the row it depends on; [enabled] false dims it and adds
+ * [disabledNote] (why it is off), and [activeNote] is a warning that applies only while it is on.
+ */
 @Composable
 private fun SwitchRow(
     @androidx.annotation.StringRes title: Int,
     @androidx.annotation.StringRes hint: Int,
     checked: Boolean,
+    enabled: Boolean = true,
+    nested: Boolean = false,
+    @androidx.annotation.StringRes disabledNote: Int? = null,
+    @androidx.annotation.StringRes activeNote: Int? = null,
     onChange: (Boolean) -> Unit,
 ) {
+    val dim = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    val note = when {
+        !enabled -> disabledNote
+        else -> activeNote
+    }
     ListItem(
-        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        modifier = Modifier
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .padding(start = if (nested) 16.dp else 0.dp),
+        colors = if (enabled) ListItemDefaults.colors() else ListItemDefaults.colors(
+            headlineColor = dim,
+            supportingColor = dim,
+        ),
         headlineContent = { Text(stringResource(title)) },
-        supportingContent = { Text(stringResource(hint)) },
-        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        supportingContent = {
+            if (note == null) Text(stringResource(hint))
+            else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(hint))
+                Text(
+                    stringResource(note),
+                    style = MaterialTheme.typography.bodyMedium,
+                    // The reason a row is dimmed stays readable; a live warning takes the accent colour.
+                    color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
     )
 }
 

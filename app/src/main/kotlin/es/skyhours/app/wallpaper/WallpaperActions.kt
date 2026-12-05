@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.net.Uri
+import android.provider.DocumentsContract
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.core.graphics.createBitmap
@@ -17,6 +19,8 @@ import es.skyhours.app.sky.RenderOptions
 import es.skyhours.app.sky.Sky
 import es.skyhours.app.sky.SkySchedule
 import es.skyhours.app.sky.SkyState
+import java.io.OutputStream
+import java.text.Normalizer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -127,29 +131,96 @@ object WallpaperActions {
         }
     }
 
-    private suspend fun withRenderedImage(
-        context: Context,
-        state: SkyState,
-        options: RenderOptions,
-        applyImage: suspend (Bitmap) -> StaticImageResult,
-    ): StaticImageResult = withContext(Dispatchers.Default) {
-        val app = context.applicationContext as SkyHoursApp
+    /** The size of every still image: the screen's, upright on a phone. */
+    internal fun imageSize(context: Context): Pair<Int, Int> {
         val bounds = context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
         val phone = context.resources.configuration.smallestScreenWidthDp < 600
         val w = if (phone) minOf(bounds.width(), bounds.height()) else bounds.width()
         val h = if (phone) maxOf(bounds.width(), bounds.height()) else bounds.height()
-        val bitmap = createBitmap(w, h)
+        return w to h
+    }
+
+    /** The proposed name when saving a sky as PNG: plain ASCII, no spaces, with the image size. */
+    internal fun pngFileName(skyName: String, width: Int, height: Int): String {
+        val slug = Normalizer.normalize(skyName, Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "")
+            .lowercase()
+            .replace(Regex("[^a-z0-9]+"), "-")
+            .trim('-')
+        return "sky-hours-${slug.ifEmpty { "sky" }}-${width}x$height.png"
+    }
+
+    /**
+     * Renders [state] like [setStaticImage] does and writes it as a PNG to the stream [open] returns.
+     * False when there is no stream or writing fails; cancellation propagates.
+     */
+    suspend fun writePng(
+        context: Context,
+        state: SkyState,
+        options: RenderOptions,
+        size: Pair<Int, Int>? = null,
+        open: () -> OutputStream?,
+    ): Boolean = withRenderedImage(context, state, options, size) { bitmap ->
+        withContext(Dispatchers.IO) {
+            val written = try {
+                open()?.use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } ?: false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            if (written) StaticImageResult.APPLIED else StaticImageResult.FAILED
+        }
+    }.imageApplied
+
+    /**
+     * Writes the PNG into the document the user just created at [uri]. If that fails (or is cancelled)
+     * the empty or half-written document is deleted, as far as the provider allows it.
+     */
+    internal suspend fun savePng(
+        context: Context, state: SkyState, options: RenderOptions, uri: Uri, size: Pair<Int, Int>? = null,
+    ): Boolean {
+        var saved = false
         try {
-            try {
-                app.renderer.draw(Canvas(bitmap), w.toFloat(), h.toFloat(), state, options)
+            saved = writePng(context, state, options, size) { context.contentResolver.openOutputStream(uri, "wt") }
+            return saved
+        } finally {
+            if (!saved) discard(context, uri)
+        }
+    }
+
+    private suspend fun discard(context: Context, uri: Uri) = withContext(NonCancellable + Dispatchers.IO) {
+        try {
+            DocumentsContract.deleteDocument(context.contentResolver, uri)
+        } catch (_: Exception) {
+        }
+    }
+
+    private suspend fun withRenderedImage(
+        context: Context,
+        state: SkyState,
+        options: RenderOptions,
+        size: Pair<Int, Int>? = null,
+        applyImage: suspend (Bitmap) -> StaticImageResult,
+    ): StaticImageResult = withContext(Dispatchers.Default) {
+        var allocated: Bitmap? = null
+        try {
+            val bitmap = try {
+                val app = context.applicationContext as SkyHoursApp
+                val (w, h) = size ?: imageSize(context)
+                val image = createBitmap(w, h).also { allocated = it }
+                app.renderer.draw(Canvas(image), w.toFloat(), h.toFloat(), state, options)
+                image
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 return@withContext StaticImageResult.FAILED
+            } catch (_: OutOfMemoryError) {
+                return@withContext StaticImageResult.FAILED
             }
             applyImage(bitmap)
         } finally {
-            bitmap.recycle()
+            allocated?.recycle()
         }
     }
 

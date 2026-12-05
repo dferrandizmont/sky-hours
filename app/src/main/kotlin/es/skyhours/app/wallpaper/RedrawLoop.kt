@@ -1,5 +1,6 @@
 package es.skyhours.app.wallpaper
 
+import es.skyhours.app.sky.LiveSkyClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -18,9 +19,20 @@ internal class RedrawLoop(
     private val intervalMs: Long = REDRAW_INTERVAL_MS,
     private val retryMs: Long = RETRY_MS,
     private val maxRetries: Int = MAX_RETRIES,
+    private val animation: Animation? = null,
 ) {
+    class Animation(
+        val fps: Int,
+        val postFrame: ((Long) -> Unit) -> Unit,
+        val cancelFrame: () -> Unit,
+        val drawFrame: (seconds: Double, refreshSky: Boolean) -> Boolean,
+    )
+
     var visible = false
     var surfaceReady = false
+    var screenOn = true
+    var powerSave = false
+    var liveSky = false
 
     /** False in Fixed mode: no periodic redraw. */
     var automatic = true
@@ -30,13 +42,36 @@ internal class RedrawLoop(
 
     private var failures = 0
     private val tick = Runnable { redraw() }
+    private val clock = animation?.let { LiveSkyClock(it.fps) }
+    private var refreshAt = Long.MIN_VALUE
+    private var retryAt = Long.MIN_VALUE
+    private val onFrame: (Long) -> Unit = ::animate
+
+    val animated: Boolean get() = animation != null && automatic && liveSky && !powerSave
+    val animationTime: Double? get() = clock?.seconds?.takeIf { animated }
+    val canDraw get() = configured && visible && surfaceReady && screenOn
 
     /** Drops the pending redraw (hidden, surface gone, engine destroyed). */
-    fun cancel() = cancelPost(tick)
+    fun cancel() {
+        cancelPost(tick)
+        animation?.cancelFrame?.invoke()
+        clock?.pause()
+    }
 
     fun redraw() {
         cancelPost(tick)
-        if (!configured || !visible || !surfaceReady) return
+        animation?.cancelFrame?.invoke()
+        if (!canDraw) {
+            clock?.pause()
+            return
+        }
+        if (animated && animation != null) {
+            refreshAt = Long.MIN_VALUE
+            retryAt = Long.MIN_VALUE
+            animation.postFrame(onFrame)
+            return
+        }
+        clock?.pause()
         if (drawFrame()) {
             failures = 0
             onDrawn()
@@ -50,6 +85,22 @@ internal class RedrawLoop(
         } else {
             post(tick, FIXED_RECOVERY_MS)
         }
+    }
+
+    private fun animate(nanos: Long) {
+        if (!canDraw || !animated || clock == null || animation == null) return
+        if (nanos >= retryAt && clock.advance(nanos)) {
+            val refresh = nanos >= refreshAt
+            if (animation.drawFrame(clock.seconds, refresh)) {
+                if (refresh) {
+                    refreshAt = nanos + intervalMs * 1_000_000L
+                    onDrawn()
+                }
+            } else {
+                retryAt = nanos + retryMs * 1_000_000L
+            }
+        }
+        animation.postFrame(onFrame)
     }
 
     companion object {
@@ -81,8 +132,11 @@ internal object LiveEngines {
     @Synchronized
     fun recentMatching(engine: Any, frame: WallpaperFrame.Still, time: Long): Boolean =
         frames.any { (source, previous) ->
+            val other = previous.destination
+            // Separate lock and home engines have their own animation clocks.
+            val comparable = if (other.animT != null && frame.animT != null) frame.copy(animT = other.animT) else frame
             source !== engine && time - previous.drawnAt in 0 until UnlockFade.MIN_AGE_MS &&
-                UnlockFade.sameImage(previous.destination, frame)
+                UnlockFade.sameImage(other, comparable)
         }
 
     @Synchronized

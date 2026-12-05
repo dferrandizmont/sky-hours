@@ -24,7 +24,10 @@ class Sky(
     val name: String,
     val colors: IntArray,
     val darkText: Boolean,
+    val oledColors: IntArray? = null,
 ) {
+    internal fun colors(oled: Boolean) = if (oled) oledColors ?: colors else colors
+
     override fun toString() = "Sky($id $name)"
 }
 
@@ -57,6 +60,7 @@ class SkyPalette(val skies: List<Sky>, val stops: FloatArray) {
             val skies = (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
                 val colorsJson = o.getJSONArray("colors")
+                val oledJson = o.optJSONArray("oled")
                 val (h, m) = o.getString("time").split(":").map { it.toInt() }
                 Sky(
                     id = o.getString("id"),
@@ -66,6 +70,9 @@ class SkyPalette(val skies: List<Sky>, val stops: FloatArray) {
                     name = o.getString("name"),
                     colors = IntArray(colorsJson.length()) { parseHex(colorsJson.getString(it)) },
                     darkText = o.getString("text") == "dark",
+                    oledColors = oledJson?.let { colors ->
+                        IntArray(colorsJson.length()) { parseHex(colors.getString(it)) }
+                    },
                 )
             }.sortedBy { it.order }
             return SkyPalette(skies, stops)
@@ -74,6 +81,46 @@ class SkyPalette(val skies: List<Sky>, val stops: FloatArray) {
 }
 
 class Body(val color: Int, val halo: List<Pair<Float, Float>>)
+
+class Arc(
+    val xRise: Double,
+    val xSet: Double,
+    val pMin: Double,
+    val pMax: Double,
+    val circumpolarAmplitude: Double,
+) {
+    companion object {
+        internal fun parse(o: JSONObject, pMin: Double, pMax: Double) = Arc(
+            xRise = o.getDouble("x_rise"),
+            xSet = o.getDouble("x_set"),
+            pMin = pMin,
+            pMax = pMax,
+            circumpolarAmplitude = o.getDouble("circumpolar_amplitude"),
+        )
+    }
+}
+
+class MoonPath(
+    val arc: Arc,
+    val y0: Float,
+    val perDegree: Float,
+    val belowPerDegree: Float,
+    val fadeFrom: Float,
+    val fadeTo: Float,
+    val sunFadeFrom: Float,
+    val sunFadeTo: Float,
+) {
+    fun y(altitude: Float): Float {
+        // The disc is already invisible at fadeFrom. Keep it just outside the picture below that.
+        val elevation = altitude.coerceAtLeast(fadeFrom)
+        val slope = if (elevation >= 0f) perDegree else belowPerDegree
+        return y0 - slope * elevation
+    }
+
+    fun opacity(altitude: Float, sunElevation: Float): Float =
+        ColorMath.smoothstep(fadeFrom, fadeTo, altitude) *
+            (1f - ColorMath.smoothstep(sunFadeTo, sunFadeFrom, sunElevation))
+}
 
 /** Sun and moon description (celestial.json). Positions are fractions of the canvas. */
 class Celestial(
@@ -89,14 +136,17 @@ class Celestial(
     val sunBelowPerDegree: Float,
     val sunFadeFrom: Float,
     val sunFadeTo: Float,
+    val sunArc: Arc,
     val moonSkyId: String,
     val moonX: Float,
     val moonY: Float,
+    val moonPath: MoonPath,
     /** Lit fraction of the moon in still images and PNGs (a waxing crescent). */
     val moonStaticIllumination: Float,
     /** Alpha of the unlit part of the disc at new moon (earthshine); it fades out with the lit fraction. */
     val earthshineAlpha: Float,
     val stars: Stars,
+    val live: LiveSky,
 ) {
     /** Vertical position (fraction of height) of the sun at [elevation] degrees. */
     fun sunY(elevation: Float): Float =
@@ -118,6 +168,9 @@ class Celestial(
                 )
             }
             val path = root.getJSONObject("sun_path")
+            val arc = path.getJSONObject("arc")
+            val sunArc = Arc.parse(arc, arc.getDouble("p_min"), arc.getDouble("p_max"))
+            val moonPath = root.getJSONObject("moon_path")
             val skies = root.getJSONObject("skies")
             val moonId = skies.keys().asSequence().first { skies.getJSONObject(it).getString("body") == "moon" }
             val moon = skies.getJSONObject(moonId)
@@ -132,12 +185,24 @@ class Celestial(
                 sunBelowPerDegree = path.getDouble("below_per_degree").toFloat(),
                 sunFadeFrom = path.getDouble("fade_from").toFloat(),
                 sunFadeTo = path.getDouble("fade_to").toFloat(),
+                sunArc = sunArc,
                 moonSkyId = moonId,
                 moonX = moon.getDouble("x").toFloat(),
                 moonY = moon.getDouble("y").toFloat(),
+                moonPath = MoonPath(
+                    arc = Arc.parse(moonPath, sunArc.pMin, sunArc.pMax),
+                    y0 = moonPath.getDouble("y0").toFloat(),
+                    perDegree = moonPath.getDouble("per_degree").toFloat(),
+                    belowPerDegree = moonPath.getDouble("below_per_degree").toFloat(),
+                    fadeFrom = moonPath.getDouble("fade_from").toFloat(),
+                    fadeTo = moonPath.getDouble("fade_to").toFloat(),
+                    sunFadeFrom = moonPath.getDouble("sun_fade_from").toFloat(),
+                    sunFadeTo = moonPath.getDouble("sun_fade_to").toFloat(),
+                ),
                 moonStaticIllumination = root.getJSONObject("moon_phase").getDouble("static_illumination").toFloat(),
                 earthshineAlpha = root.getJSONObject("moon_phase").getDouble("earthshine_alpha").toFloat(),
                 stars = Stars.parse(root.getJSONObject("stars")),
+                live = LiveSky.parse(root.getJSONObject("live")),
             )
         }
     }

@@ -141,4 +141,49 @@ class RedrawLoopTest {
         f.fire()
         assertEquals(6, f.draws)
     }
+
+    @Test fun liveFramesAreCappedAndRefreshTheSkyOnlyEveryThreeMinutes() {
+        var pending: ((Long) -> Unit)? = null
+        var stillDraws = 0
+        val draws = mutableListOf<Pair<Double, Boolean>>()
+        val loop = RedrawLoop(
+            post = { _, _ -> error("Live frames use vsync") },
+            cancelPost = {},
+            drawFrame = { stillDraws++; true },
+            animation = RedrawLoop.Animation(
+                fps = 24,
+                postFrame = { pending = it },
+                cancelFrame = { pending = null },
+                drawFrame = { seconds, refresh -> draws += seconds to refresh; true },
+            ),
+        ).apply {
+            visible = true
+            surfaceReady = true
+            configured = true
+            liveSky = true
+        }
+
+        loop.redraw()
+        for (frame in 0 until 120) pending!!.invoke(frame * 1_000_000_000L / 120)
+        assertEquals(24, draws.size)
+        assertEquals(listOf(0.0 to true), draws.filter { it.second })
+        pending!!.invoke(180_000_000_000L)
+        val refreshed = draws.last()
+        assertEquals(180.0, refreshed.first, 1e-9)
+        assertEquals(true, refreshed.second)
+
+        loop.visible = false
+        loop.cancel()
+        assertNull(pending)
+        loop.visible = true
+        loop.redraw()
+        pending!!.invoke(300_000_000_000L)
+        assertEquals(refreshed, draws.last())
+
+        assertEquals(0, stillDraws)
+        loop.automatic = false
+        loop.redraw()
+        assertEquals(1, stillDraws)
+        assertNull(pending)
+    }
 }

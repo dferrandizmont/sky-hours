@@ -2,6 +2,7 @@ package es.skyhours.app.wallpaper
 
 import es.skyhours.app.sky.MoonLook
 import es.skyhours.app.sky.RenderOptions
+import es.skyhours.app.sky.SkySchedule
 import es.skyhours.app.sky.SkyState
 import es.skyhours.app.sky.TestData
 import org.junit.Assert.assertEquals
@@ -11,9 +12,9 @@ import org.junit.Test
 
 class UnlockFadeTest {
     private val palette = TestData.palette
-    private val night = SkyState(palette.require("sky-2330"), palette.require("sky-2330"), 0f, -52f, 0f, 1f, MoonLook.CRESCENT, 1f)
-    private val noon = SkyState(palette.require("sky-1204"), palette.require("sky-1204"), 0f, 62f, 1f, 0f)
-    private val noonLater = SkyState(palette.require("sky-1204"), palette.require("sky-1540"), 0.03f, 60f, 1f, 0f)
+    private val night = SkySchedule.fixedState(TestData.celestial, palette.require("sky-2330"))
+    private val noon = SkySchedule.fixedState(TestData.celestial, palette.require("sky-1204"))
+    private val noonLater = noon.copy(b = palette.require("sky-1540"), mix = 0.03f, sunElevation = 60f)
 
     private fun worth(
         enabled: Boolean = true, animations: Boolean = true, age: Long = 120_000, prev: SkyState? = night, cur: SkyState = noon,
@@ -41,7 +42,7 @@ class UnlockFadeTest {
     }
 
     @Test fun noFadeBetweenSkiesNobodyCouldTellApart() {
-        val same = SkyState(noon.a, noon.b, 0.001f, 61.9f, 1f, 0f)
+        val same = noon.copy(mix = 0.001f, sunElevation = 61.9f)
         assertFalse(worth(prev = noon, cur = same))
         assertFalse(worth(prev = night, cur = night))
     }
@@ -51,11 +52,56 @@ class UnlockFadeTest {
         assertFalse(worth(prev = noon, cur = noon.withMoon(differentPhase)))
         assertTrue(worth(prev = night, cur = night.withMoon(differentPhase)))
         val disabled = RenderOptions(sunMoon = false, stars = false)
-        val empty = SkyState(night.a, night.b, night.mix, 0f, 1f, 0f, differentPhase, 0f)
+        val empty = night.copy(sunElevation = 0f, sunOpacity = 1f, moonOpacity = 0f, moon = differentPhase, starsOpacity = 0f)
         assertFalse(UnlockFade.worthFading(
             true, true, 120_000, WallpaperFrame.Still(night, disabled), WallpaperFrame.Still(empty, disabled),
         ))
         assertTrue(UnlockFade.worthFading(true, true, 120_000, still(night), WallpaperFrame.Still(night, disabled)))
+    }
+
+    @Test fun comparesVisibleSunAndMoonPositionsWithinThePixelTolerance() {
+        assertTrue(UnlockFade.sameImage(still(noon), still(noon.copy(sunX = noon.sunX + 0.001f))))
+        assertFalse(UnlockFade.sameImage(still(noon), still(noon.copy(sunX = noon.sunX + 0.003f))))
+        assertTrue(UnlockFade.sameImage(still(night), still(night.copy(sunX = night.sunX + 0.1f))))
+        assertTrue(UnlockFade.sameImage(still(night), still(night.copy(moonX = night.moonX + 0.001f, moonY = night.moonY + 0.001f))))
+        assertFalse(UnlockFade.sameImage(still(night), still(night.copy(moonX = night.moonX + 0.003f))))
+        assertFalse(UnlockFade.sameImage(still(night), still(night.copy(moonY = night.moonY + 0.003f))))
+    }
+
+    @Test fun comparesEclipseDepthAndMeteorSeedWhenVisible() {
+        val eclipsed = night.withMoon(night.moon.copy(eclipse = 1f))
+        val meteor = night.copy(meteorSeed = 1234)
+        assertFalse(UnlockFade.sameImage(still(night), still(eclipsed)))
+        assertFalse(UnlockFade.sameImage(still(night), still(meteor)))
+        assertTrue(UnlockFade.sameImage(still(meteor), still(meteor.copy())))
+        assertFalse(UnlockFade.sameImage(still(meteor), still(meteor.copy(meteorSeed = 5678))))
+        val hidden = RenderOptions(sunMoon = false, stars = false)
+        assertTrue(UnlockFade.sameImage(WallpaperFrame.Still(night, hidden),
+            WallpaperFrame.Still(eclipsed.copy(meteorSeed = 1234), hidden)))
+    }
+
+    @Test fun liveFadePreservesTheAnimationPhaseAndComparesTheShowerSeed() {
+        val live = still(night).copy(animT = 23.0)
+        assertTrue(UnlockFade.sameImage(live, live.copy(state = night.copy(meteorSeed = 1234))))
+        assertFalse(UnlockFade.sameImage(live, live.copy(animT = 23.5)))
+        assertFalse(UnlockFade.sameImage(live, live.copy(state = night.copy(showerSeed = 7))))
+        assertFalse(UnlockFade.sameImage(live, live.copy(options = RenderOptions(skyEvents = false))))
+        val current = still(noon).copy(animT = live.animT)
+        assertTrue(UnlockFade.worthFading(true, true, 120_000L, live, current))
+        val blend = WallpaperFrame.blend(live, current, 0.4f) as WallpaperFrame.Blend
+        assertEquals(live, blend.from)
+        assertEquals(current, blend.to)
+    }
+
+    @Test fun comparesTheOledOptionAndTheStopsThatAreActuallyDrawn() {
+        val oled = RenderOptions(oledNight = true)
+        assertFalse(UnlockFade.sameImage(still(night), WallpaperFrame.Still(night, oled)))
+        val renamed = SkySchedule.fixedState(TestData.celestial, es.skyhours.app.sky.Sky(
+            id = "unmodified-night", order = night.a.order, minutes = night.a.minutes,
+            sunElevation = night.a.sunElevation, name = night.a.name, colors = night.a.colors, darkText = night.a.darkText,
+        )).copy(moonOpacity = night.moonOpacity)
+        assertTrue(UnlockFade.sameImage(still(night), still(renamed)))
+        assertFalse(UnlockFade.sameImage(WallpaperFrame.Still(night, oled), WallpaperFrame.Still(renamed, oled)))
     }
 
     @Test fun aPartialBlendCanStillDifferFromItsOriginalSky() {
@@ -104,9 +150,9 @@ class UnlockFadeTest {
         )
 
         /** Runs vsyncs until the runner stops asking, at most [maxFrames]. Returns the frames delivered. */
-        fun run(startMs: Long = 10_000, maxFrames: Int = 1000, stopAfter: Int = Int.MAX_VALUE): Int {
+        fun run(startMs: Long = 10_000, maxFrames: Int = 1000, stopAfter: Int = Int.MAX_VALUE, intervalMs: Long = UnlockFade.MIN_FRAME_MS): Int {
             clock = startMs.toDouble()
-            runner.start(startMs)
+            runner.start(startMs, intervalMs)
             var n = 0
             while (pending != null && n < maxFrames && n < stopAfter) {
                 clock += periodMs
@@ -117,6 +163,13 @@ class UnlockFadeTest {
             }
             return n
         }
+    }
+
+    @Test fun anAnimatedFadeAlsoRespectsTheLiveFrameCap() {
+        val fake = Fake(1000.0 / 120.0)
+        fake.run(intervalMs = 42L)
+        assertTrue(fake.draws.size in 18..24)
+        assertEquals(1, fake.finished)
     }
 
     @Test fun aboutSixtyFramesInOneSecondAtSixtyHertz() {

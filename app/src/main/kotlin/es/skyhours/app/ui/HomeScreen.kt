@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -31,6 +32,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Schedule
@@ -92,12 +94,15 @@ import es.skyhours.app.sky.PhaseName
 import es.skyhours.app.sky.RenderOptions
 import es.skyhours.app.sky.ScheduleKind
 import es.skyhours.app.sky.Sky
+import es.skyhours.app.sky.SkyEvents
 import es.skyhours.app.sky.SkySchedule
 import es.skyhours.app.sky.SkyState
 import es.skyhours.app.wallpaper.AppliedState
 import es.skyhours.app.wallpaper.WallpaperActions
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -115,7 +120,14 @@ private val SHORT_PHONE_HEIGHT = 168.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(vm: SkyViewModel, onOpenSettings: () -> Unit, onOpenMode: () -> Unit, onOpenSun: () -> Unit) {
+fun HomeScreen(
+    vm: SkyViewModel,
+    onOpenSettings: () -> Unit,
+    onOpenMode: () -> Unit,
+    onOpenSun: () -> Unit,
+    /** The day's event lookup for the line under the moon. */
+    upcomingEvents: (AppSettings, LocalDate, ZoneId) -> (Instant) -> SkyEvents.Upcoming? = vm::upcomingEvents,
+) {
     val s = vm.settings.collectAsState().value ?: return
     val applied by vm.applied.collectAsState()
     val nowDt by rememberNow()
@@ -170,7 +182,10 @@ fun HomeScreen(vm: SkyViewModel, onOpenSettings: () -> Unit, onOpenMode: () -> U
     val shownInstant = if (isNow) now else SkySchedule.civilInstant(date, zone, minutes)
     val nowState = remember(s, now, zone) { vm.stateAt(s, now, zone) }
     val effective = remember(anchors, s.fixed) { SkySchedule.effectiveTimes(anchors, s.fixed) }
-    val options = remember(s.sunMoon, s.grain, s.stars) { s.renderOptions() }
+    val options = rememberRenderOptions(s)
+    val eventLookup = remember(s.skyEvents, date, zone, s.latitude, s.longitude, upcomingEvents) {
+        mutableStateOf<((Instant) -> SkyEvents.Upcoming?)?>(null)
+    }
 
     fun launchPicker() = WallpaperActions.openPicker(context) { picker.launch(it) }
 
@@ -265,15 +280,25 @@ fun HomeScreen(vm: SkyViewModel, onOpenSettings: () -> Unit, onOpenMode: () -> U
                     vm.stateAt(s, shownInstant, zone)
                 }
                 val moonEvent = rememberNextMoonEvent(shownInstant, s.latitude, s.longitude, options.sunMoon)
+                LaunchedEffect(eventLookup) {
+                    if (s.skyEvents && eventLookup.value == null) {
+                        eventLookup.value = withContext(Dispatchers.Default) { upcomingEvents(s, date, zone) }
+                    }
+                }
+                val lookup = eventLookup.value
+                val minute = now.truncatedTo(ChronoUnit.MINUTES)
+                val skyEvent = remember(lookup, minute) { lookup?.invoke(minute) }
                 val shownTime = shownInstant.atZone(zone)
                 PreviewCard(
                     state = previewState,
                     options = options,
+                    liveSky = s.liveSky && !s.fixed && detailId == null,
                     minutes = minutes,
                     shownMinutes = shownTime.hour * 60 + shownTime.minute,
                     zone = zone,
                     short = short,
                     moonEvent = moonEvent,
+                    skyEvent = skyEvent?.let { skyEventLabel(it) },
                     autoPlace = if (s.schedule == ScheduleKind.SUN && !s.fixed) placeLabel(s) else null,
                     placeIsAuto = s.placeAuto,
                     onChangePlace = onOpenSun,
@@ -346,6 +371,27 @@ private class MoonEventSearch(private val from: Instant, val event: MoonPhase.Ev
         instant == from || (instant > from && event != null && instant < event.at)
 }
 
+/**
+ * The render options for these settings. [RenderOptions] has no equality of its own, so the key is the settings
+ * themselves: any switch (OLED night, sky events, ...) gives the card and the grid a fresh one.
+ */
+@Composable
+internal fun rememberRenderOptions(s: AppSettings): RenderOptions = remember(s) { s.renderOptions() }
+
+/** "Tomorrow: winter solstice": a quiet line under the moon, with a small mark so it reads as news, not as a moon fact. */
+@Composable
+private fun SkyEventLine(text: String) {
+    Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(
+            Icons.Filled.AutoAwesome,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 2.dp).size(16.dp),
+        )
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 @Composable
 internal fun rememberNextMoonEvent(
     instant: Instant,
@@ -394,11 +440,13 @@ private fun tileDescription(sky: Sky, effective: Map<String, Int>, s: AppSetting
 private fun PreviewCard(
     state: SkyState,
     options: RenderOptions,
+    liveSky: Boolean,
     minutes: Double,
     shownMinutes: Int,
     zone: ZoneId,
     short: Boolean,
     moonEvent: MoonPhase.Event?,
+    skyEvent: String?,
     autoPlace: String?,
     placeIsAuto: Boolean,
     onChangePlace: () -> Unit,
@@ -424,6 +472,7 @@ private fun PreviewCard(
                     phoneSize
                         .clip(RoundedCornerShape(20.dp))
                         .semantics { contentDescription = name },
+                    liveSky = liveSky,
                 )
                 Column(Modifier.weight(1f)) {
                     Text(time, style = MaterialTheme.typography.displayMedium)
@@ -453,6 +502,7 @@ private fun PreviewCard(
                             )
                         }
                     }
+                    if (skyEvent != null) SkyEventLine(skyEvent)
                     if (autoPlace != null) AutoPlaceLine(autoPlace, onChangePlace, Modifier.offset(x = (-8).dp), auto = placeIsAuto)
                     if (!isNow && !demoRunning) {
                         Text(

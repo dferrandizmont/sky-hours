@@ -90,6 +90,9 @@
     <string name="detail_image_failed">No se pudo poner la imagen</string>
     <string name="detail_image_lock_choice_unsaved">Se puso la imagen, pero no se pudo guardar la elección de la pantalla de bloqueo.</string>
     <string name="detail_image_hint">Una imagen estática de este cielo. Sustituye el fondo que haya en la pantalla que elijas. La luna de la imagen no es la fase real.</string>
+    <string name="detail_save_png">Guardar como PNG</string>
+    <string name="detail_save_done">Imagen guardada</string>
+    <string name="detail_save_failed">No se pudo guardar la imagen</string>
     <string name="detail_time_effective">Hoy, %1$s</string>
     <string name="detail_time_original">Hora original %1$s</string>
     <string name="detail_sky_pinned">Cielo fijado</string>
@@ -145,7 +148,18 @@
     <string name="settings_section_look">Aspecto</string>
     <string name="settings_sun_moon">Sol y luna</string>
     <string name="settings_sun_moon_hint">Muestra el sol, que sube y baja con el día, y la luna de noche.</string>
+    <string name="settings_sun_arc">El sol cruza el cielo</string>
+    <string name="settings_sun_arc_hint">Sale por un lado y se pone por el otro, de este a oeste. Apagado: sube y baja en vertical.</string>
+    <string name="settings_moon_real">Luna real</string>
+    <string name="settings_moon_real_hint">La luna sale, cruza el cielo y se pone según el lugar que hayas elegido. Algunas noches no se ve. Apagado: aparece siempre a medianoche.</string>
+    <string name="settings_moon_real_needs_place">Necesita un lugar: elige una ciudad en Sol real.</string>
+    <string name="settings_needs_sun_moon">Activa Sol y luna para usarlo.</string>
+    <string name="settings_section_events">Fenómenos y movimiento</string>
+    <string name="settings_oled">Noche OLED</string>
+    <string name="settings_oled_hint">El cielo de medianoche llega al negro puro en la parte alta: en pantallas OLED esos píxeles se apagan.</string>
     <string name="settings_stars">Estrellas</string>
+    <string name="settings_live_sky">Cielo vivo</string>
+    <string name="settings_live_sky_hint">Las estrellas laten, el sol y la luna brillan con suavidad y de vez en cuando cruza una estrella fugaz. Gasta algo más de batería.</string>
     <string name="settings_stars_hint">Un campo fijo de estrellas que aparece de noche y se apaga al amanecer.</string>
     <string name="settings_unlock_fade">Transición al desbloquear</string>
     <string name="settings_unlock_fade_hint">Al encender la pantalla pasado un rato, el cielo se funde del último al actual en un segundo más o menos. No se hace si has quitado las animaciones en los ajustes del sistema.</string>
@@ -191,4 +205,38 @@
     <string name="detail_target_lock_cd">Pantalla de bloqueo</string>
     <string name="detail_target_both_cd">Las dos pantallas</string>
     <string name="settings_browser_failed">No hay ningún navegador</string>
+
+    <string name="settings_events">Fenómenos del cielo</string>
+    <string name="settings_events_hint">Solsticios, equinoccios, lluvias de estrellas y eclipses de luna: Inicio los menciona unos días antes y el fondo los marca. Se calculan en el móvil, sin notificaciones.</string>
+    <string name="event_today">Hoy: %1$s</string>
+    <string name="event_tonight">Esta noche: %1$s</string>
+    <string name="event_tomorrow">Mañana: %1$s</string>
+    <string name="event_with_time">%1$s, a las %2$s</string>
+    <string name="event_solstice_summer">solsticio de verano</string>
+    <string name="event_solstice_winter">solsticio de invierno</string>
+    <string name="event_equinox_spring">equinoccio de primavera</string>
+    <string name="event_equinox_autumn">equinoccio de otoño</string>
+    <string name="event_solstice_june">solsticio de junio</string>
+    <string name="event_solstice_december">solsticio de diciembre</string>
+    <string name="event_equinox_march">equinoccio de marzo</string>
+    <string name="event_equinox_september">equinoccio de septiembre</string>
+    <string name="event_meteor_peak">máximo de las %1$s</string>
+    <string name="shower_quadrantids">Cuadrántidas</string>
+    <string name="shower_lyrids">Líridas</string>
+    <string name="shower_eta_aquariids">Eta Acuáridas</string>
+    <string name="shower_southern_delta_aquariids">Delta Acuáridas del sur</string>
+    <string name="shower_perseids">Perseidas</string>
+    <string name="shower_orionids">Oriónidas</string>
+    <string name="shower_leonids">Leónidas</string>
+    <string name="shower_geminids">Gemínidas</string>
+    <string name="shower_ursids">Úrsidas</string>
+    <string name="event_lunar_total">eclipse total de luna</string>
+    <string name="event_lunar_partial">eclipse parcial de luna</string>
+    <string name="settings_attribution_events_title">Datos de los fenómenos</string>
+    <string name="settings_attribution_events">Los eclipses de luna se calculan con el método de Meeus. Las fechas de las lluvias de estrellas siguen el calendario de la Organización Internacional de Meteoros (IMO).</string>
+    <plurals name="event_in_days">
+        <item quantity="one">En %1$d día: %2$s</item>
+        <item quantity="many">En %1$d días: %2$s</item>
+        <item quantity="other">En %1$d días: %2$s</item>
+    </plurals>
 </resources>

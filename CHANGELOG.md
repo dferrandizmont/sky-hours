@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0 — 2026-12-05
+
+- El sol cruza el cielo de este a oeste: sale por un lado, pasa alto a mediodía y se pone por el otro, al ritmo del sol real de tu ciudad.
+- La luna sale y se pone a su hora real en tu lugar, y cruza el cielo como el sol. Algunas noches no hay luna, como fuera.
+- Fenómenos del cielo: Inicio avisa unos días antes de solsticios, equinoccios, lluvias de estrellas y eclipses de luna visibles desde tu ciudad. En un eclipse la luna se tiñe de cobre y, la noche del máximo de una lluvia, aparecen estrellas fugaces.
+- Cielo vivo (opcional): las estrellas laten, el sol y la luna brillan despacio y de vez en cuando cruza una estrella fugaz. Se para con la pantalla apagada y en ahorro de batería.
+- Noche OLED (opcional): la medianoche en negro puro, para pantallas OLED.
+- Guarda cualquier cielo como imagen PNG desde su detalle.
+- Todo se calcula en el móvil, sin internet y sin permisos nuevos.
+
 ## 1.0.1 — 2026-12-04
 
 - La bienvenida enseña un día entero en diez segundos y explica la pantalla de fondos de Android. Al volver, te dice si el fondo quedó puesto y, si no, te deja intentarlo otra vez.

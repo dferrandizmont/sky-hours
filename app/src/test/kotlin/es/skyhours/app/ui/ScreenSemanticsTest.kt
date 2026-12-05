@@ -12,6 +12,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -173,6 +175,24 @@ class ScreenSemanticsTest {
         rule.onAllNodes(hasText(original)).assertCountEquals(0)
         rule.runOnIdle { details.value = details.value.copy(schedule = ScheduleKind.CUSTOM) }
         rule.onNodeWithText(original).assertIsDisplayed()
+    }
+
+    @Test fun savingAsPngIsTheQuietestOfTheThreeActionsAndOpensTheSystemFilePicker() {
+        configure()
+        val sky = app.palette.require("sky-1204")
+        show { SkyDetailBody(it, sky, AppSettings(), 12 * 60 + 4, {}) }
+        val top = { id: Int -> rule.onNodeWithText(str(id)).fetchSemanticsNode().boundsInRoot.top }
+        // Hierarchy: Pin > Set as image > Save as PNG, in that order on the screen.
+        assertTrue(top(R.string.detail_pin) < top(R.string.detail_as_image))
+        assertTrue(top(R.string.detail_as_image) < top(R.string.detail_save_png))
+        val save = rule.onNodeWithText(str(R.string.detail_save_png))
+        save.assertIsDisplayed().assertHasClickAction().assertIsEnabled()
+        save.performClick()
+        val started = org.robolectric.Shadows.shadowOf(rule.activity).nextStartedActivityForResult
+        assertEquals(android.content.Intent.ACTION_CREATE_DOCUMENT, started.intent.action)
+        assertEquals("image/png", started.intent.type)
+        val title = started.intent.getStringExtra(android.content.Intent.EXTRA_TITLE)!!
+        assertTrue(title, title.startsWith("sky-hours-") && title.endsWith(".png") && ' ' !in title)
     }
 
     @Test fun moonEventSearchOnlyRunsForVisibleDetailsAndExpiresAtTheEvent() {

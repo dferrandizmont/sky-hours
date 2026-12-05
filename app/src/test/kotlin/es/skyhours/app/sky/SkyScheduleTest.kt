@@ -201,10 +201,11 @@ class SkyScheduleTest {
 
     private fun computeBound(a: Sky, b: Sky, span: Double): Float {
         val n = 400
-        var prev = SkyState(a, b, 0f, 0f, 0f, 0f).stops()
+        val blend = SkySchedule.fixedState(celestial, a).copy(b = b)
+        var prev = blend.stops()
         var worst = 0f
         for (k in 1..n) {
-            val cur = SkyState(a, b, k / n.toFloat(), 0f, 0f, 0f).stops()
+            val cur = blend.copy(mix = k / n.toFloat()).stops()
             worst = maxOf(worst, maxChannelStep(prev, cur))
             prev = cur
         }
@@ -302,6 +303,84 @@ class SkyScheduleTest {
     }
 
     // ---- sun and moon ----------------------------------------------------------------------------
+
+    @Test fun civilArcsStartAndEndAtTheEffectiveAnchors() {
+        val times = mapOf("sky-0458" to 0, "sky-0612" to 15, "sky-0647" to 30, "sky-1822" to 1320, "sky-1848" to 1380)
+        val custom = ScheduleConfig(mode = SkyMode.Auto(ScheduleKind.CUSTOM), customMinutes = times)
+        assertNull(SkySchedule.validateCustom(palette, times))
+        val arc = celestial.sunArc
+        for (config in listOf(original, custom)) {
+            val anchors = SkySchedule.anchors(palette, config, date, zone)
+            val rise = anchors.first { it.sky.order == 3 }.minutes
+            val set = anchors.first { it.sky.order == 8 }.minutes
+            assertEquals(arc.xRise.toFloat(), state(config, rise).sunX, 0f)
+            assertEquals(0.5f, state(config, (rise + set) / 2.0).sunX, 0f)
+            assertEquals(arc.xSet.toFloat(), state(config, set).sunX, 0f)
+            assertEquals(1f - arc.xRise.toFloat(), state(config.copy(latitude = -23.0), rise).sunX, 1e-6f)
+            val seam = ((rise + set) / 2.0 + 720.0).mod(1440.0)
+            assertEquals(0f, state(config, seam - 1).sunOpacity, 0f)
+            assertEquals(0f, state(config, seam + 1).sunOpacity, 0f)
+        }
+    }
+
+    @Test fun fixedSkiesAndDisabledSolarArcUseTheReferenceX() {
+        for (sky in palette.skies) {
+            assertEquals(celestial.sunX, SkySchedule.fixedState(celestial, sky).sunX, 0f)
+            assertEquals(celestial.sunX, state(sunValencia.copy(mode = SkyMode.Fixed(sky.id)), 500.0).sunX, 0f)
+        }
+        for (config in listOf(original, sunValencia)) {
+            assertEquals(celestial.sunX, state(config.copy(sunArc = false), 600.0).sunX, 0f)
+        }
+    }
+
+    @Test fun anAsymmetricCustomTwilightKeepsTheWrapOutsideTheVisibleArc() {
+        val times = mapOf(
+            "sky-0458" to 0, "sky-0612" to 1, "sky-0647" to 2,
+            "sky-1822" to 1380, "sky-1848" to 1437, "sky-2330" to 1439,
+        )
+        val custom = ScheduleConfig(mode = SkyMode.Auto(ScheduleKind.CUSTOM), customMinutes = times)
+        assertNull(SkySchedule.validateCustom(palette, times))
+        val before = state(custom, 1410.0)
+        val after = state(custom, 1412.0)
+        assertTrue(before.sunOpacity > 0f && after.sunOpacity > 0f)
+        assertEquals(before.sunX, after.sunX, 0.002f)
+        assertEquals(0f, state(custom, 1437.0).sunOpacity, 0f)
+    }
+
+    @Test fun theVisibleSolarArcIsContinuousAtAllLatitudesAndSeasons() {
+        val latitudes = listOf(0.0, 40.0, 60.0, 66.0, 70.0, 80.0)
+        for (lat in latitudes.flatMap { listOf(-it, it) }.toSet()) {
+            val config = sunValencia.copy(latitude = lat, longitude = 0.0, moonReal = false)
+            for (month in 1..12) {
+                val day = LocalDate.of(2026, month, 20)
+                val start = day.atStartOfDay(ZoneOffset.UTC).toInstant()
+                var previous = SkySchedule.resolveAt(palette, celestial, config, start.minusSeconds(180), ZoneOffset.UTC)
+                for (minute in 0..1440 step 3) {
+                    val current = SkySchedule.resolveAt(palette, celestial, config, start.plusSeconds(minute * 60L), ZoneOffset.UTC)
+                    assertTrue(current.sunX.isFinite())
+                    if (previous.sunOpacity > 0f && current.sunOpacity > 0f) {
+                        assertTrue("$lat $day $minute: ${previous.sunX} to ${current.sunX}",
+                            abs(current.sunX - previous.sunX) < 0.02f)
+                    }
+                    previous = current
+                }
+            }
+        }
+    }
+
+    @Test fun theSolarArcHasNoSeamAtEitherClockChangeInMadrid() {
+        for (day in listOf(LocalDate.of(2026, 3, 29), LocalDate.of(2026, 10, 25))) {
+            val start = day.atStartOfDay(zone).toInstant()
+            val transition = zone.rules.nextTransition(start)!!.instant
+            val before = transition.minusSeconds(90)
+            val after = transition.plusSeconds(90)
+            val config = sunValencia.copy(latitude = 40.4165, longitude = -3.7026)
+            val left = SkySchedule.resolveAt(palette, celestial, config, before, zone)
+            val right = SkySchedule.resolveAt(palette, celestial, config, after, zone)
+            assertEquals(left.sunX, right.sunX, 0.02f)
+            assertEquals(right.sunX, SkySchedule.resolveAt(palette, celestial, config, after, ZoneOffset.UTC).sunX, 0f)
+        }
+    }
 
     @Test fun sunMatchesTheWallpaperPngs() {
         val expectedY = mapOf(

@@ -9,6 +9,7 @@ import es.skyhours.app.data.AppSettings
 import es.skyhours.app.data.CityIndex
 import es.skyhours.app.sky.Anchor
 import es.skyhours.app.sky.Sky
+import es.skyhours.app.sky.SkyEvents
 import es.skyhours.app.sky.SkySchedule
 import es.skyhours.app.sky.SkyState
 import es.skyhours.app.wallpaper.AppliedState
@@ -92,6 +93,26 @@ class SkyViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { app.settings.update { old -> transform(old).changeOfMode(old) } }
     }
 
+    fun setSunArc(enabled: Boolean) {
+        viewModelScope.launch { app.settings.setSunArc(enabled) }
+    }
+
+    fun setMoonReal(enabled: Boolean) {
+        viewModelScope.launch { app.settings.setMoonReal(enabled) }
+    }
+
+    fun setOledNight(enabled: Boolean) {
+        viewModelScope.launch { app.settings.setOledNight(enabled) }
+    }
+
+    fun setSkyEvents(enabled: Boolean) {
+        viewModelScope.launch { app.settings.setSkyEvents(enabled) }
+    }
+
+    fun setLiveSky(enabled: Boolean) {
+        viewModelScope.launch { app.settings.setLiveSky(enabled) }
+    }
+
     /** What "Always keep this sky" replaced, and which pin it was, so that its Undo can tell it is still the latest. */
     class PinUndo internal constructor(internal val before: AppSettings, internal val epoch: Long)
 
@@ -146,7 +167,10 @@ class SkyViewModel(application: Application) : AndroidViewModel(application) {
 
     /** The sky at a real instant: what the wallpaper itself shows. */
     fun stateAt(s: AppSettings, instant: Instant, zone: ZoneId = ZoneId.systemDefault()): SkyState =
-        SkySchedule.resolveAt(palette, celestial, s.toConfig(), instant, zone)
+        app.stateAt(s, instant, zone)
+
+    fun upcomingEvents(s: AppSettings, date: LocalDate, zone: ZoneId): (Instant) -> SkyEvents.Upcoming? =
+        app.skyEvents.upcomingForDay(date, zone = zone, lat = s.latitude, lon = s.longitude)
 
     fun fixedState(sky: Sky): SkyState = SkySchedule.fixedState(celestial, sky)
 }

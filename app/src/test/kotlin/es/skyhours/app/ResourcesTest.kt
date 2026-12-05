@@ -23,6 +23,20 @@ class ResourcesTest {
         assertTrue("each translatable string is localized", en.keys.none { en[it] == es[it] })
     }
 
+    @Test fun eventPluralHasLocalizedValuesForEachLanguagesQuantities() {
+        fun eventPlurals(dir: String): Map<String, String> {
+            val resource = File(res, "$dir/strings.xml").readText()
+                .substringAfter("<plurals name=\"event_in_days\">", "").substringBefore("</plurals>")
+            return Regex("""<item quantity="([^"]+)">(.*?)</item>""").findAll(resource)
+                .associate { it.groupValues[1] to it.groupValues[2] }
+        }
+        val en = eventPlurals("values")
+        val es = eventPlurals("values-es")
+        assertEquals(setOf("one", "other"), en.keys)
+        assertEquals(setOf("one", "many", "other"), es.keys)
+        assertTrue(en.keys.all { en[it] != es[it] })
+    }
+
     @Test fun wallpaperDescriptionIsTranslated() {
         assertTrue(strings("values")["wallpaper_description"]!!.startsWith("The sky"))
         assertTrue(strings("values-es")["wallpaper_description"]!!.startsWith("El cielo"))

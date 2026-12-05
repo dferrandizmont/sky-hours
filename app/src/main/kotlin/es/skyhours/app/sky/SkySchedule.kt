@@ -21,6 +21,9 @@ data class ScheduleConfig(
     val customMinutes: Map<String, Int> = emptyMap(),
     val latitude: Double? = null,
     val longitude: Double? = null,
+    val sunArc: Boolean = true,
+    val moonReal: Boolean = true,
+    val skyEvents: Boolean = true,
 )
 
 /** A sky pinned to a moment of the day (minutes after local midnight; may be unwrapped, i.e. outside 0..1440). */
@@ -28,9 +31,9 @@ class Anchor(val sky: Sky, val minutes: Double)
 
 /**
  * What to draw at one instant: the sky below ([a]) fades into the sky above ([b]) by [mix]
- * (in OKLCH), plus how visible the sun and moon are and where the sun is.
+ * (in OKLCH), plus the positions and opacities of the sun and moon.
  */
-class SkyState(
+data class SkyState(
     val a: Sky,
     val b: Sky,
     val mix: Float,
@@ -41,10 +44,16 @@ class SkyState(
     val moon: MoonLook = MoonLook.CRESCENT,
     /** How complete the star field is: 0 by day, 1 at night (from the sun's elevation). */
     val starsOpacity: Float = 0f,
+    val sunX: Float,
+    val moonX: Float,
+    val moonY: Float,
+    val meteorSeed: Int? = null,
+    val showerSeed: Int? = null,
 ) {
-    fun withMoon(look: MoonLook) = SkyState(a, b, mix, sunElevation, sunOpacity, moonOpacity, look, starsOpacity)
+    fun withMoon(look: MoonLook) = copy(moon = look)
 
-    fun withStarsOpacity(opacity: Float) = SkyState(a, b, mix, sunElevation, sunOpacity, moonOpacity, moon, opacity)
+    internal fun visibleMeteor(stars: Boolean): Int? =
+        meteorSeed.takeIf { stars && starsOpacity > METEOR_STAR_STRENGTH }
 
     val dominant: Sky get() = if (mix < 0.5f) a else b
 
@@ -53,14 +62,19 @@ class SkyState(
      * along the shortest hue path (yellow into purple goes through orange and pink, not through a
      * muddy brown). Length 12: r,g,b per stop. The vertical gradient inside one sky is not touched.
      */
-    fun stops(): FloatArray {
-        val out = FloatArray(a.colors.size * 3)
-        for (i in a.colors.indices) {
-            val c = ColorMath.mixOklch(a.colors[i], b.colors[i], mix)
+    fun stops(oled: Boolean = false): FloatArray {
+        val left = a.colors(oled)
+        val right = b.colors(oled)
+        val out = FloatArray(left.size * 3)
+        for (i in left.indices) {
+            val c = ColorMath.mixOklch(left[i], right[i], mix)
             for (k in 0..2) out[i * 3 + k] = c[k]
         }
         return out
     }
+
+    internal fun usesOledColors(oled: Boolean): Boolean = oled &&
+        ((mix < 1f && a.oledColors != null) || (mix > 0f && b.oledColors != null))
 }
 
 sealed interface CustomError {
@@ -237,6 +251,7 @@ object SkySchedule {
             a, b, mix, elevation, sun, moon,
             MoonLook(celestial.moonStaticIllumination, waxing = true, north = true),
             celestial.stars.strength(elevation),
+            sunX = celestial.sunX, moonX = celestial.moonX, moonY = celestial.moonY,
         )
     }
 
@@ -262,18 +277,54 @@ object SkySchedule {
      * (daylight-saving changes and midnight are not seams); original and custom schedules are
      * civil: the clock on the wall decides, so a repeated hour shows the same sky twice.
      */
-    fun resolveAt(palette: SkyPalette, celestial: Celestial, config: ScheduleConfig, instant: Instant, zone: ZoneId): SkyState =
-        withRealMoon(resolveSky(palette, celestial, config, instant, zone), config, instant)
+    fun resolveAt(
+        palette: SkyPalette,
+        celestial: Celestial,
+        config: ScheduleConfig,
+        instant: Instant,
+        zone: ZoneId,
+        events: SkyEvents.Day? = null,
+    ): SkyState {
+        val day = events.takeIf { config.skyEvents && config.mode is SkyMode.Auto }
+        val state = withRealMoon(resolveSky(palette, celestial, config, instant, zone), celestial, config, instant, day)
+        return if (day == null) state else state.copy(
+            meteorSeed = day.meteorSeed(instant, state.starsOpacity),
+            showerSeed = day.showerSeed(instant),
+        )
+    }
 
-    /** The moon as it really is at [instant], seen from the saved place's hemisphere (north without a place). */
-    private fun withRealMoon(state: SkyState, config: ScheduleConfig, instant: Instant): SkyState =
-        state.withMoon(MoonPhase.lookAt(instant, north = (config.latitude ?: 1.0) >= 0.0))
+    private fun withRealMoon(
+        state: SkyState,
+        celestial: Celestial,
+        config: ScheduleConfig,
+        instant: Instant,
+        events: SkyEvents.Day?,
+    ): SkyState {
+        val lat = config.latitude
+        val lon = config.longitude
+        if (config.mode is SkyMode.Auto && config.moonReal &&
+            lat != null && lon != null && lat in -90.0..90.0 && lon in -180.0..180.0
+        ) {
+            val (position, look) = MoonPhase.positionAndLook(instant, lat, lon)
+            val altitude = position.altitude.toFloat()
+            val path = celestial.moonPath
+            val eclipse = if (altitude > 0f) events?.eclipseDepth(instant) ?: 0f else 0f
+            return state.copy(
+                moon = if (eclipse > 0f) look.copy(eclipse = eclipse) else look,
+                moonX = SkyPath.xAt(position.hourAngle, position.declination, lat, MoonPhase.HORIZON, path.arc),
+                moonY = path.y(altitude),
+                moonOpacity = path.opacity(altitude, state.sunElevation),
+            )
+        }
+        return state.withMoon(MoonPhase.lookAt(instant, north = (lat ?: 0.0) >= 0.0))
+    }
 
     private fun resolveSky(palette: SkyPalette, celestial: Celestial, config: ScheduleConfig, instant: Instant, zone: ZoneId): SkyState {
+        val mode = config.mode
+        if (mode is SkyMode.Fixed) return fixedState(celestial, palette.fixedSky(mode.skyId))
         val local = LocalDateTime.ofInstant(instant, zone)
         val date = local.toLocalDate()
         val minutes = local.toLocalTime().toNanoOfDay() / 6.0e10
-        val mode = config.mode
         if (mode is SkyMode.Auto && mode.kind == ScheduleKind.SUN) {
             val lat = config.latitude
             val lon = config.longitude
@@ -285,10 +336,27 @@ object SkySchedule {
                 } else {
                     stateAt(palette, celestial, originalAnchors(palette), minutes)
                 }
-                return state.withStarsOpacity(celestial.stars.strength(Solar.elevation(instant, lat, lon).toFloat()))
+                val angles = Solar.hourAngleAndDeclination(instant, lon)
+                return state.copy(
+                    starsOpacity = celestial.stars.strength(Solar.elevation(lat, angles).toFloat()),
+                    sunX = if (config.sunArc) SkyPath.xAt(angles.first, angles.second, lat, Solar.HORIZON, celestial.sunArc)
+                    else celestial.sunX,
+                )
             }
         }
-        return stateAt(palette, celestial, anchors(palette, config, date, zone), minutes)
+        val dayAnchors = anchors(palette, config, date, zone)
+        val state = stateAt(palette, celestial, dayAnchors, minutes)
+        if (!config.sunArc) return state
+        val rise = dayAnchors.first { it.sky.order == 3 }.minutes
+        val set = dayAnchors.first { it.sky.order == 8 }.minutes
+        // A very asymmetric custom twilight can leave the disc visible 12 hours from the midpoint.
+        // Keep the wrap inside the guaranteed dark interval from Dusk Violet to Blue Hour.
+        val dusk = dayAnchors.first { it.sky.order == 9 }.minutes
+        val blueHour = dayAnchors.first { it.sky.order == 2 }.minutes
+        val seam = ((rise + set) / 2.0 + 720.0).coerceIn(dusk, blueHour + 1440.0)
+        val start = seam - 1440.0
+        val wrapped = start + (minutes - start).wrapDay()
+        return state.copy(sunX = SkyPath.x((wrapped - rise) / (set - rise), (config.latitude ?: 0.0) >= 0.0, celestial.sunArc))
     }
 
     /** A nonexistent time moves forward by the gap. A repeated time selects its first occurrence. */

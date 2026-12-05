@@ -15,7 +15,13 @@ internal const val NEW_MOON_ILLUMINATION = 0.03f
  * seen from. In the northern hemisphere a waxing moon is lit on the right and a waning one on the
  * left; in the southern hemisphere it is the other way round.
  */
-class MoonLook(val illumination: Float, val waxing: Boolean, val north: Boolean = true) {
+data class MoonLook(
+    val illumination: Float,
+    val waxing: Boolean,
+    val north: Boolean = true,
+    /** Umbral eclipse depth from 0 (unaffected) to 1 (totality). */
+    val eclipse: Float = 0f,
+) {
     val litRight: Boolean get() = waxing == north
 
     companion object {
@@ -35,6 +41,7 @@ enum class PhaseName {
  */
 object MoonPhase {
     internal const val SYNODIC_DAYS = 29.530588853
+    internal const val HORIZON = 0.125
 
     private fun rad(deg: Double) = Math.toRadians(deg)
 
@@ -76,8 +83,9 @@ object MoonPhase {
     }
 
     /** Ecliptic longitude of the moon minus that of the sun, in degrees 0..360 (0 new, 90 first quarter, 180 full). */
-    fun elongation(instant: Instant): Double {
-        val e = ecliptic(julianDay(instant))
+    fun elongation(instant: Instant): Double = elongation(ecliptic(julianDay(instant)))
+
+    private fun elongation(e: Ecliptic): Double {
         val t = e.t
         val m = 357.5291092 + 35999.0502909 * t
         val l0 = 280.46646 + 36000.76983 * t
@@ -87,9 +95,23 @@ object MoonPhase {
     }
 
     /** Geocentric altitude of the moon in degrees above the horizon of a place (north latitude, east longitude, degrees). */
-    fun altitude(instant: Instant, latitude: Double, longitude: Double): Double {
+    fun altitude(instant: Instant, latitude: Double, longitude: Double): Double =
+        position(instant, latitude, longitude).altitude
+
+    class Position(val altitude: Double, val hourAngle: Double, val declination: Double)
+
+    fun position(instant: Instant, latitude: Double, longitude: Double): Position {
+        val jd = julianDay(instant)
+        return position(jd, ecliptic(jd), latitude, longitude)
+    }
+
+    internal fun positionAndLook(instant: Instant, latitude: Double, longitude: Double): Pair<Position, MoonLook> {
         val jd = julianDay(instant)
         val e = ecliptic(jd)
+        return position(jd, e, latitude, longitude) to lookOf(elongation(e), north = latitude >= 0.0)
+    }
+
+    private fun position(jd: Double, e: Ecliptic, latitude: Double, longitude: Double): Position {
         val eps = rad(23.439291 - 0.0130042 * e.t)
         val lam = rad(e.lon)
         val beta = rad(e.lat)
@@ -99,7 +121,12 @@ object MoonPhase {
         val gmst = 280.46061837 + 360.98564736629 * (jd - 2451545.0) + 0.000387933 * e.t * e.t
         val hourAngle = rad(gmst + longitude) - ra
         val phi = rad(latitude)
-        return Math.toDegrees(asin(sin(phi) * sinDec + cos(phi) * cos(dec) * cos(hourAngle)))
+        val sinAltitude = sin(phi) * sinDec + cos(phi) * cos(dec) * cos(hourAngle)
+        return Position(
+            altitude = Math.toDegrees(asin(sinAltitude.coerceIn(-1.0, 1.0))),
+            hourAngle = (Math.toDegrees(hourAngle) + 180.0).mod(360.0) - 180.0,
+            declination = Math.toDegrees(dec),
+        )
     }
 
     /** What the moon does next: it rises or it sets, at [at]. */
@@ -111,11 +138,16 @@ object MoonPhase {
      * refraction and the radius of the disc together). Search in five-minute steps, checking for a
      * local extremum near the horizon so two crossings in a single step are still found.
      */
-    fun nextEvent(from: Instant, latitude: Double, longitude: Double, checkCancellation: () -> Unit = {}): Event? {
-        val h0 = 0.125
+    fun nextEvent(from: Instant, latitude: Double, longitude: Double, checkCancellation: () -> Unit = {}): Event? =
+        nextHorizonCrossing(from, from.plusSeconds(36 * 3600L), latitude, longitude, HORIZON, checkCancellation)
+
+    internal fun nextHorizonCrossing(
+        from: Instant, until: Instant, latitude: Double, longitude: Double, horizon: Double,
+        checkCancellation: () -> Unit = {},
+    ): Event? {
         fun f(i: Instant): Double {
             checkCancellation()
-            return altitude(i, latitude, longitude) - h0
+            return altitude(i, latitude, longitude) - horizon
         }
         fun crossing(lo: Instant, hi: Instant, rising: Boolean): Event {
             var before = lo
@@ -131,9 +163,8 @@ object MoonPhase {
 
         var t0 = from
         var f0 = f(t0)
-        val stepSeconds = 300L
-        for (i in 1..(36 * 3600 / stepSeconds).toInt()) {
-            val t1 = from.plusSeconds(i * stepSeconds)
+        while (t0 < until) {
+            val t1 = minOf(t0.plusSeconds(300), until)
             val f1 = f(t1)
             val below = f0 < 0
             if (below != (f1 < 0)) return crossing(t0, t1, rising = below)
@@ -164,10 +195,10 @@ object MoonPhase {
     /** Waxing: between new and full (elongation 0..180). */
     internal fun isWaxing(instant: Instant): Boolean = elongation(instant) < 180.0
 
-    fun lookAt(instant: Instant, north: Boolean = true): MoonLook {
-        val e = elongation(instant)
-        return MoonLook(illuminationOf(e).toFloat(), waxing = e < 180.0, north = north)
-    }
+    fun lookAt(instant: Instant, north: Boolean = true): MoonLook = lookOf(elongation(instant), north)
+
+    private fun lookOf(elongation: Double, north: Boolean) =
+        MoonLook(illuminationOf(elongation).toFloat(), waxing = elongation < 180.0, north = north)
 
     /** Name of a look: quarters within 3 % of one half, new and full within 2 % of the ends. */
     fun nameOf(look: MoonLook): PhaseName {

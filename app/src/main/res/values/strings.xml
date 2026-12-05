@@ -96,6 +96,9 @@
     <string name="detail_image_failed">Could not set the image</string>
     <string name="detail_image_lock_choice_unsaved">Image set, but the lock screen choice could not be saved.</string>
     <string name="detail_image_hint">A still image of this sky. It replaces whatever wallpaper is on the screen you choose. The moon in it is not the real phase.</string>
+    <string name="detail_save_png">Save as PNG</string>
+    <string name="detail_save_done">Image saved</string>
+    <string name="detail_save_failed">Could not save the image</string>
     <string name="detail_time_effective">Today at %1$s</string>
     <string name="detail_time_original">Original time %1$s</string>
     <string name="detail_sky_pinned">Pinned sky</string>
@@ -155,7 +158,18 @@
     <string name="settings_section_look">Look</string>
     <string name="settings_sun_moon">Sun and moon</string>
     <string name="settings_sun_moon_hint">Shows the sun rising and setting through the day, and the moon at night.</string>
+    <string name="settings_sun_arc">The sun crosses the sky</string>
+    <string name="settings_sun_arc_hint">It rises on one side and sets on the other, east to west. Off: it goes straight up and down.</string>
+    <string name="settings_moon_real">Real moon</string>
+    <string name="settings_moon_real_hint">The moon rises, crosses the sky and sets at the times for your location. Some nights it is not up. Off: it always appears around midnight.</string>
+    <string name="settings_moon_real_needs_place">Needs a place: pick a city in Real sun.</string>
+    <string name="settings_needs_sun_moon">Turn on Sun and moon to use this.</string>
+    <string name="settings_section_events">Events and motion</string>
+    <string name="settings_oled">OLED night</string>
+    <string name="settings_oled_hint">The midnight sky reaches pure black at the top, so those pixels switch off on OLED screens.</string>
     <string name="settings_stars">Stars</string>
+    <string name="settings_live_sky">Living sky</string>
+    <string name="settings_live_sky_hint">Stars pulse, the sun and moon glow softly, and now and then a shooting star crosses the sky. Uses a little more battery.</string>
     <string name="settings_stars_hint">A fixed field of stars that fades in at night and out at dawn.</string>
     <string name="settings_unlock_fade">Fade on unlock</string>
     <string name="settings_unlock_fade_hint">When you wake the device after a while, the sky fades from the last one to the current one in about a second. Off if system animations are off.</string>
@@ -202,4 +216,37 @@
     <string name="detail_target_lock_cd">Lock screen</string>
     <string name="detail_target_both_cd">Both screens</string>
     <string name="settings_browser_failed">No browser found</string>
+
+    <string name="settings_events">Sky events</string>
+    <string name="settings_events_hint">Solstices, equinoxes, meteor showers and lunar eclipses: Home mentions them a few days ahead and the wallpaper marks them. Worked out on your phone, with no notifications.</string>
+    <string name="event_today">Today: %1$s</string>
+    <string name="event_tonight">Tonight: %1$s</string>
+    <string name="event_tomorrow">Tomorrow: %1$s</string>
+    <string name="event_with_time">%1$s, at %2$s</string>
+    <string name="event_solstice_summer">summer solstice</string>
+    <string name="event_solstice_winter">winter solstice</string>
+    <string name="event_equinox_spring">spring equinox</string>
+    <string name="event_equinox_autumn">autumn equinox</string>
+    <string name="event_solstice_june">June solstice</string>
+    <string name="event_solstice_december">December solstice</string>
+    <string name="event_equinox_march">March equinox</string>
+    <string name="event_equinox_september">September equinox</string>
+    <string name="event_meteor_peak">peak of the %1$s</string>
+    <string name="shower_quadrantids">Quadrantids</string>
+    <string name="shower_lyrids">Lyrids</string>
+    <string name="shower_eta_aquariids">Eta Aquariids</string>
+    <string name="shower_southern_delta_aquariids">Southern Delta Aquariids</string>
+    <string name="shower_perseids">Perseids</string>
+    <string name="shower_orionids">Orionids</string>
+    <string name="shower_leonids">Leonids</string>
+    <string name="shower_geminids">Geminids</string>
+    <string name="shower_ursids">Ursids</string>
+    <string name="event_lunar_total">total lunar eclipse</string>
+    <string name="event_lunar_partial">partial lunar eclipse</string>
+    <string name="settings_attribution_events_title">Sky events data</string>
+    <string name="settings_attribution_events">Lunar eclipses are calculated with Meeus’s method. Meteor shower dates follow the International Meteor Organization (IMO) calendar.</string>
+    <plurals name="event_in_days">
+        <item quantity="one">In %1$d day: %2$s</item>
+        <item quantity="other">In %1$d days: %2$s</item>
+    </plurals>
 </resources>

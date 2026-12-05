@@ -11,7 +11,7 @@
 [![Downloads](https://img.shields.io/github/downloads/dferrandizmont/sky-hours/total?label=downloads&color=A63D55)](https://github.com/dferrandizmont/sky-hours/releases)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Buy_me_a_coffee-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/danielmfdev)
 
-Sky Hours is a live wallpaper for Android that paints the sky for each hour: ten gradient skies, from dawn to midnight, blend into one another as the sun and moon move across your screen. Sunrise and nightfall reach your phone in step with the real sun in the city you choose.
+Sky Hours is a live wallpaper for Android that paints the sky for each hour: ten gradient skies, from dawn to midnight, blend into one another as the sun crosses your screen from one side to the other and the moon rises and sets. Sunrise and nightfall reach your phone in step with the real sun in the city you choose.
 
 **Free · No ads · No account · Works offline · Open source**
 
@@ -33,20 +33,23 @@ Download the APK from the [latest release](https://github.com/dferrandizmont/sky
 ## Screenshots
 
 <p>
-  <a href="docs/readme/en/04-home.png"><img src="docs/readme/en/04-home.png" width="19%" alt="Home screen with the live sky preview and the wallpaper applied"></a>
-  <a href="docs/readme/en/02-sky-detail.png"><img src="docs/readme/en/02-sky-detail.png" width="19%" alt="Sky detail and colours"></a>
-  <a href="docs/readme/en/03-real-sun.png"><img src="docs/readme/en/03-real-sun.png" width="19%" alt="Real sun for Madrid: sunrise, sunset and solar noon"></a>
-  <a href="docs/readme/en/05-settings.png"><img src="docs/readme/en/05-settings.png" width="19%" alt="Wallpaper settings"></a>
-  <a href="docs/readme/en/01-wallpaper.png"><img src="docs/readme/en/01-wallpaper.png" width="19%" alt="The live wallpaper on the Android home screen"></a>
+  <a href="docs/readme/en/04-home.png"><img src="docs/readme/en/04-home.png" width="19%" alt="Home screen with the live sky preview: the sun in the lower right of its arc"></a>
+  <a href="docs/readme/en/09-sky-events.png"><img src="docs/readme/en/09-sky-events.png" width="19%" alt="Home mentions the Geminids meteor shower three days ahead"></a>
+  <a href="docs/readme/en/10-moon-night.png"><img src="docs/readme/en/10-moon-night.png" width="19%" alt="A full moon over a night sky on the Android home screen"></a>
+  <a href="docs/readme/en/11-settings-events.png"><img src="docs/readme/en/11-settings-events.png" width="19%" alt="Settings: Sky events and Living sky switches"></a>
+  <a href="docs/readme/en/01-wallpaper.png"><img src="docs/readme/en/01-wallpaper.png" width="19%" alt="The live wallpaper on the Android home screen, with the sun high in a blue sky"></a>
 </p>
 
 <details>
 <summary>More screenshots</summary>
 
 <p>
+  <a href="docs/readme/en/02-sky-detail.png"><img src="docs/readme/en/02-sky-detail.png" width="19%" alt="Sky detail with colours, still image and Save as PNG"></a>
+  <a href="docs/readme/en/03-real-sun.png"><img src="docs/readme/en/03-real-sun.png" width="19%" alt="Real sun for Madrid: sunrise, sunset and solar noon"></a>
+  <a href="docs/readme/en/05-settings.png"><img src="docs/readme/en/05-settings.png" width="19%" alt="Wallpaper settings: sun, moon, stars and OLED night"></a>
   <a href="docs/readme/en/06-custom.png"><img src="docs/readme/en/06-custom.png" width="19%" alt="Custom sky times"></a>
   <a href="docs/readme/en/07-mode.png"><img src="docs/readme/en/07-mode.png" width="19%" alt="Automatic and fixed modes"></a>
-  <a href="docs/readme/en/08-home-dark.png"><img src="docs/readme/en/08-home-dark.png" width="19%" alt="Home screen in dark theme"></a>
+  <a href="docs/readme/en/08-home-dark.png"><img src="docs/readme/en/08-home-dark.png" width="19%" alt="Home screen in dark theme at night, with a full moon"></a>
 </p>
 
 </details>
@@ -56,20 +59,24 @@ Tap a screenshot to enlarge it.
 ## Features
 
 - **Ten changing skies.** Colours blend throughout the day, from dawn to midnight.
+- **A sun that crosses the sky.** It rises on one side, peaks at midday and sets on the other, at the times of the real sun.
 - **Real sun.** Follow sunrise and sunset for the city you choose without granting location permission; you can search for one offline.
-- **Moon and stars.** The moon shows its current phase and stars appear as the sky darkens.
-- **Gentle on the battery.** Periodic redraws happen only while visible, at most once every three minutes. The optional unlock transition lasts about a second.
-- **Still images.** Set any sky as a static image on the home screen, lock screen or both.
-- **System colours.** Let Android's colours follow the sky, or keep them fixed.
-- **No internet.** The wallpaper and city search work on your device without network access.
+- **Real moon and stars.** The moon shows its phase and rises and sets at its real times for your place. Stars appear as the sky darkens.
+- **Sky events.** Home mentions solstices, equinoxes, meteor showers and lunar eclipses you can see from your city, a few days ahead. No notifications.
+- **Living sky.** Optional: stars pulse, the sun and moon glow softly and a shooting star now and then crosses the sky. Off by default.
+- **Gentle on the battery.** By default it redraws only while visible, at most once every three minutes. Living sky stops with the screen off and in battery saver.
 
 <details>
 <summary>More features</summary>
 
+- **Still images.** Set any sky as a static image on the home screen, lock screen or both, or save it as a PNG file.
+- **OLED night.** Optional: the midnight sky reaches pure black at the top, so those pixels switch off.
+- **System colours.** Let Android's colours follow the sky, or keep them fixed.
+- **No internet.** The wallpaper, the moon, sky events and city search work on your device without network access.
 - **Choose your schedule.** Use the original times, real sun or a custom time for each sky.
 - **Keep one sky.** Fixed mode holds your favourite sky without periodic redraws.
 - **Preview the day.** Move the time slider to see the skies and their transitions before applying them.
-- **Make it yours.** Turn the sun and moon, stars, smooth gradient and unlock transition on or off.
+- **Make it yours.** Turn the sun and moon, stars, smooth gradient, sky events and unlock transition on or off.
 - **Choose a location.** Search the included city database, or request approximate location once while the app is open.
 - **Use your language.** The app is available in English and Spanish, with Android's per-app language setting.
 
@@ -77,13 +84,13 @@ Tap a screenshot to enlarge it.
 
 ## Privacy
 
-Sky Hours has no internet permission and does not send data off your device. Approximate location is optional and is read only when you tap “Use my location”; you can choose a city instead. Settings and a chosen place stay on your device, and you can forget the stored location in the app.
+Sky Hours has no internet permission and does not send data off your device. Approximate location is optional and is read only when you tap “Use my location”; you can choose a city instead. Settings and a chosen place stay on your device, and you can forget the stored location in the app. The sun, moon and sky events are worked out on your phone.
 
 [Privacy policy](docs/legal/politica-privacidad.en.md) · Support: **skyhours@mainshai.com**.
 
 ## What's new
 
-The first version brings ten blending skies, three schedules, a fixed sky, static images and system colour options. See [CHANGELOG.md](CHANGELOG.md) or the [releases](https://github.com/dferrandizmont/sky-hours/releases).
+Version 1.1.0 (December 2026): the sun crosses the sky from east to west and the moon rises and sets at its real times. Home mentions solstices, equinoxes, meteor showers and lunar eclipses a few days ahead. New optional Living sky and OLED night, and you can save any sky as a PNG. Everything is worked out on the phone, with no new permissions. See [CHANGELOG.md](CHANGELOG.md) or the [releases](https://github.com/dferrandizmont/sky-hours/releases).
 
 ## Contributing
 

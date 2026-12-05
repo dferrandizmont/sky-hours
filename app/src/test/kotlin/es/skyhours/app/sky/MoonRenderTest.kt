@@ -21,7 +21,7 @@ import org.robolectric.annotation.GraphicsMode
 class MoonRenderTest {
     private val palette = TestData.palette
     private val celestial = TestData.celestial
-    private val renderer = SkyRenderer(celestial)
+    private val renderer = SkyRenderer(celestial, palette.stops, TestData.skyEvents.appearance)
     private val out = File("build/preview/moon").apply { mkdirs() }
     private val midnight = SkySchedule.fixedState(celestial, palette.require("sky-2330"))
     private val w = 360
@@ -31,9 +31,11 @@ class MoonRenderTest {
     private val radius = celestial.radiusW * w
 
     /** The whole frame (only for the PNGs). */
-    private fun render(look: MoonLook, options: RenderOptions = RenderOptions(grain = false)): Bitmap {
+    private fun render(
+        look: MoonLook, options: RenderOptions = RenderOptions(grain = false), state: SkyState = midnight,
+    ): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        renderer.draw(Canvas(bmp), w.toFloat(), h.toFloat(), midnight.withMoon(look), options)
+        renderer.draw(Canvas(bmp), w.toFloat(), h.toFloat(), state.withMoon(look), options)
         return bmp
     }
 
@@ -138,6 +140,38 @@ class MoonRenderTest {
         assertTrue("both halves lit: $l $r", l > 0 && r > 0 && abs(l - r) / (l + r) < 0.03)
     }
 
+    @Test fun eclipseMakesTheDiscDarkerAndRedderAndDimsItsHalo() {
+        val full = MoonLook(1f, true)
+        val normal = crop(full)
+        val eclipsed = crop(full.copy(eclipse = 1f))
+        val centre = normal.getPixel(half, half)
+        val copper = eclipsed.getPixel(half, half)
+        assertTrue(luma(copper) < luma(centre))
+        assertTrue(Color.red(copper) - Color.blue(copper) > Color.red(centre) - Color.blue(centre))
+        val haloX = (half + 2 * radius).toInt()
+        assertTrue(luma(eclipsed.getPixel(haloX, half)) < luma(normal.getPixel(haloX, half)))
+        normal.recycle()
+        eclipsed.recycle()
+    }
+
+    @Test fun meteorIsDeterministicAndLeavesTheBottomHalfUnchanged() {
+        val look = midnight.moon
+        val seed = midnight.copy(meteorSeed = 1234)
+        val a = render(look, state = seed)
+        val b = render(look, state = seed)
+        val still = render(look)
+        assertTrue(a.sameAs(b))
+        assertTrue(!a.sameAs(still))
+        for (y in h / 2 until h) for (x in 0 until w) {
+            assertEquals(still.getPixel(x, y), a.getPixel(x, y))
+        }
+        val starsOff = RenderOptions(stars = false, grain = false)
+        val disabled = render(look, options = starsOff, state = seed)
+        val disabledStill = render(look, options = starsOff)
+        assertTrue(disabled.sameAs(disabledStill))
+        listOf(a, b, still, disabled, disabledStill).forEach { it.recycle() }
+    }
+
     @Test fun waxingIsLitOnTheRightWaningOnTheLeftAndTheSouthMirrors() {
         val waxing = lit(crop(MoonLook(0.3f, waxing = true, north = true)), bare)
         assertTrue("north waxing lights the right: $waxing", waxing.second > waxing.first * 3)
@@ -177,5 +211,14 @@ class MoonRenderTest {
     @Test fun noSunMoonOptionDrawsNoMoon() {
         val bmp = crop(MoonLook(1f, true), RenderOptions(sunMoon = false, grain = false))
         for (dx in -2..2) assertEquals(bare.getPixel(half + dx, half), bmp.getPixel(half + dx, half))
+    }
+
+    @Test fun theDiscCenterFollowsThePositionInTheState() {
+        val state = midnight.copy(moonX = 0.33f, moonY = 0.5f)
+        val look = MoonLook(1f, true)
+        val withoutMoon = render(look, RenderOptions(sunMoon = false, grain = false), state)
+        val frame = render(look, state = state)
+        assertEquals(celestial.moon.color, frame.getPixel((state.moonX * w).toInt(), (state.moonY * h).toInt()))
+        assertEquals(withoutMoon.getPixel(cx.toInt(), cy.toInt()), frame.getPixel(cx.toInt(), cy.toInt()))
     }
 }

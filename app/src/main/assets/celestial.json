@@ -2,7 +2,8 @@
   "_doc": "Sun/moon placement measured on the reference captures (410x2048); 2026-12-04 made crisper on request: thinner edge, smaller and fainter halo. x = fraction of image width, y = fraction of image height of the disc centre. radius, edge_sigma and halo sigmas are in units of the disc radius; radius_w is the disc radius as a fraction of image WIDTH. halo = sum of two gaussians, alpha-blended toward the body colour (sRGB space, as measured).",
   "radius_w": 0.049,
   "edge_sigma": 0.025,
-  "sun_path": { "x": 0.64, "y0": 0.856, "per_degree": 0.0122, "below_per_degree": 0.04, "fade_from": -6, "fade_to": -4, "_doc": "Live wallpaper only (generator ignores it): sun centre x = x, y = y0 - per_degree * elevation above the horizon (the six reference skies sit there) and y = y0 - below_per_degree * elevation below it, so the disc sinks across the bottom edge (y > 1) instead of fading inside the image (fractions of width/height); opacity = smoothstep(fade_from, fade_to, elevation), i.e. full while the disc crosses the bottom edge (y about 1.0 at -4 degrees) and gone at -6, where the reference skies Blue Hour and Dusk Violet have no sun. The moon uses its single frame in skies and fades with the weight of that sky." },
+  "sun_path": { "x": 0.64, "y0": 0.856, "per_degree": 0.0122, "below_per_degree": 0.04, "fade_from": -6, "fade_to": -4, "arc": { "x_rise": 0.22, "x_set": 0.78, "p_min": -0.25, "p_max": 1.25, "circumpolar_amplitude": 0.28 }, "_doc": "Live wallpaper only (generator ignores it): sun centre uses the arc in automatic mode, or x for fixed skies; y = y0 - per_degree * elevation above the horizon (the six reference skies sit there) and y = y0 - below_per_degree * elevation below it, so the disc sinks across the bottom edge (y > 1) instead of fading inside the image (fractions of width/height); opacity = smoothstep(fade_from, fade_to, elevation), i.e. full while the disc crosses the bottom edge (y about 1.0 at -4 degrees) and gone at -6, where the reference skies Blue Hour and Dusk Violet have no sun." },
+  "moon_path": { "x_rise": 0.22, "x_set": 0.78, "y0": 0.856, "per_degree": 0.0086, "below_per_degree": 0.04, "fade_from": -6, "fade_to": -4, "sun_fade_from": -6, "sun_fade_to": -10, "circumpolar_amplitude": 0.28 },
   "moon_phase": { "static_illumination": 0.40, "static_lit_right": true, "earthshine_alpha": 0.09, "_doc": "Moon with its phase. The PNGs and the still images always show the waxing crescent (static_*: lit fraction, lit on the right). Layers, each alpha-blended in sRGB over the sky: (1) halo = the body halo scaled by the lit fraction; (2) earthshine = the whole disc with the soft edge at earthshine_alpha * (1 - lit fraction) in the body colour; (3) the lit part: the disc cut by the terminator ellipse (x >= R*(1-2k)*sqrt(1-(y/R)^2), mirrored when lit on the left), edge blurred with edge_sigma like the disc. The live wallpaper computes the real phase (app) and ignores static_*." },
   "stars": {
     "_doc": "Fixed star field (make_stars.py, seeded; rows [x, y, r, alpha]: fractions of width/height, radius as a fraction of the width, base opacity). Strength = 1 - smoothstep(fade_to, fade_from, sun elevation), i.e. nothing at -6 degrees (Blue Hour) and full at -12; dimmed per row by the sky behind it: x (1 - smoothstep(dim_from, dim_to, relative luminance of the sky colour at that height)), so no star sits on a bright horizon. Drawn after the sky and before the sun/moon and their halo, no twinkle. A star never gets smaller than min_radius_px.",
@@ -30,6 +31,19 @@
       [0.2865,0.3633,0.0006,0.602], [0.1193,0.3454,0.00057,0.658], [0.3948,0.3728,0.00071,0.686], [0.1681,0.7581,0.00077,0.672], [0.1802,0.0754,0.00068,0.56], [0.9588,0.9498,0.00059,0.745]
     ]
 
+  },
+  "live": {
+    "fps": 24,
+    "star_period_s": [2, 6],
+    "star_alpha": 0.35,
+    "sun_period_s": 8,
+    "sun_radius": 0.06,
+    "sun_alpha": 0.15,
+    "moon_period_s": 10,
+    "moon_alpha": 0.12,
+    "meteor_duration_s": 0.8,
+    "shower_interval_s": [20, 60],
+    "sporadic_interval_s": [180, 300]
   },
   "bodies": {
     "sun":  { "color": "#FFFBF0", "halo": [[0.080, 1.200], [0.060, 2.500]] },

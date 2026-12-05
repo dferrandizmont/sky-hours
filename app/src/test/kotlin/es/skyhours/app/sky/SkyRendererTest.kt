@@ -95,7 +95,7 @@ class SkyRendererTest {
         val sky = palette.require("sky-1822")
         val w = 360
         val h = 800
-        val straddling = SkyState(sky, sky, 0f, -4f, 1f, 0f)
+        val straddling = SkySchedule.fixedState(celestial, sky).copy(sunElevation = -4f, sunOpacity = 1f)
         val on = render(straddling, w, h, RenderOptions(grain = false))
         val off = render(straddling, w, h, RenderOptions(sunMoon = false, grain = false))
         val x = (celestial.sunX * w).toInt()
@@ -107,10 +107,24 @@ class SkyRendererTest {
         assertTrue("disc visible at the bottom edge: ${lift(x, h - 2)}", lift(x, h - 2) > 12)
         assertTrue("and nothing far from it: ${lift(8, h - 2)}", lift(8, h - 2) < 4)
         // Gone at Blue Hour: the sun is below the picture and not lit at all.
-        val gone = SkyState(palette.require("sky-0612"), palette.require("sky-0612"), 0f, -6f, 0f, 0f)
+        val gone = SkySchedule.fixedState(celestial, palette.require("sky-0612")).copy(starsOpacity = 0f)
         val a = render(gone, w, h, RenderOptions(grain = false))
         val b = render(gone, w, h, RenderOptions(sunMoon = false, grain = false))
         assertTrue(a.sameAs(b))
+    }
+
+    @Test fun sunDiscIsCenteredOnTheStatesHorizontalPosition() {
+        val w = 360
+        val h = 800
+        val state = SkySchedule.fixedState(celestial, palette.require("sky-1204"))
+            .copy(sunX = celestial.sunArc.xRise.toFloat())
+        val on = render(state, w, h, RenderOptions(grain = false))
+        val off = render(state, w, h, RenderOptions(sunMoon = false, grain = false))
+        val y = (celestial.sunY(state.sunElevation) * h).toInt()
+        val x = (state.sunX * w).toInt()
+        val referenceX = (celestial.sunX * w).toInt()
+        assertTrue(Color.red(on.getPixel(x, y)) > Color.red(off.getPixel(x, y)) + 50)
+        assertEquals(off.getPixel(referenceX, y), on.getPixel(referenceX, y))
     }
 
     @Test fun drawingFromSeveralThreadsGivesTheSameImage() {
@@ -135,7 +149,8 @@ class SkyRendererTest {
     }
 
     @Test fun interpolatesTheMixedStopsDuringATransition() {
-        val state = SkyState(palette.require("sky-0612"), palette.require("sky-0647"), 0.5f, -3f, 0f, 0f)
+        val state = SkySchedule.fixedState(celestial, palette.require("sky-0612"))
+            .copy(b = palette.require("sky-0647"), mix = 0.5f)
         val gradient = render(state, 8, 1000, RenderOptions(sunMoon = false, grain = false, stars = false))
         // Reference from the review's monotone cubic applied to the four mixed stops.
         val pixel = gradient.getPixel(4, 450)

@@ -56,8 +56,15 @@ data class AppSettings(
     val placeAuto: Boolean = false,
     /** Time zone id the automatic place was deduced for. */
     val placeZone: String? = null,
+    val sunArc: Boolean = true,
+    val moonReal: Boolean = true,
+    val oledNight: Boolean = false,
+    val skyEvents: Boolean = true,
+    val liveSky: Boolean = false,
 ) {
-    fun renderOptions() = RenderOptions(sunMoon = sunMoon, grain = grain, stars = stars)
+    fun renderOptions() = RenderOptions(
+        sunMoon = sunMoon, grain = grain, stars = stars, oledNight = oledNight, skyEvents = skyEvents,
+    )
 
     val hasPlace: Boolean get() = latitude != null && longitude != null
 
@@ -92,6 +99,9 @@ data class AppSettings(
         customMinutes = customMinutes,
         latitude = latitude,
         longitude = longitude,
+        sunArc = sunArc,
+        moonReal = moonReal,
+        skyEvents = skyEvents,
     )
 
     /**
@@ -149,6 +159,16 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     suspend fun update(transform: (AppSettings) -> AppSettings): AppSettings =
         updateOrNull(transform) ?: flow.first()
 
+    suspend fun setSunArc(enabled: Boolean) = update { it.copy(sunArc = enabled) }
+
+    suspend fun setMoonReal(enabled: Boolean) = update { it.copy(moonReal = enabled) }
+
+    suspend fun setOledNight(enabled: Boolean) = update { it.copy(oledNight = enabled) }
+
+    suspend fun setSkyEvents(enabled: Boolean) = update { it.copy(skyEvents = enabled) }
+
+    suspend fun setLiveSky(enabled: Boolean) = update { it.copy(liveSky = enabled) }
+
     internal suspend fun updateOrNull(transform: (AppSettings) -> AppSettings): AppSettings? = try {
         store.edit { prefs ->
             val current = prefs.toSettings()
@@ -179,6 +199,11 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         val scheduleChosen = booleanPreferencesKey("schedule_chosen")
         val placeAuto = booleanPreferencesKey("place_auto")
         val placeZone = stringPreferencesKey("place_zone")
+        val sunArc = booleanPreferencesKey("sun_arc")
+        val moonReal = booleanPreferencesKey("moon_real")
+        val oledNight = booleanPreferencesKey("oled_night")
+        val skyEvents = booleanPreferencesKey("sky_events")
+        val liveSky = booleanPreferencesKey("live_sky")
     }
 
     private fun Preferences.toSettings(): AppSettings {
@@ -203,6 +228,11 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             scheduleChosen = this[K.scheduleChosen] ?: d.scheduleChosen,
             placeAuto = this[K.placeAuto] ?: d.placeAuto,
             placeZone = this[K.placeZone],
+            sunArc = this[K.sunArc] ?: d.sunArc,
+            moonReal = this[K.moonReal] ?: d.moonReal,
+            oledNight = this[K.oledNight] ?: d.oledNight,
+            skyEvents = this[K.skyEvents] ?: d.skyEvents,
+            liveSky = this[K.liveSky] ?: d.liveSky,
         )
     }
 
@@ -230,6 +260,11 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         this[K.scheduleChosen] = s.scheduleChosen
         this[K.placeAuto] = s.placeAuto
         if (s.placeZone != null) this[K.placeZone] = s.placeZone else remove(K.placeZone)
+        this[K.sunArc] = s.sunArc
+        this[K.moonReal] = s.moonReal
+        this[K.oledNight] = s.oledNight
+        this[K.skyEvents] = s.skyEvents
+        this[K.liveSky] = s.liveSky
     }
 
     internal companion object {

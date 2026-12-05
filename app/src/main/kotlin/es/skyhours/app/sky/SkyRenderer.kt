@@ -12,12 +12,16 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
+import androidx.core.graphics.alpha
 import androidx.core.graphics.blue
+import androidx.core.graphics.createBitmap
 import androidx.core.graphics.green
 import androidx.core.graphics.red
 import java.util.Random
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
@@ -32,6 +36,8 @@ class RenderOptions(
     val stars: Boolean = true,
     /** Grain sigma in 8-bit levels (same default as tools/wallpapers). */
     val grainSigma: Float = 1.2f,
+    val oledNight: Boolean = false,
+    val skyEvents: Boolean = true,
 )
 
 /**
@@ -49,39 +55,98 @@ class RenderOptions(
  *
  * @param stops positions (0..1) of the four colour stops, from the palette.
  */
-class SkyRenderer(private val celestial: Celestial, stops: FloatArray = DEFAULT_STOPS) {
+class SkyRenderer internal constructor(
+    private val celestial: Celestial,
+    stops: FloatArray,
+    private val eventAppearance: SkyEvents.Appearance?,
+) {
+    constructor(celestial: Celestial, stops: FloatArray = DEFAULT_STOPS) : this(celestial, stops, null)
+
     private val stopPositions = stops.copyOf().also(::requireSkyStopPositions)
     private val widths = FloatArray(SKY_STOP_COUNT - 1) { stopPositions[it + 1] - stopPositions[it] }
     private val stripScratch = StripScratch()
     private val sunProfile = bodyProfile(celestial.sun, celestial)
-    private val moonHaloProfile = bodyProfile(celestial.moon, celestial, haloOnly = true)
+    private val moonHaloProfile = bodyProfile(celestial.moon, celestial, disc = false)
     private val samplePositions = FloatArray(SAMPLES) { it / (SAMPLES - 1f) }
     private val stripColorSpace = ColorSpace.get(ColorSpace.Named.EXTENDED_SRGB)
+    private val live = celestial.live
+    // Bake halos at their brightest so the animation only needs to reduce alpha.
+    private val sunHalo by lazy { bodyProfile(celestial.sun, celestial, disc = false).sprite(1f + live.sunAlpha) }
+    private val sunDisc by lazy { bodyProfile(celestial.sun, celestial, halo = false).sprite() }
+    private val moonHalo by lazy { moonHaloProfile.sprite(1f + live.moonAlpha) }
+    private val starPeriods = DoubleArray(celestial.stars.size)
+    private val starPhases = DoubleArray(celestial.stars.size)
+
+    init {
+        val random = Random(20261204L)
+        val period = live.starPeriod
+        for (i in starPeriods.indices) {
+            starPeriods[i] = period.start + random.nextDouble() * (period.endInclusive - period.start)
+            starPhases[i] = random.nextDouble()
+        }
+    }
 
     /** Colour strips (64 float colours) of recent skies: fixed skies and idle frames reuse them. */
-    private val strips = object : LinkedHashMap<StripKey, LongArray>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<StripKey, LongArray>) = size > MAX_STRIPS
+    private val strips = object : LinkedHashMap<StripKey, Strip>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<StripKey, Strip>) = size > MAX_STRIPS
+    }
+
+    // Two skies for an unlock fade and one for the app preview. Keep them only while in use.
+    private val gradients = object : LinkedHashMap<GradientKey, Bitmap>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<GradientKey, Bitmap>) = size > 3
+    }
+    private var liveGradientUsers = 0
+
+    internal fun acquireLiveGradients() {
+        synchronized(gradients) { liveGradientUsers++ }
+    }
+
+    internal fun releaseLiveGradients() = synchronized(gradients) {
+        check(liveGradientUsers > 0)
+        // A hardware canvas may still reference a frame, so only drop the cache's references.
+        if (--liveGradientUsers == 0) gradients.clear()
+    }
+
+    private val moonDiscs = object : LinkedHashMap<MoonDiscKey, BodySprite>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<MoonDiscKey, BodySprite>) = size > 3
     }
 
     @Volatile
-    private var noiseCache: Pair<Float, Shader>? = null
+    private var noiseCache: Pair<NoiseKey, Shader>? = null
 
     /** Builds the grain tile now. Call it off the main thread (the first frame then does not pay for it). */
     fun warmUp() {
         GrainTile.bitmap
     }
 
-    fun draw(canvas: Canvas, width: Float, height: Float, state: SkyState, options: RenderOptions = RenderOptions()) {
+    fun draw(
+        canvas: Canvas, width: Float, height: Float, state: SkyState,
+        options: RenderOptions = RenderOptions(), animT: Double? = null,
+    ) {
         if (width <= 0f || height <= 0f) return
-        drawSky(canvas, width, height, state, options)
-        if (options.stars && state.starsOpacity > MIN_LAYER_OPACITY) drawStars(canvas, width, height, state)
+        val oled = state.usesOledColors(options.oledNight)
+        if (animT == null) {
+            drawSky(canvas, width, height, state, options, oled)
+        } else {
+            canvas.drawBitmap(cachedGradient(width, height, state, options, oled), 0f, 0f, null)
+        }
+        if (options.stars && state.starsOpacity > MIN_LAYER_OPACITY) {
+            drawStars(canvas, width, height, state, oled, animT)
+        }
+        eventAppearance?.meteor?.let { style ->
+            if (animT == null) {
+                state.visibleMeteor(options.stars)?.let { drawMeteor(canvas, width, height, it, style) }
+            } else if (options.skyEvents && options.stars && state.starsOpacity > METEOR_STAR_STRENGTH) {
+                live.meteorAt(animT, state.showerSeed)?.let { drawLiveMeteor(canvas, width, height, it, style) }
+            }
+        }
         if (!options.sunMoon) return
         if (state.sunOpacity > MIN_LAYER_OPACITY) {
             val y = celestial.sunY(state.sunElevation)
-            drawBody(canvas, width, height, celestial.sunX, y, sunProfile, state.sunOpacity)
+            drawSun(canvas, width, height, state.sunX, y, state.sunOpacity, animT)
         }
         if (state.moonOpacity > MIN_LAYER_OPACITY) {
-            drawMoon(canvas, width, height, state.moon, state.moonOpacity)
+            drawMoon(canvas, width, height, state, animT)
         }
     }
 
@@ -109,12 +174,42 @@ class SkyRenderer(private val celestial: Celestial, stops: FloatArray = DEFAULT_
         }
     }
 
-    private data class StripKey(val a: String, val b: String, val mix: Float, val shift: Float)
+    private data class StripKey(val a: String, val b: String, val mix: Float, val amp: Float, val oled: Boolean)
 
-    private fun strip(state: SkyState, shift: Float): LongArray {
-        val key = StripKey(state.a.id, state.b.id, state.mix, shift)
+    private class Strip(val colors: LongArray, val noiseScales: LongArray?) {
+        val luminance by lazy {
+            FloatArray(colors.size) { i ->
+                0.2126f * ColorMath.srgbToLinear(colors[i].red) +
+                    0.7152f * ColorMath.srgbToLinear(colors[i].green) +
+                    0.0722f * ColorMath.srgbToLinear(colors[i].blue)
+            }
+        }
+    }
+
+    private data class GradientKey(val width: Float, val height: Float, val strip: StripKey)
+
+    internal fun cachedGradient(
+        width: Float, height: Float, state: SkyState, options: RenderOptions,
+        oled: Boolean = state.usesOledColors(options.oledNight),
+    ): Bitmap {
+        val key = GradientKey(width, height, stripKey(state, grainAmplitude(options), oled))
+        fun buildGradient(): Bitmap = createBitmap(ceil(width).toInt(), ceil(height).toInt()).apply {
+            density = Bitmap.DENSITY_NONE
+            if (width == this.width.toFloat() && height == this.height.toFloat()) setHasAlpha(false)
+            drawSky(Canvas(this), width, height, state, options, oled)
+        }
+        return synchronized(gradients) {
+            if (liveGradientUsers > 0) gradients.getOrPut(key, ::buildGradient) else buildGradient()
+        }
+    }
+
+    private fun stripKey(state: SkyState, amp: Float, oled: Boolean) =
+        StripKey(state.a.id, state.b.id, state.mix, amp, oled)
+
+    private fun strip(state: SkyState, amp: Float, oled: Boolean): Strip {
+        val key = stripKey(state, amp, oled)
         synchronized(strips) { strips[key]?.let { return it } }
-        val built = buildStrip(state.stops(), shift)
+        val built = buildStrip(state.stops(oled), amp, oled)
         synchronized(strips) { strips[key] = built }
         return built
     }
@@ -131,7 +226,7 @@ class SkyRenderer(private val celestial: Celestial, stops: FloatArray = DEFAULT_
         }
     }
 
-    private fun buildStrip(stops: FloatArray, shift: Float): LongArray = synchronized(stripScratch) {
+    private fun buildStrip(stops: FloatArray, amp: Float, oled: Boolean): Strip = synchronized(stripScratch) {
         val lin = stripScratch.linear
         val slopes = stripScratch.slopes
         val tangents = stripScratch.tangents
@@ -154,6 +249,8 @@ class SkyRenderer(private val celestial: Celestial, stops: FloatArray = DEFAULT_
         }
 
         val colors = LongArray(SAMPLES)
+        val noiseScales = if (oled && amp > 0f) LongArray(SAMPLES) else null
+        val fullShift = if (amp > 0f) amp / 2f + 0.2f / 255f else 0f // + measured 8-bit rounding bias
         var segment = 0
         for (i in 0 until SAMPLES) {
             val t = samplePositions[i]
@@ -167,34 +264,58 @@ class SkyRenderer(private val celestial: Celestial, stops: FloatArray = DEFAULT_
                 val end = lin[seg + 1][c]
                 val value = start + blend * (end - start) +
                     tangentScale * ((1f - u) * tangents[seg][c] - u * tangents[seg + 1][c])
-                return (ColorMath.linearToSrgb(value.coerceIn(minOf(start, end), maxOf(start, end))) - shift)
-                    .coerceIn(0f, 1f)
+                return ColorMath.linearToSrgb(value.coerceIn(minOf(start, end), maxOf(start, end)))
+            }
+            val r = channel(0)
+            val g = channel(1)
+            val b = channel(2)
+            var shift = fullShift
+            if (noiseScales != null) {
+                val strength = ColorMath.smoothstep(0f, 0.03f, maxOf(r, g, b))
+                val scale = amp * strength
+                noiseScales[i] = Color.pack(scale, scale, scale, 1f, stripColorSpace)
+                shift *= strength
             }
             // Extended sRGB packs half-floats, preserving the strip before dithering.
-            colors[i] = Color.pack(channel(0), channel(1), channel(2), 1f, stripColorSpace)
+            // OLED needs signed values in the dimmer channels until the noise is added.
+            colors[i] = Color.pack(
+                if (noiseScales == null) (r - shift).coerceAtLeast(0f) else r - shift,
+                if (noiseScales == null) (g - shift).coerceAtLeast(0f) else g - shift,
+                if (noiseScales == null) (b - shift).coerceAtLeast(0f) else b - shift,
+                1f, stripColorSpace,
+            )
         }
-        colors
+        Strip(colors, noiseScales)
     }
 
-    /** tile * amp, the signed-noise part of the shader; it only depends on the amplitude. */
-    private fun noiseShader(amp: Float): Shader {
-        noiseCache?.let { if (it.first == amp) return it.second }
+    /** For OLED the scales belong to the cached strip and span the height of the canvas. */
+    private data class NoiseKey(val amp: Float, val scales: LongArray?, val height: Float)
+
+    private fun noiseShader(amp: Float, scales: LongArray?, h: Float): Shader {
+        val key = NoiseKey(amp, scales, if (scales == null) 0f else h)
+        noiseCache?.let { if (it.first == key) return it.second }
         val tile = BitmapShader(GrainTile.bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
-        val scale = Color.pack(amp, amp, amp)
-        val scaler = LinearGradient(0f, 0f, 1f, 1f, scale, scale, Shader.TileMode.CLAMP)
+        val scaler = if (scales == null) {
+            val scale = Color.pack(amp, amp, amp)
+            LinearGradient(0f, 0f, 1f, 1f, scale, scale, Shader.TileMode.CLAMP)
+        } else {
+            LinearGradient(0f, 0f, 0f, h, scales, samplePositions, Shader.TileMode.CLAMP)
+        }
         val noise = ComposeShader(tile, scaler, BlendMode.MODULATE)
-        noiseCache = amp to noise
+        noiseCache = key to noise
         return noise
     }
 
-    private fun drawSky(canvas: Canvas, w: Float, h: Float, state: SkyState, options: RenderOptions) {
-        // Grain: signed noise = A * tile - A / 2, with tile uniform-ish in 0..1; A = 8 sigma / 255.
-        val amp = if (options.grain) 8f * options.grainSigma / 255f else 0f
-        val shift = if (amp > 0f) amp / 2f + 0.2f / 255f else 0f // + measured 8-bit rounding bias
-        val gradient = LinearGradient(0f, 0f, 0f, h, strip(state, shift), samplePositions, Shader.TileMode.CLAMP)
+    // Grain: signed noise = A * tile - A / 2, with tile uniform-ish in 0..1; A = 8 sigma / 255.
+    private fun grainAmplitude(options: RenderOptions) = if (options.grain) 8f * options.grainSigma / 255f else 0f
+
+    private fun drawSky(canvas: Canvas, w: Float, h: Float, state: SkyState, options: RenderOptions, oled: Boolean) {
+        val amp = grainAmplitude(options)
+        val strip = strip(state, amp, oled)
+        val gradient = LinearGradient(0f, 0f, 0f, h, strip.colors, samplePositions, Shader.TileMode.CLAMP)
         // Paints are per call: the engine, the previews and the image export may draw at the same time.
         val skyPaint = Paint()
-        skyPaint.shader = if (amp > 0f) ComposeShader(gradient, noiseShader(amp), BlendMode.PLUS) else gradient
+        skyPaint.shader = if (amp > 0f) ComposeShader(gradient, noiseShader(amp, strip.noiseScales, h), BlendMode.PLUS) else gradient
         canvas.drawRect(0f, 0f, w, h, skyPaint)
     }
 
@@ -203,14 +324,9 @@ class SkyRenderer(private val celestial: Celestial, stops: FloatArray = DEFAULT_
      * faded by the night strength and by the brightness of the sky behind it, so none shines on a
      * bright horizon. Drawn before the sun and moon, which cover them.
      */
-    private fun drawStars(canvas: Canvas, w: Float, h: Float, state: SkyState) {
+    private fun drawStars(canvas: Canvas, w: Float, h: Float, state: SkyState, oled: Boolean, animT: Double?) {
         val st = celestial.stars
-        val strip = strip(state, 0f)
-        val lum = FloatArray(SAMPLES) { i ->
-            0.2126f * ColorMath.srgbToLinear(strip[i].red) +
-                0.7152f * ColorMath.srgbToLinear(strip[i].green) +
-                0.0722f * ColorMath.srgbToLinear(strip[i].blue)
-        }
+        val lum = strip(state, 0f, oled).luminance
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val red = ColorMath.red(st.color)
         val green = ColorMath.green(st.color)
@@ -219,23 +335,97 @@ class SkyRenderer(private val celestial: Celestial, stops: FloatArray = DEFAULT_
             val f = st.y[i] * (SAMPLES - 1)
             val k = f.toInt().coerceIn(0, SAMPLES - 2)
             val l = lum[k] + (lum[k + 1] - lum[k]) * (f - k)
-            val a = st.alpha[i] * state.starsOpacity * st.survival(l)
+            val baseAlpha = st.alpha[i] * state.starsOpacity * st.survival(l)
+            val a = if (animT == null) baseAlpha else {
+                val pulse = LiveSky.wave(animT, starPeriods[i], starPhases[i])
+                (baseAlpha * (1f + live.starAlpha * pulse)).coerceAtMost(1f)
+            }
             if (a < 0.004f) continue
             paint.color = Color.argb((a * 255f + 0.5f).toInt(), (red * 255f + 0.5f).toInt(), (green * 255f + 0.5f).toInt(), (blue * 255f + 0.5f).toInt())
             canvas.drawCircle(st.x[i] * w, st.y[i] * h, maxOf(st.radiusW[i] * w, st.minRadiusPx), paint)
         }
     }
 
-    private fun drawBody(canvas: Canvas, w: Float, h: Float, x: Float, y: Float, profile: BodyProfile, opacity: Float) {
+    private fun drawMeteor(canvas: Canvas, w: Float, h: Float, seed: Int, style: SkyEvents.MeteorStyle) {
+        val random = Random(seed.toLong())
+        fun sample(range: ClosedFloatingPointRange<Float>) = range.start + random.nextFloat() * (range.endInclusive - range.start)
+        val x = sample(style.xRange) * w
+        val y = sample(style.yRange) * h
+        val angle = Math.toRadians(sample(style.angleDegrees).toDouble())
+        val dy = sin(angle).toFloat()
+        val direction = if (random.nextBoolean()) 1f else -1f
+        val length = minOf(style.lengthW * w, y / dy)
+        val tailX = x + direction * length * cos(angle).toFloat()
+        val tailY = y - length * dy
+        drawMeteorTrail(canvas, w, style, x, y, tailX, tailY, style.headAlpha)
+    }
+
+    private fun drawLiveMeteor(canvas: Canvas, w: Float, h: Float, meteor: LiveSky.Meteor, style: SkyEvents.MeteorStyle) {
+        val random = Random(meteor.seed.toLong())
+        val direction = if (random.nextBoolean()) 1f else -1f
+        val angle = Math.toRadians(
+            (style.angleDegrees.start + random.nextFloat() * (style.angleDegrees.endInclusive - style.angleDegrees.start)).toDouble(),
+        )
+        val dx = direction * cos(angle).toFloat()
+        val dy = sin(angle).toFloat()
+        val left = style.xRange.start * w
+        val right = style.xRange.endInclusive * w
+        val startX = if (direction > 0f) left else right
+        val startY = (style.yRange.start + random.nextFloat() * (style.yRange.endInclusive - style.yRange.start)) * h
+        val travel = minOf((right - left) / abs(dx), (h - startY) / dy)
+        val distance = travel * meteor.progress
+        val tail = (distance - style.lengthW * w).coerceAtLeast(0f)
+        val alpha = style.headAlpha * sin(Math.PI * meteor.progress).toFloat()
+        if (alpha <= 0f) return
+        drawMeteorTrail(canvas, w, style, startX + dx * distance, startY + dy * distance,
+            startX + dx * tail, startY + dy * tail, alpha)
+    }
+
+    private fun drawMeteorTrail(
+        canvas: Canvas, w: Float, style: SkyEvents.MeteorStyle, x: Float, y: Float, tailX: Float, tailY: Float, alpha: Float,
+    ) {
+        val color = celestial.stars.color
+        val rgb = color and 0x00ffffff
+        val head = rgb or ((alpha * 255f + 0.5f).toInt() shl 24)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            strokeWidth = maxOf(style.widthW * w, style.minWidthPx)
+            shader = LinearGradient(x, y, tailX, tailY, head, rgb, Shader.TileMode.CLAMP)
+        }
+        canvas.drawLine(x, y, tailX, tailY, paint)
+    }
+
+    private fun drawSun(canvas: Canvas, w: Float, h: Float, x: Float, y: Float, opacity: Float, animT: Double?) {
         val radius = celestial.radiusW * w
         val cx = x * w
         val cy = y * h
+        if (animT != null) {
+            drawLiveSun(canvas, h, cx, cy, radius, opacity, animT)
+            return
+        }
         val reach = radius * REACH
         if (cy + reach < 0f || cy - reach > h) return
-        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        bodyPaint.shader = RadialGradient(cx, cy, reach, profile.colors, profile.positions, Shader.TileMode.CLAMP)
+        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = sunProfile.shader(cx, cy, reach) }
         bodyPaint.alpha = (opacity.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
         canvas.drawRect(cx - reach, cy - reach, cx + reach, cy + reach, bodyPaint)
+    }
+
+    private fun drawLiveSun(canvas: Canvas, h: Float, cx: Float, cy: Float, radius: Float, opacity: Float, animT: Double) {
+        val pulse = LiveSky.wave(animT, live.sunPeriod)
+        val haloRadius = radius * (1f + live.sunRadius * pulse)
+        val reach = maxOf(haloRadius * sunHalo.radiusScale, radius * sunDisc.radiusScale)
+        if (cy + reach < 0f || cy - reach > h) return
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        val alpha = (opacity.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
+        // The disc and halo fade together at the horizon.
+        val layer = if (alpha < 255) canvas.saveLayerAlpha(cx - reach, cy - reach, cx + reach, cy + reach, alpha) else null
+        try {
+            paint.alpha = ((1f + live.sunAlpha * pulse) / (1f + live.sunAlpha) * 255f + 0.5f).toInt()
+            sunHalo.draw(canvas, cx, cy, haloRadius, paint)
+            paint.alpha = 255
+            sunDisc.draw(canvas, cx, cy, radius, paint)
+        } finally {
+            layer?.let { canvas.restoreToCount(it) }
+        }
     }
 
     /**
@@ -244,23 +434,58 @@ class SkyRenderer(private val celestial: Celestial, stops: FloatArray = DEFAULT_
      * lit part grows), and the lit part of the disc cut by the terminator, its edge softened like
      * the sun's. A new moon is just the faint disc, without halo.
      */
-    private fun drawMoon(canvas: Canvas, w: Float, h: Float, look: MoonLook, opacity: Float) {
+    private fun drawMoon(canvas: Canvas, w: Float, h: Float, state: SkyState, animT: Double?) {
         val radius = celestial.radiusW * w
-        val cx = celestial.moonX * w
-        val cy = celestial.moonY * h
+        val cx = state.moonX * w
+        val cy = state.moonY * h
         val reach = radius * REACH
         if (cy + reach < 0f || cy - reach > h) return
-        val k = look.illumination.coerceIn(0f, 1f)
-        val op = opacity.coerceIn(0f, 1f)
-        val moonColor = celestial.moon.color
+        val k = state.moon.illumination.coerceIn(0f, 1f)
+        val op = state.moonOpacity.coerceIn(0f, 1f)
+        val eclipse = state.moon.eclipse.coerceIn(0f, 1f)
+        val litRight = state.moon.litRight
+        val haloStrength = if (eventAppearance == null) 1f else 1f - 0.8f * eclipse
+        if (animT != null) {
+            val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+            if (k >= NEW_MOON_ILLUMINATION) {
+                val pulse = 1f + live.moonAlpha * LiveSky.wave(animT, live.moonPeriod)
+                paint.alpha = (op * k * haloStrength * (pulse / (1f + live.moonAlpha)) * 255f + 0.5f).toInt()
+                moonHalo.draw(canvas, cx, cy, radius, paint)
+            }
+            paint.alpha = 255
+            moonDisc(MoonDiscKey(k, litRight, eclipse, op)).draw(canvas, cx, cy, radius, paint)
+            return
+        }
 
         if (k >= NEW_MOON_ILLUMINATION) {
             val halo = Paint(Paint.ANTI_ALIAS_FLAG)
-            halo.shader = RadialGradient(cx, cy, reach, moonHaloProfile.colors, moonHaloProfile.positions, Shader.TileMode.CLAMP)
-            halo.alpha = (op * k * 255f + 0.5f).toInt()
+            halo.shader = moonHaloProfile.shader(cx, cy, reach)
+            halo.alpha = (op * k * haloStrength * 255f + 0.5f).toInt()
             canvas.drawRect(cx - reach, cy - reach, cx + reach, cy + reach, halo)
         }
+        drawMoonDisc(canvas, cx, cy, radius, k, litRight, op, moonColor(eclipse))
+    }
 
+    private data class MoonDiscKey(val illumination: Float, val litRight: Boolean, val eclipse: Float, val opacity: Float)
+
+    private fun moonDisc(key: MoonDiscKey): BodySprite = synchronized(moonDiscs) {
+        moonDiscs.getOrPut(key) {
+            bodySprite(SPRITE_RADIUS * (1f + 4f * celestial.edgeSigma)) { canvas, center ->
+                drawMoonDisc(canvas, center, center, SPRITE_RADIUS, key.illumination, key.litRight, key.opacity, moonColor(key.eclipse))
+            }
+        }
+    }
+
+    private fun moonColor(eclipse: Float): Int {
+        val color = eventAppearance?.eclipseColor
+        if (eclipse <= 0f || color == null) return celestial.moon.color
+        val (r, g, b) = ColorMath.mixOklch(celestial.moon.color, color, 0.85f * eclipse)
+        return ColorMath.toArgb(r, g, b)
+    }
+
+    private fun drawMoonDisc(
+        canvas: Canvas, cx: Float, cy: Float, radius: Float, k: Float, litRight: Boolean, op: Float, moonColor: Int,
+    ) {
         // Soft edge: the Gaussian blur of the shape, sigma = edge_sigma disc radii (Skia: sigma = 0.57735 r + 0.5).
         val sigmaPx = celestial.edgeSigma * radius
         val blur = BlurMaskFilter(maxOf((sigmaPx - 0.5f) / 0.57735f, 0.01f), BlurMaskFilter.Blur.NORMAL)
@@ -279,7 +504,7 @@ class SkyRenderer(private val celestial: Celestial, stops: FloatArray = DEFAULT_
             lit.color = moonColor
             lit.alpha = (op * 255f + 0.5f).toInt()
             lit.maskFilter = blur
-            canvas.drawPath(litPath(cx, cy, radius, k, look.litRight), lit)
+            canvas.drawPath(litPath(cx, cy, radius, k, litRight), lit)
         }
     }
 
@@ -307,16 +532,51 @@ class SkyRenderer(private val celestial: Celestial, stops: FloatArray = DEFAULT_
     }
 
     /** Colour table of disc + halo along the distance in disc radii (sampled, finer near the edge). */
-    private class BodyProfile(val positions: FloatArray, val colors: LongArray)
+    private class BodyProfile(val positions: FloatArray, val colors: LongArray) {
+        fun shader(cx: Float, cy: Float, reach: Float, strength: Float = 1f): RadialGradient {
+            val stops = if (strength == 1f) colors else LongArray(colors.size) { i ->
+                val color = colors[i]
+                Color.pack(color.red, color.green, color.blue, color.alpha * strength)
+            }
+            return RadialGradient(cx, cy, reach, stops, positions, Shader.TileMode.CLAMP)
+        }
+
+        fun sprite(strength: Float = 1f): BodySprite {
+            val lastVisible = colors.indexOfLast { it.alpha > 0f }
+            val extent = positions[(lastVisible + 1).coerceAtMost(positions.lastIndex)]
+            val reach = SPRITE_RADIUS * REACH
+            return bodySprite(reach * extent) { canvas, center ->
+                val paint = Paint().apply { shader = shader(center, center, reach, strength) }
+                canvas.drawRect(0f, 0f, 2 * center, 2 * center, paint)
+            }
+        }
+    }
+
+    private class BodySprite(val bitmap: Bitmap) {
+        val radiusScale = bitmap.width / (2 * SPRITE_RADIUS)
+
+        fun draw(canvas: Canvas, cx: Float, cy: Float, radius: Float, paint: Paint) {
+            val half = radius * radiusScale
+            canvas.drawBitmap(bitmap, null, RectF(cx - half, cy - half, cx + half, cy + half), paint)
+        }
+    }
 
     private companion object {
         const val SAMPLES = 64
         const val REACH = 14f
+        const val SPRITE_RADIUS = 64f
         const val MAX_STRIPS = 32
         const val TERMINATOR_STEPS = 96
         val DEFAULT_STOPS = floatArrayOf(0f, 0.33f, 0.67f, 1f)
 
-        fun bodyProfile(body: Body, celestial: Celestial, haloOnly: Boolean = false): BodyProfile {
+        fun bodySprite(extent: Float, draw: (Canvas, Float) -> Unit): BodySprite {
+            val center = ceil(extent).toInt() + 1
+            val bitmap = createBitmap(2 * center, 2 * center)
+            draw(Canvas(bitmap), center.toFloat())
+            return BodySprite(bitmap)
+        }
+
+        fun bodyProfile(body: Body, celestial: Celestial, disc: Boolean = true, halo: Boolean = true): BodyProfile {
             val radii = ArrayList<Float>()
             var r = 0f
             while (r < 1.5f) { radii += r; r += if (r in 0.7f..1.3f) 0.01f else 0.05f }
@@ -328,10 +588,10 @@ class SkyRenderer(private val celestial: Celestial, stops: FloatArray = DEFAULT_
             val colors = LongArray(radii.size) { i ->
                 val d = radii[i]
                 val z = (d - 1f) / (celestial.edgeSigma * sqrt(2f))
-                val disc = 0.5f * (1f - erf(z))
-                var halo = 0f
-                for ((a, s) in body.halo) halo += a * exp(-(d * d) / (2f * s * s))
-                val alpha = if (haloOnly) halo.coerceIn(0f, 1f) else (disc + (1f - disc) * halo.coerceIn(0f, 1f)).coerceIn(0f, 1f)
+                val discAlpha = if (disc) 0.5f * (1f - erf(z)) else 0f
+                var haloAlpha = 0f
+                if (halo) for ((a, s) in body.halo) haloAlpha += a * exp(-(d * d) / (2f * s * s))
+                val alpha = (discAlpha + (1f - discAlpha) * haloAlpha.coerceIn(0f, 1f)).coerceIn(0f, 1f)
                 Color.pack(red, green, blue, alpha)
             }
             return BodyProfile(FloatArray(radii.size) { radii[it] / REACH }, colors)

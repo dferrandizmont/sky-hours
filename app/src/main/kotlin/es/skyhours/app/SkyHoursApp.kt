@@ -1,12 +1,18 @@
 package es.skyhours.app
 
 import android.app.Application
+import es.skyhours.app.data.AppSettings
 import es.skyhours.app.data.AutoPlace
 import es.skyhours.app.data.AutoPlaceResolver
 import es.skyhours.app.data.SettingsRepository
 import es.skyhours.app.sky.Celestial
+import es.skyhours.app.sky.SkyEvents
 import es.skyhours.app.sky.SkyPalette
 import es.skyhours.app.sky.SkyRenderer
+import es.skyhours.app.sky.SkySchedule
+import es.skyhours.app.sky.SkyState
+import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +30,32 @@ class SkyHoursApp : Application() {
         Celestial.parse(assets.open("celestial.json").bufferedReader().use { it.readText() })
     }
 
-    val renderer: SkyRenderer by lazy { SkyRenderer(celestial, palette.stops) }
+    val skyEvents: SkyEvents by lazy {
+        SkyEvents.parse(assets.open("sky-events.json").bufferedReader().use { it.readText() })
+    }
+
+    val renderer: SkyRenderer by lazy { SkyRenderer(celestial, palette.stops, skyEvents.appearance) }
+
+    private data class EventDayKey(val date: LocalDate, val zone: ZoneId, val latitude: Double?, val longitude: Double?)
+
+    private var cachedEventDay: Pair<EventDayKey, SkyEvents.Day>? = null
+
+    @Synchronized
+    private fun eventsForDay(key: EventDayKey): SkyEvents.Day {
+        cachedEventDay?.let { (cachedKey, day) -> if (cachedKey == key) return day }
+        return skyEvents.forDay(key.date, key.zone, key.latitude, key.longitude).also {
+            cachedEventDay = key to it
+        }
+    }
+
+    internal fun stateAt(settings: AppSettings, instant: Instant, zone: ZoneId): SkyState {
+        val day = if (settings.skyEvents && !settings.fixed) {
+            eventsForDay(EventDayKey(instant.atZone(zone).toLocalDate(), zone, settings.latitude, settings.longitude))
+        } else {
+            null
+        }
+        return SkySchedule.resolveAt(palette, celestial, settings.toConfig(), instant, zone, day)
+    }
 
     internal val autoPlace by lazy {
         AutoPlaceResolver(

@@ -92,15 +92,51 @@ object Solar {
     }
 
     /** Geometric solar elevation at an instant, independent of the civil time zone. */
-    fun elevation(instant: Instant, latitude: Double, longitude: Double): Double {
+    fun elevation(instant: Instant, latitude: Double, longitude: Double): Double =
+        elevation(latitude, hourAngleAndDeclination(instant, longitude))
+
+    /** Hour angle (-180 to 180) and declination, both in degrees. */
+    fun hourAngleAndDeclination(instant: Instant, longitude: Double): Pair<Double, Double> {
         val epochMinutes = instant.epochSecond / 60.0 + instant.nano / 6.0e10
-        val t = (epochMinutes / 1440.0 + 2440587.5 - 2451545.0) / 36525.0
+        val t = julianCenturies(epochMinutes)
         val (declination, equationOfTime) = position(t)
+        val trueSolarMinutes = (epochMinutes.wrapDay() + equationOfTime + MIN_PER_DEG * longitude).wrapDay()
+        return (trueSolarMinutes / MIN_PER_DEG - 180.0) to declination
+    }
+
+    /** Apparent ecliptic longitude of date in degrees, in [0, 360). */
+    fun eclipticLongitude(instant: Instant): Double {
+        val t = julianCenturies(instant.epochSecond / 60.0 + instant.nano / 6.0e10)
+        return apparentLongitude(trueLongitude(t, meanLongitude(t), meanAnomaly(t)), node(t)).mod(360.0)
+    }
+
+    /** Geometric ecliptic longitude referred to the J2000 equinox, as used by the IMO. */
+    internal fun eclipticLongitudeJ2000(instant: Instant): Double {
+        val t = julianCenturies(instant.epochSecond / 60.0 + instant.nano / 6.0e10)
+        return (trueLongitude(t, meanLongitude(t), meanAnomaly(t)) - 1.397 * t).mod(360.0)
+    }
+
+    private fun julianCenturies(epochMinutes: Double) = (epochMinutes / 1440.0 + 2440587.5 - 2451545.0) / 36525.0
+
+    private fun meanLongitude(t: Double) = (280.46646 + t * (36000.76983 + t * 0.0003032)).mod(360.0)
+
+    private fun meanAnomaly(t: Double) = Math.toRadians(357.52911 + t * (35999.05029 - 0.0001537 * t))
+
+    private fun node(t: Double) = Math.toRadians(125.04 - 1934.136 * t)
+
+    private fun trueLongitude(t: Double, l0: Double, mr: Double): Double {
+        val centre = sin(mr) * (1.914602 - t * (0.004817 + 0.000014 * t)) +
+            sin(2 * mr) * (0.019993 - 0.000101 * t) + sin(3 * mr) * 0.000289
+        return l0 + centre
+    }
+
+    private fun apparentLongitude(trueLongitude: Double, node: Double) = trueLongitude - 0.00569 - 0.00478 * sin(node)
+
+    internal fun elevation(latitude: Double, angles: Pair<Double, Double>): Double {
+        val (hourAngle, declination) = angles
         val dec = Math.toRadians(declination)
         val phi = Math.toRadians(latitude)
-        val trueSolarMinutes = (epochMinutes.wrapDay() + equationOfTime + 4.0 * longitude).wrapDay()
-        val hourAngle = Math.toRadians(trueSolarMinutes / MIN_PER_DEG - 180.0)
-        val sinAltitude = sin(phi) * sin(dec) + cos(phi) * cos(dec) * cos(hourAngle)
+        val sinAltitude = sin(phi) * sin(dec) + cos(phi) * cos(dec) * cos(Math.toRadians(hourAngle))
         return Math.toDegrees(asin(sinAltitude.coerceIn(-1.0, 1.0)))
     }
 
@@ -123,17 +159,13 @@ object Solar {
 
     /** (declination in degrees, equation of time in minutes) at Julian century [t]. */
     private fun position(t: Double): Pair<Double, Double> {
-        val l0 = (280.46646 + t * (36000.76983 + t * 0.0003032)).mod(360.0)
-        val m = 357.52911 + t * (35999.05029 - 0.0001537 * t)
+        val l0 = meanLongitude(t)
         val e = 0.016708634 - t * (0.000042037 + 0.0000001267 * t)
-        val mr = Math.toRadians(m)
-        val c = sin(mr) * (1.914602 - t * (0.004817 + 0.000014 * t)) +
-            sin(2 * mr) * (0.019993 - 0.000101 * t) + sin(3 * mr) * 0.000289
-        val trueLong = l0 + c
-        val omega = 125.04 - 1934.136 * t
-        val lambda = trueLong - 0.00569 - 0.00478 * sin(Math.toRadians(omega))
+        val mr = meanAnomaly(t)
+        val omega = node(t)
+        val lambda = apparentLongitude(trueLongitude(t, l0, mr), omega)
         val eps0 = 23.0 + (26.0 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001813))) / 60.0) / 60.0
-        val eps = eps0 + 0.00256 * cos(Math.toRadians(omega))
+        val eps = eps0 + 0.00256 * cos(omega)
         val dec = Math.toDegrees(asin(sin(Math.toRadians(eps)) * sin(Math.toRadians(lambda))))
         val y = tan(Math.toRadians(eps) / 2).let { it * it }
         val l0r = Math.toRadians(l0)

@@ -1,0 +1,242 @@
+{
+  "showers": [
+    {
+      "id": "quadrantids",
+      "solar_longitude": 283.15,
+      "zhr": 120,
+      "radiant_dec": 49,
+      "around": "01-03"
+    },
+    {
+      "id": "lyrids",
+      "solar_longitude": 32.32,
+      "zhr": 18,
+      "radiant_dec": 34,
+      "around": "04-22"
+    },
+    {
+      "id": "eta_aquariids",
+      "solar_longitude": 45.5,
+      "zhr": 50,
+      "radiant_dec": -1,
+      "around": "05-06"
+    },
+    {
+      "id": "southern_delta_aquariids",
+      "solar_longitude": 127.0,
+      "zhr": 25,
+      "radiant_dec": -16,
+      "around": "07-30"
+    },
+    {
+      "id": "perseids",
+      "solar_longitude": 140.0,
+      "zhr": 100,
+      "radiant_dec": 58,
+      "around": "08-12"
+    },
+    {
+      "id": "orionids",
+      "solar_longitude": 208.0,
+      "zhr": 20,
+      "radiant_dec": 16,
+      "around": "10-21"
+    },
+    {
+      "id": "leonids",
+      "solar_longitude": 235.27,
+      "zhr": 15,
+      "radiant_dec": 22,
+      "around": "11-17"
+    },
+    {
+      "id": "geminids",
+      "solar_longitude": 262.2,
+      "zhr": 150,
+      "radiant_dec": 33,
+      "around": "12-14"
+    },
+    {
+      "id": "ursids",
+      "solar_longitude": 270.7,
+      "zhr": 10,
+      "radiant_dec": 76,
+      "around": "12-22"
+    }
+  ],
+  "lunar_eclipses": [
+    {
+      "max": "2026-03-03T11:34Z",
+      "type": "total",
+      "partial_min": 205.285,
+      "total_min": 57.458,
+      "umbral_mag": 1.148674
+    },
+    {
+      "max": "2026-08-28T04:13Z",
+      "type": "partial",
+      "partial_min": 196.632,
+      "total_min": 0,
+      "umbral_mag": 0.924802
+    },
+    {
+      "max": "2028-01-12T04:13Z",
+      "type": "partial",
+      "partial_min": 53.152,
+      "total_min": 0,
+      "umbral_mag": 0.060335
+    },
+    {
+      "max": "2028-07-06T18:21Z",
+      "type": "partial",
+      "partial_min": 140.04,
+      "total_min": 0,
+      "umbral_mag": 0.382902
+    },
+    {
+      "max": "2028-12-31T16:52Z",
+      "type": "total",
+      "partial_min": 207.152,
+      "total_min": 70.675,
+      "umbral_mag": 1.245493
+    },
+    {
+      "max": "2029-06-26T03:23Z",
+      "type": "total",
+      "partial_min": 218.637,
+      "total_min": 101.472,
+      "umbral_mag": 1.845003
+    },
+    {
+      "max": "2029-12-20T22:42Z",
+      "type": "total",
+      "partial_min": 211.289,
+      "total_min": 52.535,
+      "umbral_mag": 1.114292
+    },
+    {
+      "max": "2030-06-15T18:33Z",
+      "type": "partial",
+      "partial_min": 143.225,
+      "total_min": 0,
+      "umbral_mag": 0.498176
+    },
+    {
+      "max": "2032-04-25T15:14Z",
+      "type": "total",
+      "partial_min": 210.638,
+      "total_min": 65.754,
+      "umbral_mag": 1.194353
+    },
+    {
+      "max": "2032-10-18T19:03Z",
+      "type": "total",
+      "partial_min": 194.891,
+      "total_min": 46.272,
+      "umbral_mag": 1.099916
+    },
+    {
+      "max": "2033-04-14T19:13Z",
+      "type": "total",
+      "partial_min": 213.857,
+      "total_min": 47.935,
+      "umbral_mag": 1.09017
+    },
+    {
+      "max": "2033-10-08T10:55Z",
+      "type": "total",
+      "partial_min": 201.237,
+      "total_min": 78.129,
+      "umbral_mag": 1.346695
+    },
+    {
+      "max": "2034-09-28T02:47Z",
+      "type": "partial",
+      "partial_min": 18.29,
+      "total_min": 0,
+      "umbral_mag": 0.006845
+    },
+    {
+      "max": "2035-08-19T01:11Z",
+      "type": "partial",
+      "partial_min": 75.432,
+      "total_min": 0,
+      "umbral_mag": 0.101737
+    },
+    {
+      "max": "2036-02-11T22:12Z",
+      "type": "total",
+      "partial_min": 200.515,
+      "total_min": 73.938,
+      "umbral_mag": 1.299254
+    },
+    {
+      "max": "2036-08-07T02:51Z",
+      "type": "total",
+      "partial_min": 230.614,
+      "total_min": 94.958,
+      "umbral_mag": 1.453853
+    },
+    {
+      "max": "2037-01-31T14:00Z",
+      "type": "total",
+      "partial_min": 196.128,
+      "total_min": 62.882,
+      "umbral_mag": 1.204236
+    },
+    {
+      "max": "2037-07-27T04:09Z",
+      "type": "partial",
+      "partial_min": 191.722,
+      "total_min": 0,
+      "umbral_mag": 0.807294
+    },
+    {
+      "max": "2039-06-06T18:53Z",
+      "type": "partial",
+      "partial_min": 178.307,
+      "total_min": 0,
+      "umbral_mag": 0.881074
+    },
+    {
+      "max": "2039-11-30T16:55Z",
+      "type": "partial",
+      "partial_min": 204.239,
+      "total_min": 0,
+      "umbral_mag": 0.939603
+    },
+    {
+      "max": "2040-05-26T11:45Z",
+      "type": "total",
+      "partial_min": 209.938,
+      "total_min": 91.794,
+      "umbral_mag": 1.532101
+    },
+    {
+      "max": "2040-11-18T19:03Z",
+      "type": "total",
+      "partial_min": 219.082,
+      "total_min": 87.289,
+      "umbral_mag": 1.397676
+    }
+  ],
+  "meteor": {
+    "length_w": 0.07,
+    "width_w": 0.0012,
+    "min_width_px": 0.8,
+    "head_alpha": 0.5,
+    "x_range": [
+      0.15,
+      0.85
+    ],
+    "y_range": [
+      0.1,
+      0.36
+    ],
+    "angle_degrees": [
+      12,
+      45
+    ]
+  },
+  "eclipse_color": "#93482F"
+}

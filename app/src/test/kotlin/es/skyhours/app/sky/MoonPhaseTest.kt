@@ -173,6 +173,15 @@ class MoonPhaseTest {
         assertTrue("max altitude $best", best in 72.0..82.0)
     }
 
+    @Test fun positionPreservesTheGeocentricAltitudeAndExposesNormalizedAngles() {
+        val at = Instant.parse("2026-12-24T01:28:00Z")
+        val position = MoonPhase.position(at, lat, lon)
+        assertEquals(MoonPhase.altitude(at, lat, lon), position.altitude, 1e-12)
+        assertEquals(69.898981, position.altitude, 1e-6)
+        assertEquals(18.479810, position.hourAngle, 1e-6)
+        assertEquals(27.314865, position.declination, 1e-6)
+    }
+
     @Test fun southernAndPolarPlacesWork() {
         val t = java.time.Instant.parse("2026-12-24T12:00:00Z")
         assertNotNull(MoonPhase.nextEvent(t, -33.87, 151.21)) // Sydney

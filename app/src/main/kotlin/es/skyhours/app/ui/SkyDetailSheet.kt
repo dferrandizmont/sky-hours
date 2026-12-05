@@ -1,6 +1,8 @@
 package es.skyhours.app.ui
 
 import android.content.ClipData
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -70,6 +72,7 @@ import es.skyhours.app.wallpaper.StaticImageResult
 import es.skyhours.app.wallpaper.AppliedState
 import es.skyhours.app.wallpaper.Target
 import es.skyhours.app.wallpaper.WallpaperActions
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /** One sky: pin it for good (with Undo), or put it on the home / lock screen as a still image. */
@@ -115,6 +118,8 @@ internal fun SkyDetailBody(
     // Lock is the natural place for a still image (the animated wallpaper stays on Home) and destroys nothing there.
     var target by rememberSaveable { mutableStateOf(DEFAULT_IMAGE_TARGET) }
     var busy by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var pendingPngSize by rememberSaveable { mutableStateOf<Pair<Int, Int>?>(null) }
     val applied by vm.applied.collectAsState()
     // The screen the user is about to replace the animated wallpaper on, until they confirm.
     var confirm by rememberSaveable { mutableStateOf<Target?>(null) }
@@ -155,6 +160,22 @@ internal fun SkyDetailBody(
             }
             onMessage(Notice(resources.getString(message)))
             if (result.imageApplied) vm.refreshApplied()
+        }
+    }
+
+    // The system file picker (no permission, nothing shared with other apps); no document chosen = nothing to say.
+    val savePng = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        val size = pendingPngSize
+        pendingPngSize = null
+        if (uri == null) return@rememberLauncherForActivityResult
+        saving = true
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val saved = try {
+                WallpaperActions.savePng(context, vm.fixedState(sky), options, uri, size)
+            } finally {
+                saving = false
+            }
+            onMessage(Notice(resources.getString(if (saved) R.string.detail_save_done else R.string.detail_save_failed)))
         }
     }
 
@@ -282,7 +303,7 @@ internal fun SkyDetailBody(
                     modifier = Modifier.semantics { contentDescription = description },
                     selected = target == t,
                     onClick = { target = t },
-                    enabled = !busy,
+                    enabled = !busy && !saving,
                     shape = SegmentedButtonDefaults.itemShape(index, targets.size),
                     label = { Text(stringResource(label)) },
                 )
@@ -297,7 +318,7 @@ internal fun SkyDetailBody(
                 vm.refreshApplied()
                 if (replacedLive(vm.applied.value, target).any) confirm = target else applyImage(target)
             },
-            enabled = !busy,
+            enabled = !busy && !saving,
             modifier = Modifier.fillMaxWidth().semantics {
                 if (busy) {
                     contentDescription = imageAction
@@ -307,6 +328,24 @@ internal fun SkyDetailBody(
         ) {
             if (busy) CircularProgressIndicator(Modifier.width(20.dp).aspectRatio(1f), strokeWidth = 2.dp)
             else Text(imageAction)
+        }
+        // Keeping the file is the quietest of the three: a text button, so it never competes with Pin / Set as image.
+        val saveAction = stringResource(R.string.detail_save_png)
+        TextButton(
+            onClick = {
+                val (width, height) = WallpaperActions.imageSize(context).also { pendingPngSize = it }
+                savePng.launch(WallpaperActions.pngFileName(sky.name, width, height))
+            },
+            enabled = !busy && !saving,
+            modifier = Modifier.fillMaxWidth().semantics {
+                if (saving) {
+                    contentDescription = saveAction
+                    stateDescription = working
+                }
+            },
+        ) {
+            if (saving) CircularProgressIndicator(Modifier.width(20.dp).aspectRatio(1f), strokeWidth = 2.dp)
+            else Text(saveAction)
         }
     }
 

@@ -1,0 +1,65 @@
+appId: es.skyhours.app
+name: walkthrough
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: ".*(Sky Hours|Skies|Cielos).*"
+    timeout: 30000
+- takeScreenshot: 01-start
+- runFlow:
+    when:
+      visible: "(Not now|Ahora no)"
+    commands:
+      - tapOn: "(Not now|Ahora no)"
+- extendedWaitUntil:
+    visible: "(Skies|Cielos)"
+    timeout: 15000
+- takeScreenshot: 02-home
+- scrollUntilVisible:
+    element: ".*(High Noon|Mediodía).*"
+    direction: DOWN
+- takeScreenshot: 03-home-grid
+- tapOn: ".*(High Noon|Mediodía).*"
+- extendedWaitUntil:
+    visible: "(Always keep this sky|Dejar siempre este cielo)"
+    timeout: 10000
+- takeScreenshot: 04-detail
+- back
+- scrollUntilVisible:
+    element: ".*(Automatic|Pinned|Automático|Fijado) · .*"
+    direction: UP
+    centerElement: true
+    timeout: 30000
+- tapOn: ".*(Automatic|Pinned|Automático|Fijado) · .*"
+- extendedWaitUntil:
+    visible: "(Standard schedule|Horario estándar|Original schedule|Horario original)"
+    timeout: 10000
+- takeScreenshot: 05-mode
+- tapOn: ".*(Real sun|Sol real).*"
+- runFlow:
+    when:
+      notVisible: "(Search for a city|Search a city|Buscar una ciudad|Busca una ciudad)"
+    commands:
+      - tapOn: ".*(Configure|Configurar).*"
+- extendedWaitUntil:
+    visible: ".*(Search for a city|Search a city|Buscar una ciudad|Busca una ciudad).*"
+    timeout: 10000
+- takeScreenshot: 06-sun
+- back
+- assertVisible: "(Standard schedule|Horario estándar|Original schedule|Horario original)"
+- back
+- extendedWaitUntil:
+    visible: "(Skies|Cielos)"
+    timeout: 10000
+- tapOn: "(Settings|Ajustes)"
+- extendedWaitUntil:
+    visible: "(Look|Aspecto)"
+    timeout: 10000
+- takeScreenshot: 07-settings
+- scrollUntilVisible:
+    element: ".*(Privacy policy|Política de privacidad).*"
+    direction: DOWN
+- takeScreenshot: 08-settings-about
+- back
+- assertVisible: "(Skies|Cielos)"
