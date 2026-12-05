@@ -1,39 +1,56 @@
 package es.skyhours.app.ui
 
+import android.Manifest
 import android.app.Application
 import android.content.Intent
+import android.location.Location
+import android.location.LocationManager
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import es.skyhours.app.R
 import es.skyhours.app.SkyHoursApp
 import es.skyhours.app.data.AppSettings
+import es.skyhours.app.sky.MoonPhase
 import es.skyhours.app.sky.RenderOptions
 import es.skyhours.app.sky.ScheduleKind
 import es.skyhours.app.sky.SkyEvents
 import es.skyhours.app.sky.SkySchedule
+import es.skyhours.app.sky.Solar
 import es.skyhours.app.ui.theme.SkyHoursTheme
+import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
+import java.util.TimeZone
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -123,6 +140,37 @@ class SkySettingsUiTest {
         }
     }
 
+    @Test fun livingSkyStaysOnThroughPinnedModeAndWorksAgainInAutomatic() {
+        // Keep Home's continuously animated preview from holding the Compose idling resource busy.
+        shadowOf(app.getSystemService(PowerManager::class.java)).setIsPowerSaveMode(true)
+        configure()
+        show { SkyHoursNav(it) }
+
+        fun openSettings() = rule.onNodeWithContentDescription(str(R.string.settings_title)).performClick()
+        fun back() = rule.onNodeWithContentDescription(str(R.string.action_back)).performClick()
+
+        openSettings()
+        row(R.string.settings_live_sky).assertIsEnabled().assertIsOff().performClick()
+        await { saved().liveSky }
+        back()
+        rule.onNodeWithText(str(R.string.mode_title)).performClick()
+        rule.onNodeWithText(str(R.string.mode_fixed)).performClick()
+        await { saved().fixed }
+        back()
+
+        openSettings()
+        row(R.string.settings_live_sky).assertIsNotEnabled().assertIsOn().performClick()
+        rule.onNodeWithText(str(R.string.settings_live_sky_automatic)).assertIsDisplayed()
+        assertTrue(saved().liveSky)
+        back()
+        rule.onNodeWithText(str(R.string.home_pinned_back)).performClick()
+        await { !saved().fixed }
+
+        openSettings()
+        row(R.string.settings_live_sky).assertIsEnabled().assertIsOn()
+        assertTrue(saved().liveSky)
+    }
+
     @Test fun sunArcAndRealMoonOnlyWorkWhileSunAndMoonIsOn() {
         configure { it.copy(sunMoon = false) }
         show { SettingsScreen(it) {} }
@@ -164,6 +212,126 @@ class SkySettingsUiTest {
         show { SettingsScreen(it) {} }
         row(R.string.settings_moon_real)
         rule.onAllNodes(hasText(str(R.string.settings_moon_real_needs_place))).assertCountEquals(0)
+    }
+
+    @Test fun realMoonOpensCitySearchWithoutChangingThePreferenceOrStartingALocationRequest() {
+        configure(withPlace = false) {
+            it.copy(schedule = ScheduleKind.CUSTOM, customMinutes = mapOf("sky-1204" to 780))
+                .pinned("sky-1822")
+        }
+        val before = saved()
+        lateinit var vm: SkyViewModel
+        show { vm = it; SkyHoursNav(it) }
+        rule.onNodeWithContentDescription(str(R.string.settings_title)).performClick()
+        row(R.string.settings_moon_real).assertIsOn()
+        rule.onNodeWithText(str(R.string.settings_choose_city)).performClick()
+
+        val search = rule.onNode(hasSetTextAction())
+        search.assertIsFocused()
+        assertEquals(before, saved())
+        assertEquals(null, shadowOf(rule.activity).nextStartedActivityForResult)
+        await(90_000) { vm.cities.value != null }
+        search.performTextInput("Malaga")
+        rule.onNodeWithTag(CITY_RESULTS_TAG).assertIsDisplayed()
+        rule.onNode(hasText("Málaga").and(hasText("Spain"))).performClick()
+        await { saved().placeName == "@city:ES:Málaga" }
+        val chosen = saved()
+        assertTrue(chosen.hasPlace)
+        assertEquals(before, chosen.copy(
+            latitude = before.latitude, longitude = before.longitude, placeName = before.placeName,
+        ))
+
+        rule.onNodeWithContentDescription(str(R.string.action_back)).performClick()
+        row(R.string.settings_moon_real).assertIsOn()
+        rule.onNodeWithText(str(R.string.settings_choose_city)).assertDoesNotExist()
+        assertEquals(null, shadowOf(rule.activity).nextStartedActivityForResult)
+    }
+
+    @Test fun realMoonCanUseDeviceLocationWithoutChangingThePinnedSkyOrSchedule() {
+        configure(withPlace = false) {
+            it.copy(schedule = ScheduleKind.CUSTOM, customMinutes = mapOf("sky-1204" to 780))
+                .pinned("sky-1822")
+        }
+        val before = saved()
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        val provider = LocationManager.FUSED_PROVIDER
+        val fix = Location(provider).apply {
+            latitude = 36.72
+            longitude = -4.42
+            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+        }
+        shadowOf(rule.activity.getSystemService(LocationManager::class.java)).apply {
+            setProviderEnabled(provider, true)
+            setLastKnownLocation(provider, fix)
+        }
+        show { SkyHoursNav(it) }
+        rule.onNodeWithContentDescription(str(R.string.settings_title)).performClick()
+        row(R.string.settings_moon_real).assertIsOn()
+        rule.onNodeWithText(str(R.string.settings_choose_city)).performClick()
+        rule.onNodeWithContentDescription(str(R.string.action_back)).performClick()
+
+        row(R.string.sun_use_location).performClick()
+        await { saved().placeName == AppSettings.PLACE_MINE }
+        assertEquals(
+            before.copy(latitude = fix.latitude, longitude = fix.longitude, placeName = AppSettings.PLACE_MINE),
+            saved(),
+        )
+        rule.onNodeWithContentDescription(str(R.string.action_back)).performClick()
+        row(R.string.settings_moon_real).assertIsOn()
+        rule.onNodeWithText(str(R.string.settings_choose_city)).assertDoesNotExist()
+    }
+
+    @Test fun tomorrowMoonriseUsesTheDateOnThePhoneClock() {
+        configure()
+        val madrid = ZoneId.of("Europe/Madrid")
+        val reference = Instant.parse("2026-03-28T22:30:00Z").atZone(madrid)
+        val event = MoonPhase.Event(true, Instant.parse("2026-03-29T04:03:00Z"))
+        show {
+            Column {
+                Text(moonEventLabel(event, reference))
+                Text(moonEventLabel(event, reference.plusHours(3)))
+            }
+        }
+        val time = clock(6 * 60 + 3)
+        rule.onNodeWithText(rule.activity.getString(R.string.moon_rises_tomorrow, time)).assertIsDisplayed()
+        rule.onNodeWithText(rule.activity.getString(R.string.moon_rises, time)).assertIsDisplayed()
+    }
+
+    @Test fun anotherCityTimeZoneIsDistinguishedFromThePhoneZoneAndItsAliases() {
+        val phone = ZoneId.of("America/New_York")
+        assertTrue(showPhoneTimeZone(phone, "Asia/Tokyo"))
+        assertFalse(showPhoneTimeZone(phone, "America/New_York"))
+        assertFalse(showPhoneTimeZone(phone, "US/Eastern"))
+        assertFalse(showPhoneTimeZone(phone, null))
+    }
+
+    @Test fun theSolarScreenShowsThePhoneZoneAndDatesATomorrowSunsetForTheChosenCity() {
+        val previousZone = TimeZone.getDefault()
+        val phone = ZoneId.of("UTC")
+        TimeZone.setDefault(TimeZone.getTimeZone(phone))
+        try {
+            configure()
+            lateinit var vm: SkyViewModel
+            show { vm = it; SunScreen(it) {} }
+            await(90_000) { vm.cities.value != null }
+            rule.onNodeWithText(str(R.string.sun_search_hint)).performClick()
+            rule.onNode(hasSetTextAction()).performTextInput("Honolulu")
+            rule.onNode(hasText("Honolulu").and(hasText("Hawaii, United States"))).performClick()
+            await { saved().placeName == "@city:US:Honolulu" }
+            rule.onNodeWithText("Honolulu, United States").assertIsDisplayed()
+
+            val locale = rule.activity.resources.configuration.locales[0]
+            val zoneLabel = android.icu.text.TimeZoneNames.getInstance(locale)
+                .getExemplarLocationName(android.icu.util.TimeZone.getCanonicalID(phone.id)) ?: phone.id
+            rule.onNodeWithText(rule.activity.getString(R.string.sun_phone_zone, zoneLabel)).assertIsDisplayed()
+            val today = LocalDate.now(phone)
+            val sunset = Solar.day(today, 21.307, -157.858, phone).sunset!!.roundToInt()
+            assertTrue(sunset in 1440..2879)
+            val tomorrow = rule.activity.getString(R.string.time_tomorrow, clock(sunset - 1440))
+            rule.onNode(hasText(str(R.string.sun_sunset)).and(hasText(tomorrow))).assertIsDisplayed()
+        } finally {
+            TimeZone.setDefault(previousZone)
+        }
     }
 
     @Test fun aboutCreditsTheSourcesOfTheSkyEvents() {
@@ -212,6 +380,39 @@ class SkySettingsUiTest {
         show { HomeScreen(it, {}, {}, {}, upcomingEvents = { _, _, _ -> { tonight } }) }
         val timed = rule.activity.getString(R.string.event_with_time, str(R.string.event_lunar_total), clock(22 * 60 + 14))
         val line = rule.activity.getString(R.string.event_tonight, timed)
+        await { rule.onAllNodes(hasText(line)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(line).assertIsDisplayed()
+    }
+
+    @Test fun anEclipseAfterMidnightLabelsTheDayOfItsMaximum() {
+        configure()
+        val madrid = ZoneId.of("Europe/Madrid")
+        val times = listOf(Instant.parse("2029-06-25T21:59:00Z"), Instant.parse("2029-06-25T23:00:00Z"))
+        show { vm ->
+            Column {
+                for (instant in times) {
+                    val date = instant.atZone(madrid).toLocalDate()
+                    val event = vm.upcomingEvents(
+                        AppSettings(latitude = 40.4168, longitude = -3.7038), date, madrid,
+                    )(instant)!!
+                    Text(skyEventLabel(event, date))
+                }
+            }
+        }
+        val time = clock(5 * 60 + 23)
+        val name = str(R.string.event_lunar_total)
+        val tomorrow = rule.activity.getString(R.string.time_tomorrow, time)
+        val before = rule.activity.getString(R.string.event_with_dated_peak, name, tomorrow)
+        val after = rule.activity.getString(R.string.event_with_time, name, time)
+        rule.onNodeWithText(rule.activity.getString(R.string.event_tonight, before)).assertIsDisplayed()
+        rule.onNodeWithText(rule.activity.getString(R.string.event_today, after)).assertIsDisplayed()
+    }
+
+    @Test fun tonightUsesAFullSentenceForAnEclipseWithOnlyThePartialPhaseVisible() {
+        configure()
+        val event = SkyEvents.Upcoming(SkyEvents.Type.LUNAR_ECLIPSE, "event_lunar_partial_only", 0, null, true)
+        show { HomeScreen(it, {}, {}, {}, upcomingEvents = { _, _, _ -> { event } }) }
+        val line = str(R.string.event_lunar_partial_only_tonight)
         await { rule.onAllNodes(hasText(line)).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText(line).assertIsDisplayed()
     }

@@ -1,6 +1,7 @@
 package es.skyhours.app.wallpaper
 
 import android.app.Application
+import android.app.WallpaperInfo
 import android.app.WallpaperManager
 import android.content.ActivityNotFoundException
 import android.content.ContentProvider
@@ -386,6 +387,24 @@ class WallpaperActionsTest {
 
     // ---- where it is applied --------------------------------------------------------------------
 
+    @Test fun theLockModeAfterThePickerUsesTheActualLockDestination() {
+        assertEquals(LockMode.ANIMATED, AppliedState(false, true).lockModeAfterPicker(LockMode.STATIC))
+        assertEquals(LockMode.ANIMATED, AppliedState(true, true).lockModeAfterPicker(LockMode.NONE))
+        assertEquals(LockMode.STATIC, AppliedState(true, false).lockModeAfterPicker(LockMode.STATIC))
+        assertEquals(LockMode.NONE, AppliedState(false, false).lockModeAfterPicker(LockMode.NONE))
+        assertEquals(LockMode.NONE, AppliedState(true, false).lockModeAfterPicker(LockMode.ANIMATED))
+        assertEquals(LockMode.ANIMATED, AppliedState(false, false, known = false).lockModeAfterPicker(LockMode.ANIMATED))
+    }
+
+    @Test
+    @Config(shadows = [LockQueryFailingWallpaperManager::class])
+    fun aSuccessfulHomeQueryDoesNotMakeAFailedLockQueryKnown() {
+        val applied = WallpaperActions.applied(app)
+        assertTrue(applied.known)
+        assertFalse(applied.lockKnown)
+        assertEquals(LockMode.ANIMATED, applied.lockModeAfterPicker(LockMode.ANIMATED))
+    }
+
     @Test fun aLiveEngineOnBothScreensMeansBoth() {
         val engine = Any()
         LiveEngines.set(engine, WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK)
@@ -412,5 +431,14 @@ class WallpaperActionsTest {
 
     @Test fun noEngineAndNoInfoMeansNotApplied() {
         assertFalse(WallpaperActions.applied(app).any)
+    }
+}
+
+@Implements(WallpaperManager::class)
+class LockQueryFailingWallpaperManager {
+    @Implementation
+    protected fun getWallpaperInfo(which: Int): WallpaperInfo? {
+        if (which == WallpaperManager.FLAG_LOCK) throw SecurityException()
+        return null
     }
 }

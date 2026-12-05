@@ -65,23 +65,38 @@ class ScreenshotsTest {
         shot("home") { HomeScreen(it, {}, {}, {}) }
     }
 
-    private fun configureAutoPlace() = configure {
+    private fun configureValencia(automatic: Boolean) = configure {
         AppSettings(
             onboarded = true, schedule = ScheduleKind.SUN, latitude = 39.4699, longitude = -0.3763,
-            placeName = "Valencia, Spain", placeAuto = true, placeZone = java.time.ZoneId.systemDefault().id,
+            placeName = "Valencia, Spain", placeAuto = automatic, placeZone = java.time.ZoneId.systemDefault().id.takeIf { automatic },
         )
     }
 
     @Test fun homeShowsTheAutomaticPlace() {
-        configureAutoPlace()
+        configureValencia(automatic = true)
         shot("home-auto-place") { HomeScreen(it, {}, {}, {}) }
-        rule.onNodeWithText("Using Valencia · Change").assertExists()
+        rule.onNodeWithText("Valencia, based on your time zone · Change").assertExists()
     }
 
     @Test fun sunScreenShowsTheAutomaticPlace() {
-        configureAutoPlace()
+        configureValencia(automatic = true)
         shot("sun-auto-place") { SunScreen(it) {} }
+        rule.onNodeWithText("Valencia, based on your time zone · Change").assertExists()
+    }
+
+    @Test fun homeShowsTheManualPlace() {
+        configureValencia(automatic = false)
+        val vm = open(reset = false) { HomeScreen(it, {}, {}, {}) }
+        await { vm.settings.value?.hasPlace == true }
         rule.onNodeWithText("Using Valencia · Change").assertExists()
+        rule.onNodeWithText("Valencia, based on your time zone · Change").assertDoesNotExist()
+    }
+
+    @Test fun sunScreenShowsTheManualPlace() {
+        configureValencia(automatic = false)
+        open(reset = false) { SunScreen(it) {} }
+        rule.onNodeWithText("Valencia, Spain").assertExists()
+        rule.onNodeWithText("Valencia, based on your time zone · Change").assertDoesNotExist()
     }
 
     @Test fun modeAuto() {
@@ -119,8 +134,8 @@ class ScreenshotsTest {
 
     // ---- a few interactions --------------------------------------------------------------------
 
-    private fun open(content: @androidx.compose.runtime.Composable (SkyViewModel) -> Unit): SkyViewModel {
-        configure { AppSettings() } // DataStore outlives a test in the same JVM: start from the defaults
+    private fun open(reset: Boolean = true, content: @androidx.compose.runtime.Composable (SkyViewModel) -> Unit): SkyViewModel {
+        if (reset) configure { AppSettings() } // DataStore outlives a test in the same JVM: start from the defaults
         lateinit var vm: SkyViewModel
         rule.setContent {
             vm = androidx.lifecycle.viewmodel.compose.viewModel()

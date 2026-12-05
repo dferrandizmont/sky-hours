@@ -17,7 +17,9 @@ name: settings-1.1
 - scrollUntilVisible:
     element: ".*(Living sky|Cielo vivo).*"
     direction: DOWN
-- assertVisible: ".*(Sky events|Fenómenos del cielo).*"
+- assertVisible:
+    text: '(?s)^(Sky events|Fenómenos del cielo)\b.*'
+    enabled: true
 - takeScreenshot: 1.1-events-motion
 - back
 - assertVisible: "(Skies|Cielos)"

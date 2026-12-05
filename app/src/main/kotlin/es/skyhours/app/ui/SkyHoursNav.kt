@@ -13,7 +13,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -24,6 +26,7 @@ object Routes {
     const val MODE = "mode"
     const val CUSTOM = "custom"
     const val SUN = "sun"
+    const val CHOOSE_CITY = "chooseCity"
     const val SETTINGS = "settings"
 }
 
@@ -83,7 +86,21 @@ fun SkyHoursNav(vm: SkyViewModel = viewModel()) {
             )
         }
         composable(Routes.CUSTOM) { entry -> CustomScreen(vm = vm, onBack = { backFrom(entry) }) }
-        composable(Routes.SUN) { entry -> SunScreen(vm = vm, onBack = { backFrom(entry) }) }
-        composable(Routes.SETTINGS) { entry -> SettingsScreen(vm = vm, onBack = { backFrom(entry) }) }
+        composable(
+            "${Routes.SUN}?${Routes.CHOOSE_CITY}={${Routes.CHOOSE_CITY}}",
+            arguments = listOf(navArgument(Routes.CHOOSE_CITY) {
+                type = NavType.BoolType
+                defaultValue = false
+            }),
+        ) { entry ->
+            SunScreen(vm = vm, chooseCity = entry.arguments?.getBoolean(Routes.CHOOSE_CITY) == true, onBack = { backFrom(entry) })
+        }
+        composable(Routes.SETTINGS) { entry ->
+            SettingsScreen(
+                vm = vm,
+                onChooseCity = { nav.navigate("${Routes.SUN}?${Routes.CHOOSE_CITY}=true") { launchSingleTop = true } },
+                onBack = { backFrom(entry) },
+            )
+        }
     }
 }

@@ -98,10 +98,10 @@ import es.skyhours.app.sky.SkyEvents
 import es.skyhours.app.sky.SkySchedule
 import es.skyhours.app.sky.SkyState
 import es.skyhours.app.wallpaper.AppliedState
-import es.skyhours.app.wallpaper.WallpaperActions
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -149,7 +149,9 @@ fun HomeScreen(
     val smallBar = TopAppBarDefaults.pinnedScrollBehavior()
     val scroll = if (short) smallBar else largeBar
     val layoutDirection = LocalLayoutDirection.current
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { vm.refreshApplied() }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        vm.finishWallpaperPicker(it.resultCode)
+    }
     val resources = LocalResources.current
     val welcome by vm.welcomeNotice.collectAsState()
 
@@ -187,7 +189,7 @@ fun HomeScreen(
         mutableStateOf<((Instant) -> SkyEvents.Upcoming?)?>(null)
     }
 
-    fun launchPicker() = WallpaperActions.openPicker(context) { picker.launch(it) }
+    fun launchPicker() = vm.openWallpaperPicker(context) { picker.launch(it) }
 
     /** A message at the bottom; with an action ("Undo", "See it") it stays longer and runs it on tap. */
     fun show(notice: Notice) {
@@ -295,10 +297,10 @@ fun HomeScreen(
                     liveSky = s.liveSky && !s.fixed && detailId == null,
                     minutes = minutes,
                     shownMinutes = shownTime.hour * 60 + shownTime.minute,
-                    zone = zone,
+                    shownTime = shownTime,
                     short = short,
                     moonEvent = moonEvent,
-                    skyEvent = skyEvent?.let { skyEventLabel(it) },
+                    skyEvent = skyEvent?.let { skyEventLabel(it, date) },
                     autoPlace = if (s.schedule == ScheduleKind.SUN && !s.fixed) placeLabel(s) else null,
                     placeIsAuto = s.placeAuto,
                     onChangePlace = onOpenSun,
@@ -334,6 +336,12 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    // The tiles open the detail, where a sky can be pinned or its image kept; nothing on a tile says so.
+                    Text(
+                        stringResource(R.string.home_skies_tap_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             items(palette.skies, key = { it.id }) { sky ->
@@ -443,7 +451,7 @@ private fun PreviewCard(
     liveSky: Boolean,
     minutes: Double,
     shownMinutes: Int,
-    zone: ZoneId,
+    shownTime: ZonedDateTime,
     short: Boolean,
     moonEvent: MoonPhase.Event?,
     skyEvent: String?,
@@ -494,9 +502,8 @@ private fun PreviewCard(
                             modifier = Modifier.padding(top = 2.dp),
                         )
                         moonEvent?.let {
-                            val at = formatMinutes(it.at.atZone(zone).let { z -> z.hour * 60 + z.minute })
                             Text(
-                                stringResource(if (it.rising) R.string.moon_rises else R.string.moon_sets, at),
+                                moonEventLabel(it, shownTime),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

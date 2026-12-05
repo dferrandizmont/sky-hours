@@ -65,10 +65,13 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import es.skyhours.app.R
 import es.skyhours.app.data.AppSettings
 import es.skyhours.app.data.City
+import es.skyhours.app.data.CityIndex
 import es.skyhours.app.data.LocationReader
 import es.skyhours.app.sky.ScheduleKind
 import es.skyhours.app.sky.Solar
-import es.skyhours.app.sky.wrapDay
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -79,13 +82,13 @@ internal const val CITY_RESULTS_TAG = "city-search-results"
 /** Real-sun schedule: pick where you are (device location once, or an offline city search). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SunScreen(vm: SkyViewModel, onBack: () -> Unit) {
+fun SunScreen(vm: SkyViewModel, chooseCity: Boolean = false, onBack: () -> Unit) {
     val s = vm.settings.collectAsState().value ?: return
     val index by vm.cities.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(chooseCity) }
     val searchFocus = remember { FocusRequester() }
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -120,7 +123,7 @@ fun SunScreen(vm: SkyViewModel, onBack: () -> Unit) {
                 status = R.string.sun_location_failed
             } else {
                 status = null
-                vm.update { it.withChosenPlace(fix.latitude, fix.longitude, AppSettings.PLACE_MINE) }
+                vm.update { it.withChosenPlace(fix.latitude, fix.longitude, AppSettings.PLACE_MINE, keepSchedule = chooseCity) }
             }
         }
     }
@@ -141,7 +144,7 @@ fun SunScreen(vm: SkyViewModel, onBack: () -> Unit) {
 
     fun choose(city: City) {
         cancelLocation()
-        vm.update { it.withChosenPlace(city.latitude, city.longitude, city.storageLabel) }
+        vm.update { it.withChosenPlace(city.latitude, city.longitude, city.storageLabel, keepSchedule = chooseCity) }
         expanded = false
         query = ""
     }
@@ -260,7 +263,7 @@ fun SunScreen(vm: SkyViewModel, onBack: () -> Unit) {
                     )
                 }
             }
-            PlaceSummary(s)
+            PlaceSummary(s, index)
             if (s.hasPlace || s.placeName != null) {
                 TextButton(
                     onClick = {
@@ -282,7 +285,7 @@ fun SunScreen(vm: SkyViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun PlaceSummary(s: AppSettings) {
+private fun PlaceSummary(s: AppSettings, index: CityIndex?) {
     val label = placeLabel(s)
     val locale = LocalConfiguration.current.locales[0]
     val shape = MaterialTheme.shapes.large
@@ -312,23 +315,47 @@ private fun PlaceSummary(s: AppSettings) {
             val date = now.toLocalDate()
             val zone = now.zone
             val day = remember(lat, lon, date, zone) { Solar.day(date, lat, lon, zone) }
+            val cityZone = remember(index, s.placeZone, s.placeName, lat, lon) {
+                if (s.placeName == AppSettings.PLACE_MINE) null else s.placeZone ?: index?.timeZoneAt(lat, lon)
+            }
+            if (showPhoneTimeZone(zone, cityZone)) {
+                val phoneZone = android.icu.text.TimeZoneNames.getInstance(locale)
+                    .getExemplarLocationName(android.icu.util.TimeZone.getCanonicalID(zone.id) ?: zone.id) ?: zone.id
+                Text(
+                    stringResource(R.string.sun_phone_zone, phoneZone),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             val rise = day.sunrise
             val set = day.sunset
             val sunrise = when {
-                rise != null -> formatMinutes(Math.round(rise.wrapDay()).toInt())
+                rise != null -> solarTime(rise, date)
                 day.isPolarNight() -> stringResource(R.string.sun_polar_night)
                 else -> "—"
             }
             val sunset = when {
-                set != null -> formatMinutes(Math.round(set.wrapDay()).toInt())
+                set != null -> solarTime(set, date)
                 day.isPolarDay() -> stringResource(R.string.sun_polar_day)
                 else -> "—"
             }
             SunRow(R.drawable.ic_sunrise, R.string.sun_sunrise, sunrise, colors, shape)
             SunRow(R.drawable.ic_sunset, R.string.sun_sunset, sunset, colors, shape)
-            SunRow(R.drawable.ic_noon, R.string.sun_noon, formatMinutes(Math.round(day.noonMinutes.wrapDay()).toInt()), colors, shape)
+            SunRow(R.drawable.ic_noon, R.string.sun_noon, solarTime(day.noonMinutes, date), colors, shape)
         }
     }
+}
+
+internal fun showPhoneTimeZone(phoneZone: ZoneId, cityZone: String?): Boolean {
+    val city = cityZone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: return false
+    return city.rules != phoneZone.rules
+}
+
+@Composable
+private fun solarTime(minutes: Double, date: LocalDate): String {
+    val rounded = minutes.roundToInt()
+    val eventDate = date.plusDays(Math.floorDiv(rounded, 1440).toLong())
+    return formatDatedTime(rounded.mod(1440), eventDate, date)
 }
 
 @Composable

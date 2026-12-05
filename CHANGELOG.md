@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.1 — 2026-12-05
+
+- Elegir un cielo para la pantalla de bloqueo ya no cambia el fondo al momento: lo eliges y después confirmas con «Usar esta imagen en la pantalla de bloqueo».
+- Los eclipses dicen lo que de verdad verás desde tu ciudad: si solo se ve la fase parcial, te lo avisa, y la hora indicada es la del máximo.
+- Las horas de la luna y del sol dicen si son de mañana, y Sol real indica la zona horaria del móvil cuando consultas una ciudad lejana.
+- La primera ciudad se presenta como «por tu zona horaria», para que no parezca que la app sabe dónde estás.
+- «Luna real» sin ciudad te lleva directo a elegir una, sin pedir tu ubicación ni quitar el cielo que tengas fijado.
+- Cielo vivo explica cuándo funciona: solo en modo automático, se pausa en ahorro de batería y las estrellas fugaces necesitan Estrellas y Fenómenos del cielo.
+- Guardar una copia PNG queda aparte de poner el fondo, y la cuadrícula de Cielos explica que puedes tocar un cielo para fijarlo o guardar su imagen.
+- Con Noche OLED, los colores que copias de Medianoche son los que ves.
+- La política de privacidad se abre en tu idioma.
+
 ## 1.1.0 — 2026-12-05
 
 - El sol cruza el cielo de este a oeste: sale por un lado, pasa alto a mediodía y se pone por el otro, al ritmo del sol real de tu ciudad.

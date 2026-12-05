@@ -1,13 +1,24 @@
 package es.skyhours.app.ui
 
+import android.app.Activity
 import android.app.Application
+import android.app.WallpaperManager
+import android.content.Intent
+import android.content.res.Configuration
+import android.content.res.Resources
+import android.os.LocaleList
 import android.os.Looper
 import android.provider.Settings
+import android.view.ContextThemeWrapper
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -15,6 +26,8 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -24,6 +37,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import es.skyhours.app.R
 import es.skyhours.app.SkyHoursApp
@@ -33,12 +47,15 @@ import es.skyhours.app.sky.MoonPhase
 import es.skyhours.app.sky.ScheduleKind
 import es.skyhours.app.sky.formatMinutes
 import es.skyhours.app.ui.theme.SkyHoursTheme
+import es.skyhours.app.wallpaper.LiveEngines
 import java.time.Instant
+import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
@@ -48,6 +65,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -62,10 +80,10 @@ class ScreenSemanticsTest {
     private val app get() = ApplicationProvider.getApplicationContext<Application>() as SkyHoursApp
     private fun str(id: Int) = rule.activity.getString(id)
 
-    private fun configure(lock: LockMode = LockMode.NONE) = runBlocking {
+    private fun configure(lock: LockMode = LockMode.NONE, onboarded: Boolean = true) = runBlocking {
         app.settings.update {
             AppSettings(
-                onboarded = true, schedule = ScheduleKind.SUN, latitude = 39.4699, longitude = -0.3763,
+                onboarded = onboarded, schedule = ScheduleKind.SUN, latitude = 39.4699, longitude = -0.3763,
                 placeName = "Valencia, Spain", placeAuto = true, placeZone = java.time.ZoneId.systemDefault().id,
                 lockMode = lock, scheduleChosen = false,
             )
@@ -117,14 +135,175 @@ class ScreenSemanticsTest {
         rule.onNodeWithText(str(R.string.settings_lock_sky_title)).assertIsDisplayed()
     }
 
-    @Test fun cancellingTheLockSkyDialogKeepsThePreviousMode() {
+    @Test fun selectingALockSkyOnlyStagesItAndCancellingKeepsThePreviousChoice() {
         configure(LockMode.ANIMATED)
         show { SettingsScreen(it) {} }
         rule.onNodeWithText(str(R.string.settings_lock_static)).performScrollTo().performClick()
         rule.onNodeWithText(str(R.string.settings_lock_sky_title)).assertIsDisplayed()
+        rule.onNodeWithText(str(R.string.settings_lock_static_warning)).assertIsDisplayed()
+        val dawn = rule.onNodeWithText(str(R.string.sky_0458))
+        dawn.performClick().assertIsSelected()
+        rule.onNodeWithText(str(R.string.settings_lock_static_apply)).assertIsDisplayed()
+        fun savedChoice() = runBlocking { app.settings.flow.first().let { it.lockMode to it.lockSkyId } }
+        assertEquals(LockMode.ANIMATED to AppSettings.DEFAULT_FIXED_SKY, savedChoice())
         rule.onNodeWithText(str(R.string.action_cancel)).performClick()
         rule.onAllNodes(hasText(str(R.string.settings_lock_static_apply))).assertCountEquals(0)
-        assertEquals(LockMode.ANIMATED, runBlocking { app.settings.flow.first().lockMode })
+        assertEquals(LockMode.ANIMATED to AppSettings.DEFAULT_FIXED_SKY, savedChoice())
+    }
+
+    @Test fun applyingTheStagedLockSkySetsThatImageAndSavesItsChoice() {
+        configure(LockMode.ANIMATED)
+        show { SettingsScreen(it) {} }
+        val wm = rule.activity.getSystemService(WallpaperManager::class.java)
+        val oldId = wm.getWallpaperId(WallpaperManager.FLAG_LOCK)
+
+        rule.onNodeWithText(str(R.string.settings_lock_static)).performScrollTo().performClick()
+        rule.onNodeWithText(str(R.string.sky_0458)).performClick().assertIsSelected()
+        assertEquals(oldId, wm.getWallpaperId(WallpaperManager.FLAG_LOCK))
+
+        rule.onNodeWithText(str(R.string.settings_lock_static_apply)).performClick()
+        rule.waitUntil(15_000) { saved().lockMode == LockMode.STATIC }
+        assertEquals("sky-0458", saved().lockSkyId)
+        assertTrue(wm.getWallpaperId(WallpaperManager.FLAG_LOCK) > oldId)
+    }
+
+    private fun saved() = runBlocking { app.settings.flow.first() }
+
+    private fun returnFromPicker(result: Int) {
+        val started = shadowOf(rule.activity).nextStartedActivityForResult
+        assertEquals(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER, started.intent.action)
+        rule.runOnIdle { rule.activity.activityResultRegistry.dispatchResult(started.requestCode, result, null) }
+    }
+
+    private fun awaitPickerRefresh(vm: SkyViewModel) {
+        val settled = AtomicBoolean()
+        rule.runOnIdle { vm.viewModelScope.launch { vm.awaitWallpaperPicker(); settled.set(true) } }
+        val looper = shadowOf(Looper.getMainLooper())
+        rule.waitUntil(10_000) {
+            looper.idleFor(100, TimeUnit.MILLISECONDS)
+            settled.get()
+        }
+        rule.waitForIdle()
+    }
+
+    @Test fun anAnimatedLockReportedLateUpdatesTheSelectedSettingsRow() {
+        configure(LockMode.STATIC)
+        lateinit var vm: SkyViewModel
+        show { vm = it; SettingsScreen(it) {} }
+        val animated = rule.onNodeWithText(str(R.string.settings_lock_animated)).performScrollTo()
+        animated.performClick()
+        returnFromPicker(Activity.RESULT_OK)
+        awaitPickerRefresh(vm)
+        assertEquals(LockMode.STATIC, saved().lockMode)
+
+        val engine = Any()
+        try {
+            LiveEngines.set(engine, WallpaperManager.FLAG_LOCK)
+            rule.waitUntil(5_000) {
+                rule.waitForIdle()
+                saved().lockMode == LockMode.ANIMATED
+            }
+            animated.assertIsSelected()
+        } finally {
+            LiveEngines.remove(engine)
+        }
+    }
+
+    @Test fun cancellingTheWallpaperPickerKeepsThePreviousLockMode() {
+        configure(LockMode.ANIMATED)
+        lateinit var vm: SkyViewModel
+        show { vm = it; SettingsScreen(it) {} }
+        val animated = rule.onNodeWithText(str(R.string.settings_lock_animated)).performScrollTo()
+        animated.performClick()
+        returnFromPicker(Activity.RESULT_CANCELED)
+        awaitPickerRefresh(vm)
+        assertEquals(LockMode.ANIMATED, saved().lockMode)
+        animated.assertIsSelected()
+    }
+
+    @Test fun homeOnlyReportedLateClearsTheAnimatedLockSelection() {
+        configure(LockMode.ANIMATED)
+        lateinit var vm: SkyViewModel
+        show { vm = it; SettingsScreen(it) {} }
+        val animated = rule.onNodeWithText(str(R.string.settings_lock_animated)).performScrollTo()
+        val engine = Any()
+        try {
+            LiveEngines.set(engine, WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK)
+            animated.performClick()
+            returnFromPicker(Activity.RESULT_OK)
+            awaitPickerRefresh(vm)
+            assertTrue(vm.applied.value.lock)
+            animated.assertIsSelected()
+
+            LiveEngines.set(engine, WallpaperManager.FLAG_SYSTEM)
+            rule.waitUntil(5_000) {
+                rule.waitForIdle()
+                saved().lockMode == LockMode.NONE
+            }
+            assertTrue(vm.applied.value.home && vm.applied.value.lockKnown)
+            animated.assertIsNotSelected()
+        } finally {
+            LiveEngines.remove(engine)
+        }
+    }
+
+    @Test fun applyingWallpaperToHomeOnlyFromSkiesDoesNotMarkTheLockAnimated() {
+        configure(LockMode.ANIMATED)
+        lateinit var vm: SkyViewModel
+        show { vm = it; HomeScreen(it, {}, {}, {}) }
+        rule.onNodeWithText(str(R.string.home_set_wallpaper)).performClick()
+        val engine = Any()
+        try {
+            LiveEngines.set(engine, WallpaperManager.FLAG_SYSTEM)
+            returnFromPicker(Activity.RESULT_OK)
+            awaitPickerRefresh(vm)
+            assertTrue(vm.applied.value.home)
+            assertEquals(LockMode.NONE, saved().lockMode)
+        } finally {
+            LiveEngines.remove(engine)
+        }
+    }
+
+    @Test fun applyingWallpaperToLockFromWelcomeSavesAnimatedMode() {
+        configure(onboarded = false)
+        lateinit var vm: SkyViewModel
+        val done = AtomicBoolean()
+        show { vm = it; OnboardingScreen(it) { done.set(true) } }
+        rule.onNodeWithText(str(R.string.home_set_wallpaper)).performClick()
+        returnFromPicker(Activity.RESULT_OK)
+        val engine = Any()
+        try {
+            LiveEngines.set(engine, WallpaperManager.FLAG_LOCK)
+            awaitPickerRefresh(vm)
+            assertTrue(done.get())
+            assertEquals(LockMode.ANIMATED, saved().lockMode)
+        } finally {
+            LiveEngines.remove(engine)
+        }
+    }
+
+    @Test fun wallpaperReportedLateFromWelcomeReplacesTheNotAppliedMessage() {
+        configure(onboarded = false)
+        lateinit var vm: SkyViewModel
+        val done = AtomicBoolean()
+        show { vm = it; OnboardingScreen(it) { done.set(true) } }
+        rule.onNodeWithText(str(R.string.home_set_wallpaper)).performClick()
+        returnFromPicker(Activity.RESULT_OK)
+        awaitPickerRefresh(vm)
+        val notApplied = rule.onNodeWithText(str(R.string.onboarding_not_applied))
+        notApplied.assertIsDisplayed()
+        assertEquals(false, done.get())
+
+        val engine = Any()
+        try {
+            LiveEngines.set(engine, WallpaperManager.FLAG_SYSTEM)
+            rule.waitUntil(5_000) { done.get() }
+            assertEquals(vm.applied.value, vm.welcomeNotice.value)
+            assertTrue(vm.welcomeNotice.value?.home == true)
+            notApplied.assertDoesNotExist()
+        } finally {
+            LiveEngines.remove(engine)
+        }
     }
 
     @Test fun resumingUpdatesTheClockFormatWithTheTimePickerOpen() {
@@ -177,14 +356,16 @@ class ScreenSemanticsTest {
         rule.onNodeWithText(original).assertIsDisplayed()
     }
 
-    @Test fun savingAsPngIsTheQuietestOfTheThreeActionsAndOpensTheSystemFilePicker() {
+    @Test fun savingAPngCopyIsTheQuietestOfTheThreeActionsAndOpensTheSystemFilePicker() {
         configure()
         val sky = app.palette.require("sky-1204")
         show { SkyDetailBody(it, sky, AppSettings(), 12 * 60 + 4, {}) }
         val top = { id: Int -> rule.onNodeWithText(str(id)).fetchSemanticsNode().boundsInRoot.top }
-        // Hierarchy: Pin > Set as image > Save as PNG, in that order on the screen.
+        // Hierarchy: Pin > Set as image > Save a PNG copy, in that order on the screen; the copy comes after the apply
+        // controls (screen choice, notice), which do not apply to it, and says the wallpaper is left alone.
         assertTrue(top(R.string.detail_pin) < top(R.string.detail_as_image))
         assertTrue(top(R.string.detail_as_image) < top(R.string.detail_save_png))
+        assertTrue(top(R.string.detail_save_png) < top(R.string.detail_save_png_hint))
         val save = rule.onNodeWithText(str(R.string.detail_save_png))
         save.assertIsDisplayed().assertHasClickAction().assertIsEnabled()
         save.performClick()
@@ -272,5 +453,33 @@ class ScreenSemanticsTest {
         for (id in listOf(R.string.settings_source, R.string.settings_license, R.string.settings_feedback)) {
             rule.onNodeWithText(str(id)).performScrollTo().assertIsDisplayed()
         }
+    }
+
+    @Test
+    @Config(qualifiers = "+en-rUS")
+    fun openingPrivacyUsesTheSpanishAppLocaleWithAnEnglishSystem() {
+        configure()
+        val localized = ContextThemeWrapper(rule.activity, 0).apply {
+            applyOverrideConfiguration(Configuration().apply { setLocales(LocaleList.forLanguageTags("es-MX")) })
+        }
+        assertEquals("en", Resources.getSystem().configuration.locales[0].language)
+        assertEquals("es", localized.resources.configuration.locales[0].language)
+        show { vm ->
+            CompositionLocalProvider(
+                LocalContext provides localized,
+                LocalResources provides localized.resources,
+                LocalConfiguration provides localized.resources.configuration,
+            ) { SettingsScreen(vm) {} }
+        }
+        rule.onNodeWithText("Política de privacidad").performScrollTo().performClick()
+        val opened = shadowOf(rule.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, opened.action)
+        assertEquals("https://skyhours.mainshai.com/es/privacy/", opened.dataString)
+    }
+
+    @Test fun privacyUsesSpanishForAnySpanishAppLocale() {
+        assertEquals("https://skyhours.mainshai.com/es/privacy/", privacyUrl(Locale.forLanguageTag("es-ES")))
+        assertEquals("https://skyhours.mainshai.com/es/privacy/", privacyUrl(Locale.forLanguageTag("es-MX")))
+        assertEquals("https://skyhours.mainshai.com/privacy/", privacyUrl(Locale.ENGLISH))
     }
 }

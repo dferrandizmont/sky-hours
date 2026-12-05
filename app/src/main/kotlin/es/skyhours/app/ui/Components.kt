@@ -60,7 +60,8 @@ fun AutoPlaceLine(placeName: String, onChange: () -> Unit, modifier: Modifier = 
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
         modifier = modifier.semantics { contentDescription = description },
     ) {
-        Text(stringResource(R.string.place_auto_using, short), style = MaterialTheme.typography.labelLarge)
+        val label = if (auto) R.string.place_auto_using else R.string.place_using
+        Text(stringResource(label, short), style = MaterialTheme.typography.labelLarge)
     }
 }
 

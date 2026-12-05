@@ -22,16 +22,17 @@ name: walkthrough
 - takeScreenshot: 03-home-grid
 - tapOn: ".*(High Noon|Mediodía).*"
 - extendedWaitUntil:
-    visible: "(Always keep this sky|Dejar siempre este cielo)"
+    visible: "(Always keep this sky|Dejar siempre este cielo|Back to automatic|Volver a automático)"
     timeout: 10000
 - takeScreenshot: 04-detail
 - back
 - scrollUntilVisible:
-    element: ".*(Automatic|Pinned|Automático|Fijado) · .*"
+    element: ".*(Automatic|Pinned|Automático|Fijo) · .*"
     direction: UP
     centerElement: true
     timeout: 30000
-- tapOn: ".*(Automatic|Pinned|Automático|Fijado) · .*"
+- tapOn: ".*(Automatic|Pinned|Automático|Fijo) · .*"
+- tapOn: "^(Automatic|Automático)$"
 - extendedWaitUntil:
     visible: "(Standard schedule|Horario estándar|Original schedule|Horario original)"
     timeout: 10000

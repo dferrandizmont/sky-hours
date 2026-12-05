@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import es.skyhours.app.R
 import es.skyhours.app.data.AppSettings
@@ -142,6 +143,7 @@ internal fun SkyDetailBody(
         .padding(bottom = if (tight) 12.dp else 24.dp)
 
     fun applyImage(chosen: Target) {
+        if (chosen != Target.HOME) vm.cancelLockReconciliation()
         busy = true
         scope.launch {
             val result = try {
@@ -214,17 +216,18 @@ internal fun SkyDetailBody(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                val hexes = sky.colors.map { "#%06X".format(it and 0xFFFFFF) }
+                val colors = sky.colors(options.oledNight)
                 // The four colours, top to bottom, as one row of swatches; a tap copies the code.
                 FlowRow(Modifier.padding(top = 8.dp).offset(x = (-8).dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    sky.colors.forEachIndexed { i, c ->
-                        val copy = stringResource(R.string.detail_color_copy_cd, hexes[i])
+                    colors.forEach { c ->
+                        val hex = "#%06X".format(c and 0xFFFFFF)
+                        val copy = stringResource(R.string.detail_color_copy_cd, hex)
                         Box(
                             Modifier
                                 .minimumInteractiveComponentSize()
                                 .clip(CircleShape)
                                 .clickable(role = Role.Button, onClickLabel = copy) {
-                                    scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(hexes[i], hexes[i]))) }
+                                    scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(hex, hex))) }
                                 }
                                 .semantics { contentDescription = copy },
                             contentAlignment = Alignment.Center,
@@ -329,7 +332,9 @@ internal fun SkyDetailBody(
             if (busy) CircularProgressIndicator(Modifier.width(20.dp).aspectRatio(1f), strokeWidth = 2.dp)
             else Text(imageAction)
         }
-        // Keeping the file is the quietest of the three: a text button, so it never competes with Pin / Set as image.
+        // Keeping a copy is its own thing: it does not touch the wallpaper or the screen choice above, so it sits apart,
+        // and it stays the quietest of the three (a text button) so it never competes with Pin / Set as image.
+        HorizontalDivider()
         val saveAction = stringResource(R.string.detail_save_png)
         TextButton(
             onClick = {
@@ -347,6 +352,13 @@ internal fun SkyDetailBody(
             if (saving) CircularProgressIndicator(Modifier.width(20.dp).aspectRatio(1f), strokeWidth = 2.dp)
             else Text(saveAction)
         }
+        Text(
+            stringResource(R.string.detail_save_png_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
     }
 
     if (landscape) {

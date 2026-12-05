@@ -90,7 +90,7 @@ Sky Hours no tiene permiso de internet y no envía datos fuera del dispositivo. 
 
 ## Novedades
 
-Versión 1.1.0 (diciembre de 2026): el sol cruza el cielo de este a oeste y la luna sale y se pone a su hora real. Inicio menciona solsticios, equinoccios, lluvias de estrellas y eclipses de luna unos días antes. Llegan el Cielo vivo y la noche OLED, ambos opcionales, y puedes guardar cualquier cielo como PNG. Todo se calcula en el móvil, sin permisos nuevos. Consulta [CHANGELOG.md](CHANGELOG.md) o las [versiones](https://github.com/dferrandizmont/sky-hours/releases).
+Versión 1.1.1 (diciembre de 2026): elegir un cielo para la pantalla de bloqueo pide confirmación, los eclipses dicen si desde tu ciudad solo se verá la fase parcial, las horas de la luna y del sol indican si son de mañana, y guardar una copia PNG queda aparte de poner el fondo. Textos más claros en Cielo vivo, fenómenos y Luna real. Consulta [CHANGELOG.md](CHANGELOG.md) o las [versiones](https://github.com/dferrandizmont/sky-hours/releases).
 
 ## Contribuir
 

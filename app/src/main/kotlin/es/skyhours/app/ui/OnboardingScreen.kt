@@ -61,9 +61,7 @@ import androidx.core.view.WindowCompat
 import es.skyhours.app.R
 import es.skyhours.app.sky.SkySchedule
 import es.skyhours.app.wallpaper.AppliedState
-import es.skyhours.app.wallpaper.WallpaperActions
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** What the welcome screen does when the user comes back from Android's wallpaper screen. */
@@ -138,34 +136,33 @@ fun OnboardingScreen(vm: SkyViewModel, onDone: () -> Unit) {
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         // Back from Android's screen: it answers a moment later, so the answer is awaited (and watched) below.
+        vm.finishWallpaperPicker(it.resultCode)
         notApplied = false
         awaiting = true
     }
     LaunchedEffect(awaiting) {
         if (!awaiting) return@LaunchedEffect
-        vm.refreshApplied()
-        delay(700)
-        vm.refreshApplied()
-        delay(300)
-        // Still nothing after waiting: the user backed out.
-        if (awaiting && onboardingOutcome(vm.applied.value) == OnboardingOutcome.NOT_APPLIED) {
-            awaiting = false
-            notApplied = true
+        vm.awaitWallpaperPicker()
+        if (awaiting) {
+            when (onboardingOutcome(vm.applied.value)) {
+                OnboardingOutcome.NOT_APPLIED -> {
+                    awaiting = false
+                    notApplied = true
+                }
+                OnboardingOutcome.UNKNOWN -> {
+                    awaiting = false
+                    onDone()
+                }
+                OnboardingOutcome.APPLIED -> Unit // the observer below handles a confirmed application
+            }
         }
     }
-    LaunchedEffect(awaiting, applied) {
-        if (!awaiting) return@LaunchedEffect
-        when (onboardingOutcome(applied)) {
-            OnboardingOutcome.APPLIED -> {
-                awaiting = false
-                vm.announceApplied(applied)
-                onDone()
-            }
-            OnboardingOutcome.UNKNOWN -> {
-                awaiting = false
-                onDone()
-            }
-            OnboardingOutcome.NOT_APPLIED -> Unit // the other effect decides after its wait
+    LaunchedEffect(awaiting, notApplied, applied) {
+        if ((awaiting || notApplied) && applied.any) {
+            awaiting = false
+            notApplied = false
+            vm.announceApplied(applied)
+            onDone()
         }
     }
 
@@ -243,7 +240,7 @@ fun OnboardingScreen(vm: SkyViewModel, onDone: () -> Unit) {
                             awaiting = false
                             notApplied = false
                             stopDemo()
-                            WallpaperActions.openPicker(context) { launcher.launch(it) }
+                            vm.openWallpaperPicker(context) { launcher.launch(it) }
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -269,6 +266,7 @@ fun OnboardingScreen(vm: SkyViewModel, onDone: () -> Unit) {
                     }
                     TextButton(onClick = {
                         awaiting = false
+                        notApplied = false
                         stopDemo()
                         onDone()
                     }) {

@@ -28,7 +28,15 @@ class SkyEvents private constructor(
      * [days] is the number of local calendar days until the event or the evening it belongs to.
      * [time] is the local time of eclipse maximum, when visible. [tonight] selects the night wording when days is zero.
      */
-    data class Upcoming(val type: Type, val nameKey: String, val days: Int, val time: LocalTime?, val tonight: Boolean)
+    data class Upcoming(
+        val type: Type,
+        val nameKey: String,
+        val days: Int,
+        val time: LocalTime?,
+        val tonight: Boolean,
+        /** Date of maximum, when different from the calendar day or evening used in the heading. */
+        val peakDate: LocalDate? = null,
+    )
 
     internal data class Shower(val id: String, val longitude: Double, val zhr: Int, val radiantDec: Double, val around: MonthDay) {
         fun visibleAt(lat: Double?): Boolean =
@@ -129,7 +137,7 @@ class SkyEvents private constructor(
         val at: Instant,
         val ends: Instant = at,
         val night: Night? = null,
-        val time: LocalTime? = null,
+        val peak: Instant? = null,
     )
 
     internal enum class Season(val around: MonthDay, val longitude: Double, val type: Type, val month: String) {
@@ -203,13 +211,19 @@ class SkyEvents private constructor(
                 val end = last.plusDays(2).atStartOfDay(zone).toInstant()
                 for (eclipse in eclipses) {
                     if (eclipse.lastContact <= start || eclipse.firstContact >= end) continue
-                    val key = if (eclipse.total) "event_lunar_total" else "event_lunar_partial"
                     for (visible in eclipse.visibleIntervals(place.lat, place.lon)) {
                         if (visible.end <= start) continue
+                        val seesTotality = eclipse.totalStart != null && eclipse.totalEnd != null &&
+                            visible.start < eclipse.totalEnd && visible.end > eclipse.totalStart
+                        val key = when {
+                            seesTotality -> "event_lunar_total"
+                            eclipse.total -> "event_lunar_partial_only"
+                            else -> "event_lunar_partial"
+                        }
                         val at = eclipse.maximum.coerceIn(visible.start, visible.end.minusNanos(1))
                         val night = nearestNight(at, place, zone)?.takeIf { at in it }
-                        val time = eclipse.maximum.atZone(zone).toLocalTime().takeIf { eclipse.maximum in visible }
-                        add(Candidate(Type.LUNAR_ECLIPSE, key, at, visible.end, night, time))
+                        val peak = eclipse.maximum.takeIf { it in visible }
+                        add(Candidate(Type.LUNAR_ECLIPSE, key, at, visible.end, night, peak))
                     }
                 }
             }
@@ -219,7 +233,11 @@ class SkyEvents private constructor(
             .sortedBy { (event, _) -> event.at }
             .map { (event, date) ->
                 val remaining = ChronoUnit.DAYS.between(today, date).toInt()
-                event.ends to Upcoming(event.type, event.nameKey, remaining, event.time, remaining == 0 && event.night != null)
+                val peak = event.peak?.atZone(zone)
+                event.ends to Upcoming(
+                    event.type, event.nameKey, remaining, peak?.toLocalTime(),
+                    event.night?.evening == today, peak?.toLocalDate()?.takeIf { it != date },
+                )
             }
         return { from -> inWindow.firstOrNull { (ends, _) -> from < ends }?.second }
     }

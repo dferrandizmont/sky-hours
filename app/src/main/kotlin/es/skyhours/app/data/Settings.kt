@@ -115,11 +115,11 @@ data class AppSettings(
         schedule = if (schedule == ScheduleKind.SUN) ScheduleKind.ORIGINAL else schedule,
     )
 
-    /** A place the user picked (city or device location): the real-sun schedule, no longer automatic. */
-    fun withChosenPlace(lat: Double, lon: Double, name: String): AppSettings = withManualScheduleChoice().copy(
-        latitude = lat, longitude = lon, placeName = name,
-        schedule = ScheduleKind.SUN, fixed = false,
-    )
+    /** A place the user picked, optionally for the moon without changing the wallpaper schedule. */
+    fun withChosenPlace(lat: Double, lon: Double, name: String, keepSchedule: Boolean = false): AppSettings {
+        val placed = withManualScheduleChoice().copy(latitude = lat, longitude = lon, placeName = name)
+        return if (keepSchedule) placed else placed.copy(schedule = ScheduleKind.SUN, fixed = false)
+    }
 
     companion object {
         const val DEFAULT_FIXED_SKY = "sky-2330"

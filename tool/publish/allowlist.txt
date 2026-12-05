@@ -132,7 +132,10 @@ tools/wallpapers/celestial.json
 tools/wallpapers/check_bands.py
 tools/wallpapers/make_stars.py
 tools/wallpapers/make_wallpapers.py
+.maestro/events-line-1.1.yaml
+.maestro/save-png-1.1.yaml
 .maestro/settings-1.1.yaml
+.maestro/toggles-1.1.yaml
 .maestro/walkthrough.yaml
 app/src/main/assets/sky-events.json
 app/src/main/kotlin/es/skyhours/app/sky/LiveSky.kt

@@ -65,6 +65,9 @@ class CityIndex(cities: List<City>) {
 
     internal val size: Int get() = sorted.size
 
+    internal fun timeZoneAt(latitude: Double, longitude: Double): String? =
+        sorted.firstOrNull { it.latitude == latitude && it.longitude == longitude }?.timezone
+
     fun search(query: String, limit: Int = 30): List<City> {
         val tokens = normalize(query).split(' ').filter { it.isNotEmpty() }.map { " $it" }
         if (tokens.isEmpty()) return emptyList()

@@ -8,8 +8,11 @@ import androidx.compose.ui.res.stringResource
 import es.skyhours.app.R
 import es.skyhours.app.data.AppSettings
 import es.skyhours.app.data.localizeCityLabel
+import es.skyhours.app.sky.MoonPhase
 import es.skyhours.app.sky.Sky
 import es.skyhours.app.sky.SkyEvents
+import java.time.LocalDate
+import java.time.ZonedDateTime
 
 @StringRes
 private fun nameRes(id: String): Int? = when (id) {
@@ -40,11 +43,19 @@ fun placeLabel(s: AppSettings): String? = when (val label = s.placeName) {
 
 /** Localised line for the next event, using the device's clock format for eclipse maximum. */
 @Composable
-fun skyEventLabel(event: SkyEvents.Upcoming): String {
+fun skyEventLabel(event: SkyEvents.Upcoming, today: LocalDate): String {
+    if (event.tonight && event.nameKey == "event_lunar_partial_only") {
+        return stringResource(R.string.event_lunar_partial_only_tonight)
+    }
     val name = stringResource(eventNameRes(event.nameKey))
     val subject = if (event.type == SkyEvents.Type.METEOR_SHOWER) stringResource(R.string.event_meteor_peak, name) else name
     val timed = event.time?.let {
-        stringResource(R.string.event_with_time, subject, formatMinutes(it.hour * 60 + it.minute))
+        val minutes = it.hour * 60 + it.minute
+        val time = event.peakDate?.let { date ->
+            formatDatedTime(minutes, date, today)
+        } ?: formatMinutes(minutes)
+        if (event.peakDate == null) stringResource(R.string.event_with_time, subject, time)
+        else stringResource(R.string.event_with_dated_peak, subject, time)
     } ?: subject
     return when {
         event.tonight -> stringResource(R.string.event_tonight, timed)
@@ -52,6 +63,20 @@ fun skyEventLabel(event: SkyEvents.Upcoming): String {
         event.days == 1 -> stringResource(R.string.event_tomorrow, timed)
         else -> pluralStringResource(R.plurals.event_in_days, event.days, event.days, timed)
     }
+}
+
+@Composable
+internal fun moonEventLabel(event: MoonPhase.Event, reference: ZonedDateTime): String {
+    val local = event.at.atZone(reference.zone)
+    val minutes = local.hour * 60 + local.minute
+    val date = local.toLocalDate()
+    val today = reference.toLocalDate()
+    if (date == today.plusDays(1)) {
+        val label = if (event.rising) R.string.moon_rises_tomorrow else R.string.moon_sets_tomorrow
+        return stringResource(label, formatMinutes(minutes))
+    }
+    val label = if (event.rising) R.string.moon_rises else R.string.moon_sets
+    return stringResource(label, formatDatedTime(minutes, date, today))
 }
 
 @StringRes
@@ -66,6 +91,7 @@ private fun eventNameRes(key: String): Int = when (key) {
     "event_equinox_september" -> R.string.event_equinox_september
     "event_lunar_total" -> R.string.event_lunar_total
     "event_lunar_partial" -> R.string.event_lunar_partial
+    "event_lunar_partial_only" -> R.string.event_lunar_partial_only
     "shower_quadrantids" -> R.string.shower_quadrantids
     "shower_lyrids" -> R.string.shower_lyrids
     "shower_eta_aquariids" -> R.string.shower_eta_aquariids

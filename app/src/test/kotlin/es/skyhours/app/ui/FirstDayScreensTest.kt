@@ -1,14 +1,17 @@
 package es.skyhours.app.ui
 
 import android.app.Application
+import android.content.ClipboardManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -117,6 +120,8 @@ class FirstDayScreensTest {
         configure { it.pinned("sky-1822") }
         show { HomeScreen(it, {}, {}, {}) }
         rule.onAllNodes(hasText(str(R.string.home_skies_hint))).assertCountEquals(0)
+        // What a tap leads to is said whether the skies blend or not.
+        rule.onNodeWithText(str(R.string.home_skies_tap_hint)).assertIsDisplayed()
     }
 
     @Test fun theAppliedRowKeepsItsTitleAboveTheActionInsteadOfWrappingBesideIt() {
@@ -234,8 +239,20 @@ class FirstDayScreensTest {
             val hex = "#%06X".format(c and 0xFFFFFF)
             rule.onNodeWithContentDescription(rule.activity.getString(R.string.detail_color_copy_cd, hex)).assertIsDisplayed()
         }
-        // The darkest sky has its code available too.
-        rule.onNodeWithContentDescription(rule.activity.getString(R.string.detail_color_copy_cd, "#04060F")).assertIsDisplayed()
+    }
+
+    @Test fun theTopOledMidnightSwatchCopiesPureBlack() {
+        configure { it.copy(oledNight = true) }
+        show { vm ->
+            val s = vm.settings.collectAsState().value ?: return@show
+            SkyDetailBody(vm, vm.palette.require("sky-2330"), s, 720, {})
+        }
+        val copyBlack = rule.activity.getString(R.string.detail_color_copy_cd, "#000000")
+        val copyColor = rule.activity.getString(R.string.detail_color_copy_cd, "").trim()
+        rule.onAllNodes(hasContentDescription(copyColor, substring = true)).onFirst()
+            .assertContentDescriptionEquals(copyBlack).assertIsDisplayed().performClick()
+        val clipboard = rule.activity.getSystemService(ClipboardManager::class.java)
+        rule.runOnIdle { assertEquals("#000000", clipboard.primaryClip?.getItemAt(0)?.text?.toString()) }
     }
 
     // ---- the welcome screen ----

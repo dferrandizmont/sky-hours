@@ -10,10 +10,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import es.skyhours.app.R
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 private val Local24HourClock = compositionLocalOf<Boolean?> { null }
 
@@ -35,6 +39,15 @@ internal fun use24HourClock(): Boolean = Local24HourClock.current ?: DateFormat.
 internal fun formatMinutes(minutes: Int): String = es.skyhours.app.sky.formatMinutes(
     minutes, use24HourClock(), LocalConfiguration.current.locales[0],
 )
+
+@Composable
+internal fun formatDatedTime(minutes: Int, date: LocalDate, reference: LocalDate): String {
+    val time = formatMinutes(minutes)
+    if (date == reference) return time
+    if (date == reference.plusDays(1)) return stringResource(R.string.time_tomorrow, time)
+    val label = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LocalConfiguration.current.locales[0]))
+    return stringResource(R.string.time_with_date, label, time)
+}
 
 @Composable
 internal fun sliderTimeMark(minutes: Int): String {

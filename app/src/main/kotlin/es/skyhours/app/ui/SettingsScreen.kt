@@ -1,6 +1,8 @@
 package es.skyhours.app.ui
 
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -48,33 +51,40 @@ import androidx.core.net.toUri
 import es.skyhours.app.BuildConfig
 import es.skyhours.app.R
 import es.skyhours.app.data.LockMode
-import es.skyhours.app.sky.Sky
 import es.skyhours.app.wallpaper.StaticImageResult
-import es.skyhours.app.wallpaper.WallpaperActions
+import java.util.Locale
 import kotlinx.coroutines.launch
 
-private const val PRIVACY_URL = "https://skyhours.mainshai.com/privacy/"
+internal fun privacyUrl(locale: Locale): String =
+    if (locale.language == "es") "https://skyhours.mainshai.com/es/privacy/"
+    else "https://skyhours.mainshai.com/privacy/"
+
 private const val SOURCE_URL = "https://github.com/dferrandizmont/sky-hours"
 private const val LICENSE_URL = "https://www.gnu.org/licenses/gpl-3.0.html"
 private const val FEEDBACK_EMAIL = "skyhours@mainshai.com"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: SkyViewModel, onBack: () -> Unit) {
+fun SettingsScreen(vm: SkyViewModel, onChooseCity: () -> Unit = {}, onBack: () -> Unit) {
     val s = vm.settings.collectAsState().value ?: return
     val context = LocalContext.current
     val resources = LocalResources.current
+    val locale = LocalConfiguration.current.locales[0]
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
 
     var skyDialog by rememberSaveable { mutableStateOf(false) }
     val lockApplying by vm.lockApplying.collectAsState()
+    val lockPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        vm.finishWallpaperPicker(it.resultCode)
+    }
+    val moonNeedsPlace = s.moonReal && !s.hasPlace
 
     /**
      * Sets the chosen sky ([skyId]) as the lock screen image, one fixed picture of that sky (not a photo of
      * the moment). "Still sky" is saved only once the system took it.
      */
-    fun applyLockStill(skyId: String = s.lockSkyId) {
+    fun applyLockStill(skyId: String) {
         vm.applyLockStill(context, s, skyId) { result ->
             scope.launch {
                 val message = when (result) {
@@ -121,7 +131,10 @@ fun SettingsScreen(vm: SkyViewModel, onBack: () -> Unit) {
                     enabled = s.sunMoon, nested = true,
                     disabledNote = R.string.settings_needs_sun_moon,
                     // It needs coordinates: without a place the moon keeps its midnight path, and the row says why.
-                    activeNote = if (s.moonReal && !s.hasPlace) R.string.settings_moon_real_needs_place else null,
+                    activeNote = if (moonNeedsPlace) R.string.settings_moon_real_needs_place else null,
+                    noteAction = if (moonNeedsPlace) {
+                        { TextButton(onClick = onChooseCity) { Text(stringResource(R.string.settings_choose_city)) } }
+                    } else null,
                 ) { on -> vm.update { it.copy(moonReal = on) } }
             }
             item {
@@ -152,7 +165,12 @@ fun SettingsScreen(vm: SkyViewModel, onBack: () -> Unit) {
                 }
             }
             item {
-                SwitchRow(R.string.settings_live_sky, R.string.settings_live_sky_hint, s.liveSky) { on ->
+                SwitchRow(
+                    R.string.settings_live_sky, R.string.settings_live_sky_hint, s.liveSky,
+                    enabled = !s.fixed,
+                    disabledNote = R.string.settings_live_sky_automatic,
+                    activeNote = if (s.liveSky && (!s.stars || !s.skyEvents)) R.string.settings_live_sky_needs_stars else null,
+                ) { on ->
                     vm.update { it.copy(liveSky = on) }
                 }
             }
@@ -169,12 +187,12 @@ fun SettingsScreen(vm: SkyViewModel, onBack: () -> Unit) {
             item { Header(R.string.settings_section_lock) }
             item {
                 LockRow(R.string.settings_lock_none, R.string.settings_lock_none_hint, s.lockMode == LockMode.NONE, enabled = !lockApplying) {
+                    vm.cancelLockReconciliation()
                     vm.update { it.copy(lockMode = LockMode.NONE) }
                 }
             }
             item {
                 LockRow(R.string.settings_lock_static, R.string.settings_lock_static_hint, s.lockMode == LockMode.STATIC, enabled = !lockApplying) {
-                    // Choosing it asks which sky; picking one sets the image.
                     skyDialog = true
                 }
             }
@@ -189,23 +207,17 @@ fun SettingsScreen(vm: SkyViewModel, onBack: () -> Unit) {
                         trailingContent = { TextButton(enabled = !lockApplying, onClick = { skyDialog = true }) { Text(stringResource(R.string.settings_lock_sky_choose)) } },
                     )
                 }
-                item {
-                    FilledTonalButton(
-                        onClick = { applyLockStill() },
-                        enabled = !lockApplying,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    ) { Text(stringResource(R.string.settings_lock_static_apply)) }
-                }
             }
             item {
                 LockRow(R.string.settings_lock_animated, R.string.settings_lock_animated_hint, s.lockMode == LockMode.ANIMATED, enabled = !lockApplying) {
-                    vm.update { it.copy(lockMode = LockMode.ANIMATED) }
+                    vm.openWallpaperPicker(context) { lockPicker.launch(it) }
                 }
             }
             if (s.lockMode == LockMode.ANIMATED) {
                 item {
                     FilledTonalButton(
-                        onClick = { WallpaperActions.openPicker(context) { context.startActivity(it) } },
+                        onClick = { vm.openWallpaperPicker(context) { lockPicker.launch(it) } },
+                        enabled = !lockApplying,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     ) { Text(stringResource(R.string.home_set_wallpaper)) }
                 }
@@ -224,7 +236,7 @@ fun SettingsScreen(vm: SkyViewModel, onBack: () -> Unit) {
             }
             item {
                 ListItem(
-                    modifier = Modifier.clickable(role = Role.Button) { openUrl(PRIVACY_URL) },
+                    modifier = Modifier.clickable(role = Role.Button) { openUrl(privacyUrl(locale)) },
                     headlineContent = { Text(stringResource(R.string.settings_privacy_title)) },
                     supportingContent = { Text(stringResource(R.string.settings_privacy)) },
                     trailingContent = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = stringResource(R.string.settings_privacy_open)) },
@@ -271,9 +283,9 @@ fun SettingsScreen(vm: SkyViewModel, onBack: () -> Unit) {
         LockSkyDialog(
             vm = vm,
             selectedId = s.lockSkyId,
-            onPick = { sky ->
+            onApply = { skyId ->
                 skyDialog = false
-                applyLockStill(sky.id)
+                applyLockStill(skyId)
             },
             onDismiss = { skyDialog = false },
         )
@@ -282,25 +294,31 @@ fun SettingsScreen(vm: SkyViewModel, onBack: () -> Unit) {
 
 /** Which sky is the lock screen picture of: the ten, with their colours and times. */
 @Composable
-private fun LockSkyDialog(vm: SkyViewModel, selectedId: String, onPick: (Sky) -> Unit, onDismiss: () -> Unit) {
+private fun LockSkyDialog(vm: SkyViewModel, selectedId: String, onApply: (String) -> Unit, onDismiss: () -> Unit) {
+    var pendingId by rememberSaveable { mutableStateOf(selectedId) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_lock_sky_title)) },
         text = {
-            LazyColumn {
-                items(vm.palette.skies, key = { it.id }) { sky ->
-                    ListItem(
-                        modifier = Modifier.selectable(selected = selectedId == sky.id, role = Role.RadioButton, onClick = { onPick(sky) }),
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        leadingContent = { SkySwatch(sky) },
-                        headlineContent = { Text(skyName(sky)) },
-                        supportingContent = { Text(formatMinutes(sky.minutes)) },
-                        trailingContent = { RadioButton(selected = selectedId == sky.id, onClick = null) },
-                    )
+            Column {
+                Text(stringResource(R.string.settings_lock_static_warning))
+                LazyColumn(Modifier.weight(1f, fill = false)) {
+                    items(vm.palette.skies, key = { it.id }) { sky ->
+                        ListItem(
+                            modifier = Modifier.selectable(selected = pendingId == sky.id, role = Role.RadioButton, onClick = { pendingId = sky.id }),
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            leadingContent = { SkySwatch(sky) },
+                            headlineContent = { Text(skyName(sky)) },
+                            supportingContent = { Text(formatMinutes(sky.minutes)) },
+                            trailingContent = { RadioButton(selected = pendingId == sky.id, onClick = null) },
+                        )
+                    }
                 }
             }
         },
-        confirmButton = {},
+        confirmButton = {
+            TextButton(onClick = { onApply(pendingId) }) { Text(stringResource(R.string.settings_lock_static_apply)) }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
@@ -328,6 +346,7 @@ private fun SwitchRow(
     nested: Boolean = false,
     @androidx.annotation.StringRes disabledNote: Int? = null,
     @androidx.annotation.StringRes activeNote: Int? = null,
+    noteAction: (@Composable () -> Unit)? = null,
     onChange: (Boolean) -> Unit,
 ) {
     val dim = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
@@ -354,6 +373,7 @@ private fun SwitchRow(
                     // The reason a row is dimmed stays readable; a live warning takes the accent colour.
                     color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (enabled) noteAction?.invoke()
             }
         },
         trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },

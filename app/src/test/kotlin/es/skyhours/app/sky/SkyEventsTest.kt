@@ -129,8 +129,32 @@ class SkyEventsTest {
         val after = Instant.parse("2028-12-31T22:00:00Z")
         assertEquals("shower_quadrantids", lookup(after)?.nameKey)
         val evening = Instant.parse("2029-06-25T18:00:00Z")
-        assertEquals(SkyEvents.Upcoming(SkyEvents.Type.LUNAR_ECLIPSE, "event_lunar_total", 0, LocalTime.of(5, 23), true),
+        assertEquals(SkyEvents.Upcoming(
+            SkyEvents.Type.LUNAR_ECLIPSE, "event_lunar_total", 0, LocalTime.of(5, 23), true, LocalDate.parse("2029-06-26"),
+        ),
             events.upcoming(evening, days = 0, zone = madrid, lat = latitude, lon = longitude))
+    }
+
+    @Test fun theSameEclipseMovesFromTonightToTodayAfterLocalMidnight() {
+        fun upcoming(at: String) = events.upcoming(Instant.parse(at), days = 0, zone = madrid, lat = latitude, lon = longitude)
+        val before = upcoming("2029-06-25T21:59:00Z")!!
+        assertEquals(SkyEvents.Upcoming(
+            SkyEvents.Type.LUNAR_ECLIPSE, "event_lunar_total", 0, LocalTime.of(5, 23), true, LocalDate.parse("2029-06-26"),
+        ), before)
+        assertEquals(before.copy(tonight = false, peakDate = null), upcoming("2029-06-25T23:00:00Z"))
+    }
+
+    @Test fun aTotalEclipseIsAnnouncedAsPartialOnlyWhenTheMoonRisesAfterTotality() {
+        val before = Instant.parse("2028-12-31T12:00:00Z")
+        val eclipse = events.eclipses.single { it.maximum == Instant.parse("2028-12-31T16:52:00Z") }
+        val lat = 28.46
+        val lon = -16.25
+        assertTrue(eclipse.total)
+        val visible = eclipse.visibleIntervals(lat, lon).single()
+        assertTrue(visible.start >= eclipse.totalEnd!!)
+        val upcoming = events.upcoming(before, days = 0, zone = ZoneId.of("Atlantic/Canary"), lat = lat, lon = lon)
+        assertEquals("event_lunar_partial_only", upcoming?.nameKey)
+        assertNull(upcoming?.time)
     }
 
     @Test fun eclipseExpiresAtLocalMoonsetWhileTheGlobalEclipseContinues() {

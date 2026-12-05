@@ -90,7 +90,7 @@ Sky Hours has no internet permission and does not send data off your device. App
 
 ## What's new
 
-Version 1.1.0 (December 2026): the sun crosses the sky from east to west and the moon rises and sets at its real times. Home mentions solstices, equinoxes, meteor showers and lunar eclipses a few days ahead. New optional Living sky and OLED night, and you can save any sky as a PNG. Everything is worked out on the phone, with no new permissions. See [CHANGELOG.md](CHANGELOG.md) or the [releases](https://github.com/dferrandizmont/sky-hours/releases).
+Version 1.1.1 (December 2026): choosing a sky for the lock screen now asks first, eclipses tell you when only the partial phase is visible from your city, moon and sun times say when they are tomorrow, and saving a PNG copy is separate from setting the wallpaper. Clearer text for Living sky, sky events and Real moon. See [CHANGELOG.md](CHANGELOG.md) or the [releases](https://github.com/dferrandizmont/sky-hours/releases).
 
 ## Contributing
 

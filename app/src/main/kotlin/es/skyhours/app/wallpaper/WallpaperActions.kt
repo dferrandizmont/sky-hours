@@ -46,10 +46,22 @@ enum class StaticImageResult {
 
 /**
  * Where the Sky Hours live wallpaper is applied right now. [known] is false when the system
- * would not say (so the screen can tell "unknown" from "not applied").
+ * would not say (so the screen can tell "unknown" from "not applied"). [lockKnown] tracks
+ * the lock destination separately, since Android can answer for only one screen.
  */
-data class AppliedState(val home: Boolean, val lock: Boolean, val known: Boolean = true) {
+data class AppliedState(
+    val home: Boolean,
+    val lock: Boolean,
+    val known: Boolean = true,
+    val lockKnown: Boolean = known,
+) {
     val any get() = home || lock
+
+    internal fun lockModeAfterPicker(previous: LockMode): LockMode = when {
+        lock -> LockMode.ANIMATED
+        lockKnown && previous == LockMode.ANIMATED -> LockMode.NONE
+        else -> previous
+    }
 }
 
 object WallpaperActions {
@@ -84,20 +96,24 @@ object WallpaperActions {
      */
     fun applied(context: Context): AppliedState {
         val wm = WallpaperManager.getInstance(context)
-        var failed = 0
-        fun isOurs(which: Int): Boolean = try {
+        fun isOurs(which: Int): Boolean? = try {
             wm.getWallpaperInfo(which)?.component?.className == SkyWallpaperService::class.java.name
         } catch (_: Exception) {
-            failed++
-            false
+            null
         }
         val homeInfo = isOurs(WallpaperManager.FLAG_SYSTEM)
         val lockInfo = isOurs(WallpaperManager.FLAG_LOCK)
         val live = LiveEngines.union()
-        val lockShared = runCatching { wm.getWallpaperId(WallpaperManager.FLAG_LOCK) < 0 }.getOrDefault(false)
-        val home = homeInfo || (live and WallpaperManager.FLAG_SYSTEM) != 0
-        val lock = lockInfo || (live and WallpaperManager.FLAG_LOCK) != 0 || (lockShared && homeInfo)
-        return AppliedState(home = home, lock = lock, known = failed < 2 || home || lock)
+        val lockShared = runCatching { wm.getWallpaperId(WallpaperManager.FLAG_LOCK) < 0 }.getOrNull()
+        val home = homeInfo == true || (live and WallpaperManager.FLAG_SYSTEM) != 0
+        val lock = lockInfo == true || (live and WallpaperManager.FLAG_LOCK) != 0 ||
+            (lockShared == true && homeInfo == true)
+        return AppliedState(
+            home = home,
+            lock = lock,
+            known = homeInfo != null || lockInfo != null || home || lock,
+            lockKnown = lock || (lockInfo != null && (lockShared == false || homeInfo == false)),
+        )
     }
 
     /**
