@@ -18,15 +18,16 @@ Sky Hours is a live wallpaper for Android that paints the sky for each hour: ten
 ## Download
 
 <p>
+  <a href="https://play.google.com/store/apps/details?id=es.skyhours.app"><img src="https://img.shields.io/badge/Google_Play-Download-414141?logo=googleplay&amp;style=for-the-badge" alt="Get it on Google Play"></a>
   <a href="https://github.com/dferrandizmont/sky-hours/releases/latest"><img src="https://img.shields.io/badge/Available_on-GitHub-181717?logo=github&amp;style=for-the-badge" alt="Available on GitHub"></a>
 </p>
 
-Android 14 or later. Download the APK from GitHub; Google Play is in testing and will follow.
+Android 14 or later, on Google Play and on GitHub.
 
 <details>
 <summary>Install the APK from GitHub</summary>
 
-Download the APK from the [latest release](https://github.com/dferrandizmont/sky-hours/releases/latest), open it on your Android device and follow the system prompts. From version 1.0.1, it has the Google Play signature, so you can switch to Play without uninstalling when it launches.
+Download the APK from the [latest release](https://github.com/dferrandizmont/sky-hours/releases/latest), open it on your Android device and follow the system prompts. From version 1.0.1, it has the Google Play signature, so you can switch to Google Play without uninstalling.
 
 </details>
 

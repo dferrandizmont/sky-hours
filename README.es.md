@@ -18,15 +18,16 @@ Sky Hours es un fondo de pantalla animado para Android que pinta el cielo de cad
 ## Descargas
 
 <p>
+  <a href="https://play.google.com/store/apps/details?id=es.skyhours.app"><img src="https://img.shields.io/badge/Google_Play-Descargar-414141?logo=googleplay&amp;style=for-the-badge" alt="Disponible en Google Play"></a>
   <a href="https://github.com/dferrandizmont/sky-hours/releases/latest"><img src="https://img.shields.io/badge/Available_on-GitHub-181717?logo=github&amp;style=for-the-badge" alt="Disponible en GitHub"></a>
 </p>
 
-Android 14 o posterior. Descarga el APK en GitHub; Google Play está en pruebas y llegará después.
+Android 14 o posterior, en Google Play y en GitHub.
 
 <details>
 <summary>Instala el APK desde GitHub</summary>
 
-Descarga el APK de la [última versión](https://github.com/dferrandizmont/sky-hours/releases/latest), ábrelo en tu dispositivo Android y sigue las indicaciones del sistema. Desde la versión 1.0.1 lleva la firma de Google Play, por lo que podrás pasar a Play sin desinstalar cuando salga.
+Descarga el APK de la [última versión](https://github.com/dferrandizmont/sky-hours/releases/latest), ábrelo en tu dispositivo Android y sigue las indicaciones del sistema. Desde la versión 1.0.1 lleva la firma de Google Play, por lo que puedes pasar a Google Play sin desinstalar.
 
 </details>
 
