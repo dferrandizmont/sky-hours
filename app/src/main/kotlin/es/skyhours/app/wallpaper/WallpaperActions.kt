@@ -16,8 +16,6 @@ import es.skyhours.app.R
 import es.skyhours.app.SkyHoursApp
 import es.skyhours.app.data.LockMode
 import es.skyhours.app.sky.RenderOptions
-import es.skyhours.app.sky.Sky
-import es.skyhours.app.sky.SkySchedule
 import es.skyhours.app.sky.SkyState
 import java.io.OutputStream
 import java.text.Normalizer
@@ -248,20 +246,7 @@ object WallpaperActions {
         false
     }
 
-    /** A lock-screen choice becomes active only after Android has accepted the image. */
-    internal suspend fun setLockImage(
-        context: Context,
-        sky: Sky,
-        options: RenderOptions,
-        setBitmap: (Bitmap, Int) -> Int = systemSetBitmap(context),
-    ): StaticImageResult {
-        val app = context.applicationContext as SkyHoursApp
-        return setStaticImage(context, stateOf(app, sky), options, Target.LOCK, setBitmap)
-    }
-
     private fun systemSetBitmap(context: Context): (Bitmap, Int) -> Int = { bitmap, flags ->
         WallpaperManager.getInstance(context).setBitmap(bitmap, null, true, flags)
     }
-
-    fun stateOf(app: SkyHoursApp, sky: Sky): SkyState = SkySchedule.fixedState(app.celestial, sky)
 }

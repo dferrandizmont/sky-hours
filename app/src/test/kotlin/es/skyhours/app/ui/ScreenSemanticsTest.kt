@@ -2,10 +2,18 @@ package es.skyhours.app.ui
 
 import android.app.Activity
 import android.app.Application
+import android.app.WallpaperInfo
 import android.app.WallpaperManager
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Rect
+import android.net.Uri
 import android.os.LocaleList
 import android.os.Looper
 import android.provider.Settings
@@ -20,6 +28,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -28,7 +37,9 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -36,6 +47,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.core.graphics.createBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
@@ -45,20 +57,34 @@ import es.skyhours.app.data.AppSettings
 import es.skyhours.app.data.LockMode
 import es.skyhours.app.sky.MoonPhase
 import es.skyhours.app.sky.ScheduleKind
+import es.skyhours.app.sky.SkySchedule
+import es.skyhours.app.sky.SkyState
+import es.skyhours.app.sky.Solar
 import es.skyhours.app.sky.formatMinutes
 import es.skyhours.app.ui.theme.SkyHoursTheme
 import es.skyhours.app.wallpaper.LiveEngines
+import es.skyhours.app.wallpaper.LockQueryFailingWallpaperManager
+import es.skyhours.app.wallpaper.WallpaperActions
+import java.io.ByteArrayOutputStream
+import java.time.Clock
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -68,6 +94,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowSystemClock
+import org.robolectric.shadows.ShadowWallpaperManager
 
 /** What the screens say to a screen reader and what they show or hide, with the Compose test rule. */
 @OptIn(ExperimentalTestApi::class)
@@ -93,7 +124,8 @@ class ScreenSemanticsTest {
     private fun show(content: @androidx.compose.runtime.Composable (SkyViewModel) -> Unit) {
         lateinit var vm: SkyViewModel
         rule.setContent {
-            vm = androidx.lifecycle.viewmodel.compose.viewModel()
+            // Use this Activity's Application across Robolectric tests that share a sandbox.
+            vm = androidx.lifecycle.viewmodel.compose.viewModel(viewModelStoreOwner = rule.activity)
             SkyHoursTheme { content(vm) }
         }
         rule.waitUntil(5_000) { vm.settings.value != null }
@@ -120,10 +152,40 @@ class ScreenSemanticsTest {
 
     @Test fun everyTileSaysItsNameItsTimeAndWhetherItIsActive() {
         configure()
-        show { HomeScreen(it, {}, {}, {}) }
-        rule.onAllNodes(hasContentDescription("Sunset Fire, today at", substring = true)).assertCountEquals(1)
+        val phoneZone = ZoneId.of("Europe/Madrid")
+        val date = LocalDate.of(2026, 12, 5)
+        val phoneClock = Clock.fixed(date.atTime(12, 0).atZone(phoneZone).toInstant(), phoneZone)
+        val settings = saved()
+        val day = Solar.day(date, settings.latitude!!, settings.longitude!!, phoneZone)
+        val sunset = datedTime(day.sunsetEpochMinutes!!, phoneZone)
+        assertSunsetFireSpeaksTodaysTime(phoneClock, sunset.minutes)
         // Exactly one tile is the sky of this moment.
-        rule.onAllNodes(hasContentDescription(", active", substring = true)).assertCountEquals(1)
+        rule.onAllNodes(hasContentDescription("This is the current sky.", substring = true)).assertCountEquals(1)
+    }
+
+    @Test fun originalScheduleWithoutACityShowsABareTimeAndSpeaksToday() {
+        runBlocking { app.settings.update { AppSettings(onboarded = true, scheduleChosen = true) } }
+        val phoneClock = Clock.fixed(Instant.parse("2026-12-05T11:00:00Z"), ZoneId.of("Europe/Madrid"))
+        assertSunsetFireSpeaksTodaysTime(phoneClock, 18 * 60 + 22)
+        rule.onNode(hasContentDescription(str(R.string.sky_1822), substring = true).and(hasText(str(R.string.sky_1822))))
+            .performClick()
+        rule.onNodeWithText(str(R.string.detail_image_hint_today)).assertExists()
+        rule.onNodeWithText(str(R.string.detail_image_hint)).assertDoesNotExist()
+    }
+
+    private fun assertSunsetFireSpeaksTodaysTime(phoneClock: Clock, sunsetMinutes: Int) {
+        val name = str(R.string.sky_1822)
+        val time = rule.activity.run {
+            formatMinutes(sunsetMinutes, android.text.format.DateFormat.is24HourFormat(this), resources.configuration.locales[0])
+        }
+        show {
+            CompositionLocalProvider(LocalSkyClock provides phoneClock) { HomeScreen(it, {}, {}, {}) }
+        }
+        rule.onAllNodes(
+            hasText(name).and(hasText(time))
+                .and(hasContentDescription(name, substring = true))
+                .and(hasContentDescription("today at $time", substring = true)),
+        ).assertCountEquals(1)
     }
 
     @Test fun lockStillModeLetsTheUserChooseTheSky() {
@@ -162,26 +224,40 @@ class ScreenSemanticsTest {
         assertEquals(oldId, wm.getWallpaperId(WallpaperManager.FLAG_LOCK))
 
         rule.onNodeWithText(str(R.string.settings_lock_static_apply)).performClick()
-        rule.waitUntil(15_000) { saved().lockMode == LockMode.STATIC }
+        awaitOnMainLooper { saved().lockMode == LockMode.STATIC }
         assertEquals("sky-0458", saved().lockSkyId)
         assertTrue(wm.getWallpaperId(WallpaperManager.FLAG_LOCK) > oldId)
     }
 
     private fun saved() = runBlocking { app.settings.flow.first() }
 
-    private fun returnFromPicker(result: Int) {
-        val started = shadowOf(rule.activity).nextStartedActivityForResult
+    private fun returnFromPicker(result: Int, beforeResult: () -> Unit = {}) {
+        val activity = shadowOf(rule.activity)
+        val looper = shadowOf(Looper.getMainLooper())
+        rule.waitUntil(5_000) {
+            looper.idle()
+            activity.peekNextStartedActivityForResult() != null
+        }
+        val started = activity.nextStartedActivityForResult
         assertEquals(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER, started.intent.action)
-        rule.runOnIdle { rule.activity.activityResultRegistry.dispatchResult(started.requestCode, result, null) }
+        rule.runOnIdle {
+            beforeResult()
+            rule.activity.activityResultRegistry.dispatchResult(started.requestCode, result, null)
+        }
     }
 
     private fun awaitPickerRefresh(vm: SkyViewModel) {
         val settled = AtomicBoolean()
         rule.runOnIdle { vm.viewModelScope.launch { vm.awaitWallpaperPicker(); settled.set(true) } }
+        shadowOf(Looper.getMainLooper()).idleFor(1_500, TimeUnit.MILLISECONDS)
+        awaitOnMainLooper(10_000) { settled.get() }
+    }
+
+    private fun awaitOnMainLooper(timeoutMs: Long = 15_000, condition: () -> Boolean) {
         val looper = shadowOf(Looper.getMainLooper())
-        rule.waitUntil(10_000) {
-            looper.idleFor(100, TimeUnit.MILLISECONDS)
-            settled.get()
+        rule.waitUntil(timeoutMs) {
+            looper.idle()
+            condition()
         }
         rule.waitForIdle()
     }
@@ -203,6 +279,27 @@ class ScreenSemanticsTest {
                 rule.waitForIdle()
                 saved().lockMode == LockMode.ANIMATED
             }
+            animated.assertIsSelected()
+        } finally {
+            LiveEngines.remove(engine)
+        }
+    }
+
+    @Test fun aConfirmedAnimatedLockUpdatesSettingsAfterThePhoneSleepsPastTheNoticeDeadline() {
+        configure(LockMode.STATIC)
+        lateinit var vm: SkyViewModel
+        show { vm = it; SettingsScreen(it) {} }
+        val animated = rule.onNodeWithText(str(R.string.settings_lock_animated)).performScrollTo()
+        animated.performClick()
+        returnFromPicker(Activity.RESULT_OK)
+        assertEquals(LockMode.STATIC, saved().lockMode)
+
+        val engine = Any()
+        try {
+            ShadowSystemClock.simulateDeepSleep(Duration.ofSeconds(6))
+            LiveEngines.set(engine, WallpaperManager.FLAG_LOCK)
+            awaitPickerRefresh(vm)
+            assertEquals(LockMode.ANIMATED, saved().lockMode)
             animated.assertIsSelected()
         } finally {
             LiveEngines.remove(engine)
@@ -306,6 +403,383 @@ class ScreenSemanticsTest {
         }
     }
 
+    // ---- "Your phone also put it on the lock screen" ----
+
+    /** Sets the wallpaper from Home and lets the phone report [flags] as the screens that now have it. */
+    private fun applyFromHome(flags: Int, before: Int = 0): Triple<SkyViewModel, Any, Any?> {
+        configure()
+        lateinit var vm: SkyViewModel
+        show { vm = it; HomeScreen(it, {}, {}, {}) }
+        val earlier = if (before != 0) Any().also { LiveEngines.set(it, before) } else null
+        if (earlier != null) rule.runOnIdle { vm.refreshApplied() }
+        val button = if (before != 0) str(R.string.home_applied_change) else str(R.string.home_set_wallpaper)
+        rule.onNodeWithText(button).performClick()
+        returnFromPicker(Activity.RESULT_OK)
+        val engine = Any()
+        LiveEngines.set(engine, flags)
+        awaitPickerRefresh(vm)
+        return Triple(vm, engine, earlier)
+    }
+
+    private fun release(vararg engines: Any?) = engines.forEach { if (it != null) LiveEngines.remove(it) }
+
+    private val both = WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
+
+    @Test @Config(qualifiers = "+w411dp-h1400dp")
+    fun lockScreenTakenAlongWithHomeIsSaidOnceUnderTheStatusRow() {
+        val (_, engine, earlier) = applyFromHome(both)
+        try {
+            rule.onNodeWithText(str(R.string.home_applied_both)).assertIsDisplayed()
+            rule.onNodeWithText(str(R.string.home_lock_also)).assertIsDisplayed()
+            rule.onNodeWithText(str(R.string.home_lock_also_choose)).assertIsDisplayed().assertHasClickAction()
+            rule.onNodeWithContentDescription(str(R.string.home_lock_also_dismiss)).assertIsDisplayed().assertHasClickAction()
+            // Read out as soon as it appears.
+            rule.onNode(hasText(str(R.string.home_lock_also)).and(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)))
+                .assertExists()
+        } finally {
+            release(engine, earlier)
+        }
+    }
+
+    @Test @Config(qualifiers = "+w411dp-h1400dp")
+    fun theLockNoticeIsDismissedAndDoesNotComeBackUntilTheNextApply() {
+        val (vm, engine, earlier) = applyFromHome(both)
+        try {
+            rule.onNodeWithText(str(R.string.home_lock_also)).assertIsDisplayed()
+            rule.onNodeWithContentDescription(str(R.string.home_lock_also_dismiss)).performClick()
+            rule.onAllNodes(hasText(str(R.string.home_lock_also))).assertCountEquals(0)
+            // The phone keeps reporting the same thing: it stays quiet.
+            rule.runOnIdle { vm.refreshApplied() }
+            rule.waitForIdle()
+            rule.onAllNodes(hasText(str(R.string.home_lock_also))).assertCountEquals(0)
+            assertEquals(false, vm.lockAlsoNotice.value)
+        } finally {
+            release(engine, earlier)
+        }
+    }
+
+    @Test @Config(qualifiers = "+w411dp-h1400dp")
+    fun noLockNoticeWhenTheLockScreenIsNotOurs() {
+        val (_, engine, earlier) = applyFromHome(WallpaperManager.FLAG_SYSTEM)
+        try {
+            rule.onNodeWithText(str(R.string.home_applied_home)).assertIsDisplayed()
+            rule.onAllNodes(hasText(str(R.string.home_lock_also))).assertCountEquals(0)
+        } finally {
+            release(engine, earlier)
+        }
+    }
+
+    @Test @Config(qualifiers = "+w411dp-h1400dp")
+    fun noLockNoticeWhenTheLockScreenWasAlreadyOurs() {
+        val (_, engine, earlier) = applyFromHome(both, before = both)
+        try {
+            rule.onNodeWithText(str(R.string.home_applied_both)).assertIsDisplayed()
+            rule.onAllNodes(hasText(str(R.string.home_lock_also))).assertCountEquals(0)
+        } finally {
+            release(engine, earlier)
+        }
+    }
+
+    @Test @Config(qualifiers = "+w411dp-h1400dp", shadows = [LockQueryFailingWallpaperManager::class])
+    fun noLockNoticeWhenThePickerStartedWithAnUnknownLockScreen() {
+        val before = WallpaperActions.applied(app)
+        assertFalse(before.lock)
+        assertFalse(before.lockKnown)
+        val (vm, engine, earlier) = applyFromHome(both)
+        try {
+            rule.onNodeWithText(str(R.string.home_applied_both)).assertIsDisplayed()
+            assertFalse(vm.lockAlsoNotice.value)
+        } finally {
+            release(engine, earlier)
+        }
+    }
+
+    @Test @Config(qualifiers = "+w411dp-h1400dp")
+    fun aHomeReportAfterTheLockReportCompletesTheNotice() =
+        assertLateDestinationCompletesNotice(WallpaperManager.FLAG_LOCK)
+
+    @Test @Config(qualifiers = "+w411dp-h1400dp")
+    fun aLockReportAfterTheHomeReportCompletesTheNotice() =
+        assertLateDestinationCompletesNotice(WallpaperManager.FLAG_SYSTEM)
+
+    private fun assertLateDestinationCompletesNotice(first: Int) {
+        val (vm, engine, earlier) = applyFromHome(first)
+        try {
+            assertFalse(vm.lockAlsoNotice.value)
+            LiveEngines.set(engine, both)
+            awaitOnMainLooper(5_000) { vm.lockAlsoNotice.value }
+            rule.onNodeWithText(str(R.string.home_lock_also)).assertIsDisplayed()
+        } finally {
+            release(engine, earlier)
+        }
+    }
+
+    @Test @Config(qualifiers = "+w411dp-h1400dp", shadows = [ReportingWallpaperManager::class])
+    fun aLateSharedLockReportedOnlyByWallpaperManagerCompletesTheNotice() {
+        configure()
+        val wallpaper = reportingWallpaperManager()
+        lateinit var vm: SkyViewModel
+        show { vm = it; HomeScreen(it, {}, {}, {}) }
+        rule.onNodeWithText(str(R.string.home_set_wallpaper)).performClick()
+        returnFromPicker(Activity.RESULT_OK) { wallpaper.homeInfo = skyHoursWallpaperInfo() }
+        awaitPickerRefresh(vm)
+        rule.onNodeWithText(str(R.string.home_applied_home)).assertIsDisplayed()
+        assertFalse(vm.lockAlsoNotice.value)
+
+        wallpaper.lockId = -1
+        val looper = shadowOf(Looper.getMainLooper())
+        rule.waitUntil(5_000) {
+            looper.idleFor(100, TimeUnit.MILLISECONDS)
+            vm.lockAlsoNotice.value
+        }
+        rule.onNodeWithText(str(R.string.home_lock_also)).assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "+w411dp-h1400dp")
+    fun anExternalLockChangeAfterThePickerWindowDoesNotTriggerTheNotice() {
+        val (vm, engine, earlier) = applyFromHome(WallpaperManager.FLAG_SYSTEM)
+        try {
+            shadowOf(Looper.getMainLooper()).idleFor(6, TimeUnit.SECONDS)
+            LiveEngines.set(engine, both)
+            rule.onNodeWithText(str(R.string.home_applied_both)).assertIsDisplayed()
+            assertFalse(vm.lockAlsoNotice.value)
+            assertEquals(LockMode.NONE, saved().lockMode)
+        } finally {
+            release(engine, earlier)
+        }
+    }
+
+    @Test @Config(qualifiers = "+w411dp-h1400dp", shadows = [ReportingWallpaperManager::class])
+    fun onlyAConfirmedExternalLockReplacementClearsThePendingNotice() {
+        configure()
+        val wallpaper = reportingWallpaperManager()
+        lateinit var vm: SkyViewModel
+        show { vm = it; HomeScreen(it, {}, {}, {}) }
+        rule.onNodeWithText(str(R.string.home_set_wallpaper)).performClick()
+        returnFromPicker(Activity.RESULT_OK) {
+            wallpaper.homeInfo = skyHoursWallpaperInfo()
+            wallpaper.lockId = -1
+        }
+        awaitPickerRefresh(vm)
+        val notice = rule.onNodeWithText(str(R.string.home_lock_also))
+        notice.assertIsDisplayed()
+        shadowOf(Looper.getMainLooper()).idleFor(6, TimeUnit.SECONDS)
+
+        wallpaper.lockId = null
+        rule.runOnIdle {
+            assertFalse(vm.refreshApplied().lockKnown)
+            assertTrue(vm.lockAlsoNotice.value)
+        }
+        wallpaper.lockId = -1
+        rule.runOnIdle { vm.refreshApplied() }
+        notice.assertIsDisplayed()
+
+        wallpaper.lockId = 1
+        rule.runOnIdle {
+            val applied = vm.refreshApplied()
+            assertTrue(applied.lockKnown)
+            assertFalse(applied.lock)
+            assertFalse(vm.lockAlsoNotice.value)
+        }
+        wallpaper.lockId = -1
+        rule.runOnIdle { vm.refreshApplied() }
+        rule.onNodeWithText(str(R.string.home_applied_both)).assertIsDisplayed()
+        notice.assertDoesNotExist()
+    }
+
+    private fun reportingWallpaperManager(): ReportingWallpaperManager =
+        Shadow.extract(WallpaperManager.getInstance(app))
+
+    private fun skyHoursWallpaperInfo(): WallpaperInfo {
+        val service = app.packageManager.getServiceInfo(
+            WallpaperActions.component(app), PackageManager.ComponentInfoFlags.of(PackageManager.GET_META_DATA.toLong()),
+        )
+        return WallpaperInfo(app, ResolveInfo().apply { serviceInfo = service })
+    }
+
+    @Implements(WallpaperManager::class)
+    class ReportingWallpaperManager : ShadowWallpaperManager() {
+        var homeInfo: WallpaperInfo? = null
+        var lockId: Int? = 1
+
+        @Implementation
+        protected fun getWallpaperInfo(which: Int): WallpaperInfo? =
+            if (which == WallpaperManager.FLAG_SYSTEM) homeInfo else null
+
+        @Implementation
+        override fun getWallpaperId(which: Int): Int =
+            if (which == WallpaperManager.FLAG_LOCK) lockId ?: throw SecurityException() else super.getWallpaperId(which)
+    }
+
+    @Test @Config(qualifiers = "+w411dp-h1400dp")
+    fun cancellingChangeKeepsTheNoticeAndReplacingTheLockFromDetailsClearsIt() {
+        val (vm, engine, earlier) = applyFromHome(both)
+        try {
+            val notice = rule.onNodeWithText(str(R.string.home_lock_also))
+            rule.onNodeWithText(str(R.string.home_applied_change)).performClick()
+            notice.assertIsDisplayed()
+            returnFromPicker(Activity.RESULT_CANCELED)
+            awaitPickerRefresh(vm)
+            notice.assertIsDisplayed()
+
+            val name = str(R.string.sky_0458)
+            rule.onNode(hasText(name).and(hasContentDescription(name, substring = true))).performClick()
+            val apply = rule.onNodeWithText(str(R.string.detail_as_image))
+            apply.performClick()
+            rule.onNodeWithText(str(R.string.action_cancel)).performClick()
+            assertTrue(vm.lockAlsoNotice.value)
+
+            apply.performClick()
+            rule.onNodeWithText(str(R.string.detail_replace_confirm)).performClick()
+            awaitOnMainLooper { !vm.lockAlsoNotice.value }
+            assertEquals(LockMode.STATIC, saved().lockMode)
+            assertEquals("sky-0458", saved().lockSkyId)
+
+            LiveEngines.set(engine, WallpaperManager.FLAG_SYSTEM)
+            rule.waitUntil(5_000) { !vm.applied.value.lock }
+            LiveEngines.set(engine, both)
+            rule.onNodeWithText(str(R.string.home_applied_both)).assertIsDisplayed()
+            notice.assertDoesNotExist()
+        } finally {
+            release(engine, earlier)
+        }
+    }
+
+    @Test @Config(qualifiers = "+w411dp-h1400dp")
+    fun chooseAnotherLockImageOpensTheStillSkyListAndReplacesTheLiveLock() {
+        val (vm, engine, earlier) = applyFromHome(both)
+        try {
+            rule.onNodeWithText(str(R.string.home_lock_also_choose)).performClick()
+            rule.onNodeWithText(str(R.string.settings_lock_sky_title)).assertIsDisplayed()
+            rule.onNode(hasText(str(R.string.sky_0458)).and(hasAnyAncestor(isDialog()))).performClick().assertIsSelected()
+            rule.onNodeWithText(str(R.string.settings_lock_static_apply)).performClick()
+            awaitOnMainLooper { saved().lockMode == LockMode.STATIC }
+            assertEquals("sky-0458", saved().lockSkyId)
+            awaitOnMainLooper { !vm.lockAlsoNotice.value }
+            rule.onAllNodes(hasText(str(R.string.home_lock_also))).assertCountEquals(0)
+        } finally {
+            release(engine, earlier)
+        }
+    }
+
+    // ---- the PNG copy shows today's sky, the still wallpapers stay generic ----
+
+    @Test
+    @Config(qualifiers = "w412dp-h915dp-port-mdpi", shadows = [CopyingWallpaperManager::class])
+    fun aPngCopyUsesTodaysStateAndTheStillImagesStayGeneric() {
+        configure()
+        val settings = AppSettings(grain = false)
+        val sky = app.palette.require("sky-2330")
+        val generic = SkySchedule.fixedState(app.celestial, sky)
+        val today = generic.copy(
+            moon = MoonPhase.lookAt(Instant.parse("2026-12-04T22:00:00Z")),
+            moonOpacity = 1f, moonX = 0.5f, moonY = 0.3f,
+        )
+        val todayPreview = SkyTilePreview(today, DatedTime(sky.minutes, LocalDate.of(2026, 12, 5)))
+        val preview = mutableStateOf<SkyTilePreview?>(todayPreview)
+        val message = AtomicReference<String>()
+        show { vm -> SkyDetailBody(vm, sky, settings, sky.minutes, { message.set(it.message) }, preview = preview.value) }
+
+        fun savePng(name: String): Bitmap {
+            message.set(null)
+            val uri = Uri.parse("content://es.skyhours.test/$name.png")
+            val output = ByteArrayOutputStream()
+            shadowOf(rule.activity.contentResolver).registerOutputStream(uri, output)
+            rule.onNodeWithText(str(R.string.detail_save_png)).performScrollTo().performClick()
+            val document = shadowOf(rule.activity).nextStartedActivityForResult
+            assertEquals(Intent.ACTION_CREATE_DOCUMENT, document.intent.action)
+            assertEquals("image/png", document.intent.type)
+            rule.runOnIdle {
+                rule.activity.activityResultRegistry.dispatchResult(document.requestCode, Activity.RESULT_OK, Intent().setData(uri))
+            }
+            rule.waitUntil(15_000) { message.get() != null }
+            assertEquals(str(R.string.detail_save_done), message.get())
+            val bytes = output.toByteArray()
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        }
+
+        val (width, height) = WallpaperActions.imageSize(rule.activity)
+        fun render(state: SkyState) = createBitmap(width, height).also {
+            app.renderer.draw(Canvas(it), width.toFloat(), height.toFloat(), state, settings.renderOptions())
+        }
+        val expectedToday = render(today)
+        val expectedStill = render(generic)
+        assertFalse(expectedToday.sameAs(expectedStill))
+        assertTrue("The document contains the tile's sky", savePng("today").sameAs(expectedToday))
+        rule.runOnIdle { preview.value = null }
+        assertTrue("A missing preview saves the generic sky", savePng("no-preview").sameAs(expectedStill))
+        rule.runOnIdle { preview.value = SkyTilePreview(generic, time = null) }
+        assertTrue("A tile without a time today saves the generic sky", savePng("no-time").sameAs(expectedStill))
+        rule.runOnIdle { preview.value = todayPreview }
+
+        val wallpaper = shadowOf(rule.activity.getSystemService(WallpaperManager::class.java))
+        val targets = listOf(
+            Triple(R.string.detail_target_home, WallpaperManager.FLAG_SYSTEM, R.string.detail_image_done_home),
+            Triple(R.string.detail_target_lock, WallpaperManager.FLAG_LOCK, R.string.detail_image_done_lock),
+        )
+        for ((target, flag, done) in targets) {
+            message.set(null)
+            rule.onNodeWithText(str(target)).performScrollTo().performClick()
+            rule.onNodeWithText(str(R.string.detail_as_image)).performScrollTo().performClick()
+            rule.onNodeWithText(str(R.string.detail_replace_confirm)).assertDoesNotExist()
+            awaitOnMainLooper { message.get() != null }
+            assertEquals(str(done), message.get())
+            assertTrue("The still wallpaper uses the generic sky", wallpaper.getBitmap(flag)?.sameAs(expectedStill) == true)
+        }
+    }
+
+    @Implements(WallpaperManager::class)
+    class CopyingWallpaperManager : ShadowWallpaperManager() {
+        @Implementation
+        override fun setBitmap(bitmap: Bitmap, crop: Rect?, allowBackup: Boolean, which: Int): Int =
+            super.setBitmap(bitmap.copy(Bitmap.Config.ARGB_8888, false), crop, allowBackup, which)
+    }
+
+    @Test fun thePngHintSaysTodaysMoonOnlyWhenTheTileHasATodayState() {
+        configure()
+        val sky = app.palette.require("sky-1204")
+        val preview = mutableStateOf<SkyTilePreview?>(null)
+        show { vm ->
+            SkyDetailBody(vm, sky, AppSettings(), 12 * 60 + 4, {}, preview = preview.value)
+        }
+        rule.onNodeWithText(str(R.string.detail_save_png_hint)).assertExists()
+        rule.onNodeWithText(str(R.string.detail_save_png_hint_today)).assertDoesNotExist()
+        rule.runOnIdle {
+            preview.value = SkyTilePreview(SkySchedule.fixedState(app.celestial, sky), DatedTime(12 * 60 + 4, LocalDate.of(2026, 12, 5)))
+        }
+        rule.onNodeWithText(str(R.string.detail_save_png_hint_today)).assertExists()
+        rule.onNodeWithText(str(R.string.detail_save_png_hint)).assertDoesNotExist()
+    }
+
+    // ---- a sky whose time falls in the hour the clocks skip ----
+
+    @Test @Config(qualifiers = "+en-rUS-w411dp-h1400dp")
+    fun anActiveClockGapTileGivesItsFullVisibleAndSpokenLabelsInEnglish() = assertActiveClockGapTile(
+        "Astronomical Dawn", "No set time · now", "Astronomical Dawn, no set time. This is the current sky.",
+    )
+
+    @Test @Config(qualifiers = "+es-rES-w411dp-h1400dp")
+    fun anActiveClockGapTileGivesItsFullVisibleAndSpokenLabelsInSpanish() = assertActiveClockGapTile(
+        "Alba astronómica", "Sin hora · ahora", "Alba astronómica, sin hora. Es el cielo actual.",
+    )
+
+    private fun assertActiveClockGapTile(name: String, visibleLabel: String, spokenLabel: String) {
+        runBlocking {
+            app.settings.update {
+                AppSettings(
+                    onboarded = true, scheduleChosen = true, schedule = ScheduleKind.CUSTOM,
+                    customMinutes = mapOf("sky-0458" to 150, "sky-0612" to 210),
+                )
+            }
+        }
+        val zone = ZoneId.of("Europe/Madrid")
+        val clock = Clock.fixed(ZonedDateTime.parse("2026-03-29T01:45+01:00[Europe/Madrid]").toInstant(), zone)
+        show { CompositionLocalProvider(LocalSkyClock provides clock) { HomeScreen(it, {}, {}, {}) } }
+        rule.onNode(hasText(name).and(hasText(visibleLabel)).and(hasContentDescription(spokenLabel)))
+            .assertIsDisplayed().performClick()
+        rule.onNode(hasText(visibleLabel).and(hasAnyAncestor(isDialog()))).assertIsDisplayed()
+    }
+
     @Test fun resumingUpdatesTheClockFormatWithTheTimePickerOpen() {
         configure()
         val resolver = rule.activity.contentResolver
@@ -333,9 +807,15 @@ class ScreenSemanticsTest {
 
     @Test fun skyDetailsDistinguishPinnedOtherFixedAndSkippedSkies() {
         configure()
-        val sky = app.palette.require("sky-2330")
+        val sky = app.palette.require("sky-0458")
         val details = mutableStateOf(AppSettings(fixed = true, fixedSkyId = sky.id))
-        show { SkyDetailBody(it, sky, details.value, null, {}) }
+        val now = mutableStateOf(ZonedDateTime.parse("2026-06-21T12:00+02:00[Arctic/Longyearbyen]"))
+        show { vm ->
+            val settings = details.value
+            val grid = vm.skyGrid(settings, now.value)
+            val preview = grid.tiles.getValue(sky.id)
+            SkyDetailBody(vm, sky, settings, preview.time?.minutes, {}, preview = preview)
+        }
         val pinned = str(R.string.detail_sky_pinned)
         val skipped = str(R.string.skipped_today)
         val why = str(R.string.detail_skipped_why)
@@ -348,21 +828,35 @@ class ScreenSemanticsTest {
         rule.onAllNodes(hasText(skipped).or(hasText(original))).assertCountEquals(0)
         rule.runOnIdle { details.value = details.value.copy(fixedSkyId = "sky-1204") }
         rule.onAllNodes(hasText(pinned).or(hasText(skipped)).or(hasText(original))).assertCountEquals(0)
-        rule.runOnIdle { details.value = details.value.copy(fixed = false, schedule = ScheduleKind.SUN) }
+        rule.runOnIdle {
+            details.value = AppSettings(
+                schedule = ScheduleKind.SUN, latitude = 78.2232, longitude = 15.6469,
+                placeName = "Longyearbyen, Svalbard", placeZone = "Arctic/Longyearbyen",
+            )
+        }
         rule.onNodeWithText(skipped).assertIsDisplayed()
         rule.onNodeWithText(why).assertIsDisplayed()
+        rule.onNodeWithText(str(R.string.detail_image_hint)).assertExists()
+        rule.onNodeWithText(str(R.string.detail_image_hint_today)).assertDoesNotExist()
         rule.onAllNodes(hasText(original)).assertCountEquals(0)
-        rule.runOnIdle { details.value = details.value.copy(schedule = ScheduleKind.CUSTOM) }
+        rule.runOnIdle {
+            now.value = ZonedDateTime.parse("2026-03-29T12:00+02:00[Europe/Madrid]")
+            details.value = AppSettings(schedule = ScheduleKind.CUSTOM, customMinutes = mapOf(sky.id to 150))
+        }
         rule.onNodeWithText(original).assertIsDisplayed()
+        rule.onNodeWithText(str(R.string.detail_skipped_clock_change)).assertIsDisplayed()
+        // A clock change is not a skipped day: the sky simply has no set time today.
+        rule.onNodeWithText(str(R.string.no_time_today)).assertIsDisplayed()
+        rule.onAllNodes(hasText(skipped)).assertCountEquals(0)
     }
 
-    @Test fun savingAPngCopyIsTheQuietestOfTheThreeActionsAndOpensTheSystemFilePicker() {
+    @Test @Config(qualifiers = "+es-rES")
+    fun savingAPngCopyIsTheQuietestOfTheThreeActionsAndOpensTheSystemFilePicker() {
         configure()
         val sky = app.palette.require("sky-1204")
         show { SkyDetailBody(it, sky, AppSettings(), 12 * 60 + 4, {}) }
         val top = { id: Int -> rule.onNodeWithText(str(id)).fetchSemanticsNode().boundsInRoot.top }
-        // Hierarchy: Pin > Set as image > Save a PNG copy, in that order on the screen; the copy comes after the apply
-        // controls (screen choice, notice), which do not apply to it, and says the wallpaper is left alone.
+        // The save action and its hint come after the controls for setting the wallpaper.
         assertTrue(top(R.string.detail_pin) < top(R.string.detail_as_image))
         assertTrue(top(R.string.detail_as_image) < top(R.string.detail_save_png))
         assertTrue(top(R.string.detail_save_png) < top(R.string.detail_save_png_hint))
@@ -373,7 +867,7 @@ class ScreenSemanticsTest {
         assertEquals(android.content.Intent.ACTION_CREATE_DOCUMENT, started.intent.action)
         assertEquals("image/png", started.intent.type)
         val title = started.intent.getStringExtra(android.content.Intent.EXTRA_TITLE)!!
-        assertTrue(title, title.startsWith("sky-hours-") && title.endsWith(".png") && ' ' !in title)
+        assertTrue(title, Regex("sky-hours-mediodia-[0-9]+x[0-9]+\\.png").matches(title))
     }
 
     @Test fun moonEventSearchOnlyRunsForVisibleDetailsAndExpiresAtTheEvent() {

@@ -33,6 +33,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Schedule
@@ -82,7 +84,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -154,6 +158,9 @@ fun HomeScreen(
     }
     val resources = LocalResources.current
     val welcome by vm.welcomeNotice.collectAsState()
+    val lockAlsoPending by vm.lockAlsoNotice.collectAsState()
+    val lockApplying by vm.lockApplying.collectAsState()
+    var lockDialog by rememberSaveable { mutableStateOf(false) }
 
     // Only the hour the user chose with the slider survives a rotation; the hour the demo is passing through does not.
     var preview by rememberSaveable { mutableStateOf<Float?>(null) }
@@ -171,25 +178,25 @@ fun HomeScreen(
         }
     }
 
-    // Date and zone are part of every key: a change of day, of time zone or of clock must recompute.
     val date = nowDt.toLocalDate()
     val zone = nowDt.zone
-    val config = s.toConfig()
-    val anchors = remember(config, date, zone) { vm.anchors(s, date, zone) }
+    val palette = vm.palette
+    val grid = remember(s, nowDt) { vm.skyGrid(s, nowDt) }
+    val showToday = grid.showToday
+    val skippedWithoutDate = grid.skippedWithoutDate
     val nowMinutes = nowDt.hour * 60.0 + nowDt.minute
     val minutes = demoMinutes ?: preview?.toDouble() ?: nowMinutes
     val isNow = demoMinutes == null && preview == null
-    val palette = vm.palette
     val now = nowDt.toInstant()
     val shownInstant = if (isNow) now else SkySchedule.civilInstant(date, zone, minutes)
     val nowState = remember(s, now, zone) { vm.stateAt(s, now, zone) }
-    val effective = remember(anchors, s.fixed) { SkySchedule.effectiveTimes(anchors, s.fixed) }
     val options = rememberRenderOptions(s)
     val eventLookup = remember(s.skyEvents, date, zone, s.latitude, s.longitude, upcomingEvents) {
         mutableStateOf<((Instant) -> SkyEvents.Upcoming?)?>(null)
     }
 
-    fun launchPicker() = vm.openWallpaperPicker(context) { picker.launch(it) }
+    // From here the user may ask for the home screen only, so the app watches whether the lock screen comes along.
+    fun launchPicker() = vm.openWallpaperPicker(context, watchLock = true) { picker.launch(it) }
 
     /** A message at the bottom; with an action ("Undo", "See it") it stays longer and runs it on tap. */
     fun show(notice: Notice) {
@@ -269,7 +276,7 @@ fun HomeScreen(
             if (s.fixed) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     PinnedStrip(
-                        skyName = vm.palette[s.fixedSkyId]?.let { skyName(it) } ?: s.fixedSkyId,
+                        skyName = vm.palette[s.fixedSkyId]?.let { skyName(it) } ?: stringResource(R.string.sky_unknown),
                         onBack = { vm.update { it.backToAutomatic() } },
                         wide = wide,
                     )
@@ -322,6 +329,16 @@ fun HomeScreen(
             if (applied.any) {
                 item(span = { GridItemSpan(maxLineSpan) }) { AppliedRow(applied, onChange = ::launchPicker, wide = wide) }
             }
+            if (showLockAlsoNotice(lockAlsoPending, applied)) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    LockAlsoNotice(
+                        onChoose = { lockDialog = true },
+                        onDismiss = vm::dismissLockAlsoNotice,
+                        enabled = !lockApplying,
+                        wide = wide,
+                    )
+                }
+            }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 ModeRow(vm, s, onClick = onOpenMode)
             }
@@ -346,12 +363,20 @@ fun HomeScreen(
             }
             items(palette.skies, key = { it.id }) { sky ->
                 val active = nowState.dominant.id == sky.id
+                val tile = grid.tiles.getValue(sky.id)
+                val event = tile.time
+                val label = event?.let {
+                    if (active) formatMinutes(it.minutes) else formatEventTime(it, date, showToday)
+                }
+                val spokenLabel = label?.let {
+                    if (!active && !showToday && event.date == date) stringResource(R.string.time_today, it) else it
+                }
                 SkyTile(
                     sky = sky,
-                    state = remember(sky) { vm.fixedState(sky) },
+                    state = tile.state,
                     options = options,
-                    time = tileTime(sky, effective, s),
-                    description = tileDescription(sky, effective, s, active),
+                    time = tileTime(sky, label, s, active, skippedWithoutDate, tile.clockGap),
+                    description = tileDescription(sky, spokenLabel, s, active, skippedWithoutDate, tile.clockGap),
                     active = active,
                     ratio = tileRatio,
                     onClick = { detailId = sky.id },
@@ -360,15 +385,32 @@ fun HomeScreen(
         }
     }
 
+    if (lockDialog) {
+        // The same still-sky flow as Settings: a generic image of the chosen sky goes on the lock screen only.
+        LockSkyDialog(
+            vm = vm,
+            selectedId = s.lockSkyId,
+            onApply = { skyId ->
+                lockDialog = false
+                vm.applyLockStill(context, s, skyId) { result -> show(Notice(resources.getString(lockStillMessage(result)))) }
+            },
+            onDismiss = { lockDialog = false },
+        )
+    }
+
     detailId?.let { id ->
         palette[id]?.let { sky ->
             SkyDetailSheet(
                 vm = vm,
                 sky = sky,
                 settings = s,
-                effectiveMinutes = effective[sky.id],
+                preview = grid.tiles.getValue(sky.id),
+                date = date,
                 onDismiss = { detailId = null },
                 onMessage = ::show,
+                active = nowState.dominant.id == sky.id,
+                showToday = showToday,
+                skippedWithoutDate = skippedWithoutDate,
             )
         }
     }
@@ -423,24 +465,44 @@ internal fun rememberNextMoonEvent(
 }
 
 @Composable
-private fun tileTime(sky: Sky, effective: Map<String, Int>, s: AppSettings): String {
+private fun tileTime(
+    sky: Sky, label: String?, s: AppSettings, active: Boolean, skippedWithoutDate: Boolean, clockGap: Boolean,
+): String {
     if (s.fixed) {
         return if (s.fixedSkyId == sky.id) stringResource(R.string.mode_fixed) else formatMinutes(sky.minutes)
     }
-    return effective[sky.id]?.let { formatMinutes(it) } ?: stringResource(R.string.skipped_today)
+    return label ?: stringResource(
+        when {
+            active -> R.string.no_time
+            clockGap -> R.string.no_time_today
+            skippedWithoutDate -> R.string.skipped
+            else -> R.string.skipped_today
+        },
+    )
 }
 
-/** "Sunset Fire, today at 17:20, active": what a screen reader says for a tile (the picture says nothing). */
+/** A tile announces its sky, schedule and current status. */
 @Composable
-private fun tileDescription(sky: Sky, effective: Map<String, Int>, s: AppSettings, active: Boolean): String {
+private fun tileDescription(
+    sky: Sky, label: String?, s: AppSettings, active: Boolean, skippedWithoutDate: Boolean, clockGap: Boolean = false,
+): String {
     val name = skyName(sky)
     if (s.fixed) {
         return if (s.fixedSkyId == sky.id) stringResource(R.string.home_sky_desc_pinned, name)
         else stringResource(R.string.home_sky_desc_normally, name, formatMinutes(sky.minutes))
     }
-    val m = effective[sky.id] ?: return stringResource(R.string.home_sky_desc_skipped, name)
-    return if (active) stringResource(R.string.home_sky_desc_active, name, formatMinutes(m))
-    else stringResource(R.string.home_sky_desc_time, name, formatMinutes(m))
+    if (label == null) {
+        return stringResource(
+            when {
+                active -> R.string.home_sky_desc_no_time_active
+                clockGap -> R.string.home_sky_desc_no_time
+                skippedWithoutDate -> R.string.home_sky_desc_skipped_without_date
+                else -> R.string.home_sky_desc_skipped
+            },
+            name,
+        )
+    }
+    return stringResource(if (active) R.string.home_sky_desc_active else R.string.home_sky_desc_time, name, label)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -642,6 +704,58 @@ internal fun AppliedRow(applied: AppliedState, onChange: () -> Unit, wide: Boole
     }
 }
 
+/**
+ * "Your phone also put it on the lock screen": said once under the status row when the lock screen came along with a
+ * home-screen apply. Calm, dismissible, with one way out: a still image of another sky for the lock screen.
+ */
+@Composable
+internal fun LockAlsoNotice(onChoose: () -> Unit, onDismiss: () -> Unit, enabled: Boolean = true, wide: Boolean = false) {
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        val icon = @Composable { Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        // Announced when it appears (the picker has just closed and nothing else on screen says it).
+        val text = @Composable { modifier: Modifier ->
+            Text(
+                stringResource(R.string.home_lock_also),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        val choose = @Composable {
+            TextButton(onClick = onChoose, enabled = enabled) { Text(stringResource(R.string.home_lock_also_choose)) }
+        }
+        val dismiss = @Composable {
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.home_lock_also_dismiss))
+            }
+        }
+        if (wide) {
+            Row(
+                Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                icon()
+                text(Modifier.weight(1f))
+                choose()
+                dismiss()
+            }
+        } else {
+            Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    icon()
+                    text(Modifier.weight(1f))
+                    dismiss()
+                }
+                Box(Modifier.align(Alignment.End).padding(end = 4.dp)) { choose() }
+            }
+        }
+    }
+}
+
 @Composable
 private fun SetWallpaperButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Button(onClick = onClick, modifier = modifier) {
@@ -701,7 +815,8 @@ private fun AppliedNoneText(title: Int, hint: Int, modifier: Modifier = Modifier
 @Composable
 private fun ModeRow(vm: SkyViewModel, s: AppSettings, onClick: () -> Unit) {
     val summary = if (s.fixed) {
-        stringResource(R.string.home_mode_fixed, vm.palette[s.fixedSkyId]?.let { skyName(it) } ?: s.fixedSkyId)
+        val name = vm.palette[s.fixedSkyId]?.let { skyName(it) } ?: stringResource(R.string.sky_unknown)
+        stringResource(R.string.home_mode_fixed, name)
     } else {
         val kind = when (s.schedule) {
             ScheduleKind.ORIGINAL -> stringResource(R.string.mode_schedule_original)

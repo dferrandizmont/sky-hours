@@ -4,12 +4,17 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
+import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import es.skyhours.app.SkyHoursApp
 import es.skyhours.app.data.AppSettings
 import es.skyhours.app.data.CityIndex
-import es.skyhours.app.sky.Anchor
+import es.skyhours.app.data.SampledPickerLock
+import es.skyhours.app.data.WallpaperPickerReconciliation
+import es.skyhours.app.sky.RenderOptions
 import es.skyhours.app.sky.Sky
 import es.skyhours.app.sky.SkyEvents
 import es.skyhours.app.sky.SkySchedule
@@ -17,12 +22,15 @@ import es.skyhours.app.sky.SkyState
 import es.skyhours.app.wallpaper.AppliedState
 import es.skyhours.app.wallpaper.LiveEngines
 import es.skyhours.app.wallpaper.StaticImageResult
+import es.skyhours.app.wallpaper.Target
 import es.skyhours.app.wallpaper.WallpaperActions
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlinx.coroutines.Dispatchers
+import java.time.ZonedDateTime
+import java.util.UUID
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,17 +39,26 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
-class SkyViewModel(application: Application) : AndroidViewModel(application) {
+private const val PICKER_RECONCILIATION_MS = 5_000L
+private const val PICKER_POLL_MS = 700L
+private const val PICKER_ID = "wallpaper_picker_id"
+private const val PICKER_RESULT_DEADLINE = "wallpaper_picker_result_deadline"
+
+class SkyViewModel(
+    application: Application,
+    private val savedStateHandle: SavedStateHandle,
+) : AndroidViewModel(application) {
     private val app = application as SkyHoursApp
 
     val palette = app.palette
     val celestial = app.celestial
+    private val skyGridCache = SkyGridCache(palette, celestial, app::stateAt)
 
     /** Null until DataStore has answered (a few milliseconds): the UI shows nothing meanwhile. */
     val settings: StateFlow<AppSettings?> =
-        app.settings.flow.map { saved ->
+        app.settingsWithCityZone.map { saved ->
             saved.copy(fixedSkyId = palette.fixedSky(saved.fixedSkyId).id, lockSkyId = palette.fixedSky(saved.lockSkyId).id)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -50,7 +67,15 @@ class SkyViewModel(application: Application) : AndroidViewModel(application) {
     private val _lockApplying = MutableStateFlow(false)
     val lockApplying: StateFlow<Boolean> = _lockApplying
     private var wallpaperPickerRefresh: Job? = null
-    private var lateLockReconciliation: Job? = null
+    private var latePickerReconciliation: Job? = null
+    private val bootCount by lazy { Settings.Global.getInt(app.contentResolver, Settings.Global.BOOT_COUNT, 0) }
+
+    private val _lockAlsoNotice = MutableStateFlow(false)
+    /**
+     * Set when a picker opened from Home ended with the lock screen ours as well although it was not before: some
+     * phones apply the live wallpaper to both screens whatever the user chose. Home says so once, until the next apply.
+     */
+    val lockAlsoNotice: StateFlow<Boolean> = _lockAlsoNotice
 
     /** Where the wallpaper was just set from the welcome screen; Home says so once, then clears it. */
     private val _welcomeNotice = MutableStateFlow<AppliedState?>(null)
@@ -60,46 +85,195 @@ class SkyViewModel(application: Application) : AndroidViewModel(application) {
     val cities: StateFlow<CityIndex?> = _cities
     private var citiesLoading = false
 
+    private val restoredPicker = viewModelScope.async {
+        val saved = app.settings.readWallpaperPicker()
+        if (!savedStateHandle.contains(PICKER_ID) && !savedStateHandle.contains(PICKER_RESULT_DEADLINE)) {
+            saved.reconciliation?.let { savedStateHandle[PICKER_ID] = it.id }
+        }
+        _lockAlsoNotice.value = saved.noticePending
+        refreshApplied()
+        saved.reconciliation
+    }
+
     init {
         viewModelScope.launch { LiveEngines.changes.collect { refreshApplied() } }
+        wallpaperPickerRefresh = viewModelScope.launch {
+            val picker = restoredPicker.await() ?: return@launch
+            if (picker.bootCount != bootCount) {
+                clearPickerReconciliation(picker.id)
+                return@launch
+            }
+            val deadline = savedStateHandle.get<Long>(PICKER_RESULT_DEADLINE)
+            val pending = if (picker.deadline == null && deadline != null &&
+                savedStateHandle.get<String>(PICKER_ID) == picker.id
+            ) {
+                savePickerResult(deadline, picker.id)
+            } else {
+                picker
+            }
+            pending?.let { reconcileWallpaperPicker(it) }
+        }
     }
 
     fun refreshApplied(): AppliedState {
-        return WallpaperActions.applied(app).also { _applied.value = it }
+        val actual = WallpaperActions.applied(app)
+        if (actual.lockKnown && !actual.lock) dismissLockAlsoNotice()
+        _applied.value = actual
+        return actual
     }
 
-    fun openWallpaperPicker(context: Context, launch: (Intent) -> Unit) {
-        WallpaperActions.openPicker(context) {
-            cancelLockReconciliation()
-            launch(it)
+    /**
+     * Opens the system picker. With [watchLock] (the picker of Home, where the user may ask for the home screen only)
+     * the lock screen is remembered, so that [finishWallpaperPicker] can tell whether the phone also took it.
+     */
+    fun openWallpaperPicker(context: Context, watchLock: Boolean = false, launch: (Intent) -> Unit) {
+        stopPickerRefresh()
+        savedStateHandle.remove<Long>(PICKER_RESULT_DEADLINE)
+        wallpaperPickerRefresh = viewModelScope.launch {
+            restoredPicker.await()
+            val before = if (watchLock) WallpaperActions.applied(app) else null
+            val picker = WallpaperPickerReconciliation(
+                id = UUID.randomUUID().toString(),
+                beforeLock = before?.takeIf { it.lockKnown }?.lock,
+                bootCount = bootCount,
+            )
+            app.settings.editWallpaperPicker { it.copy(reconciliation = picker) } ?: return@launch
+            savedStateHandle[PICKER_ID] = picker.id
+            var launched = false
+            WallpaperActions.openPicker(context) {
+                launch(it)
+                launched = true
+            }
+            if (!launched) clearPickerReconciliation(picker.id)
         }
+    }
+
+    fun dismissLockAlsoNotice() {
+        if (!_lockAlsoNotice.compareAndSet(true, false)) return
+        viewModelScope.launch { app.settings.editWallpaperPicker { it.copy(noticePending = false) } }
     }
 
     fun finishWallpaperPicker(resultCode: Int) {
-        cancelLockReconciliation()
+        val returnedAt = SystemClock.elapsedRealtime()
+        val deadline = (returnedAt + PICKER_RECONCILIATION_MS).takeIf { resultCode == Activity.RESULT_OK }
+        // Android can save the activity before DataStore commits the delivered result.
+        if (deadline != null) savedStateHandle[PICKER_RESULT_DEADLINE] = deadline
+        else savedStateHandle.remove<Long>(PICKER_RESULT_DEADLINE)
+        stopPickerRefresh()
         refreshApplied()
         wallpaperPickerRefresh = viewModelScope.launch {
-            // The picker can return before Android publishes the new destination.
-            delay(700)
-            refreshApplied()
-            delay(700)
-            val actual = refreshApplied()
-            if (resultCode != Activity.RESULT_OK) return@launch
-            app.settings.update { it.copy(lockMode = actual.lockModeAfterPicker(it.lockMode)) }
-            lateLockReconciliation = viewModelScope.launch {
-                val confirmed = applied.first { it.lockKnown && (!actual.lockKnown || it.lock != actual.lock) }
-                app.settings.update { it.copy(lockMode = confirmed.lockModeAfterPicker(it.lockMode)) }
+            restoredPicker.await()
+            if (deadline == null) {
+                clearPickerReconciliation()
+                settleWallpaperPicker(returnedAt)
+                refreshApplied()
+                return@launch
             }
+
+            savePickerResult(deadline)?.let { reconcileWallpaperPicker(it) }
         }
+    }
+
+    private suspend fun savePickerResult(deadline: Long, pickerId: String? = null): WallpaperPickerReconciliation? {
+        val saved = app.settings.editWallpaperPicker { state ->
+            val picker = state.reconciliation ?: return@editWallpaperPicker state
+            if (pickerId != null && picker.id != pickerId) return@editWallpaperPicker state
+            if (picker.bootCount != bootCount) return@editWallpaperPicker state.copy(reconciliation = null)
+            if (picker.deadline != null) return@editWallpaperPicker state
+            state.copy(reconciliation = picker.copy(deadline = deadline), noticePending = false)
+        } ?: return null
+        savedStateHandle.remove<Long>(PICKER_RESULT_DEADLINE)
+        if (!saved.noticePending) _lockAlsoNotice.value = false
+        return saved.reconciliation?.takeIf { pickerId == null || it.id == pickerId }
+    }
+
+    private suspend fun settleWallpaperPicker(returnedAt: Long) {
+        // Use the original settle time after restoration. Android can publish destinations after returning.
+        val pollAt = returnedAt + PICKER_POLL_MS
+        if (SystemClock.elapsedRealtime() < pollAt) {
+            delay(pollAt - SystemClock.elapsedRealtime())
+            refreshApplied()
+        }
+        delay(pollAt + PICKER_POLL_MS - SystemClock.elapsedRealtime())
+    }
+
+    private suspend fun reconcileWallpaperPicker(picker: WallpaperPickerReconciliation) {
+        val deadline = picker.deadline ?: return
+        if (picker.settingsUpdated && SystemClock.elapsedRealtime() >= deadline) {
+            clearPickerReconciliation(picker.id)
+            return
+        }
+        if (!picker.settingsUpdated) settleWallpaperPicker(deadline - PICKER_RECONCILIATION_MS)
+
+        val actual = refreshApplied()
+        // A successful picker result still updates Settings if the device slept past the notice deadline.
+        val saved = recordPickerSample(picker, actual) ?: return
+        latePickerReconciliation = viewModelScope.launch {
+            var current = saved
+            var previous = actual
+            while (true) {
+                val remaining = deadline - SystemClock.elapsedRealtime()
+                if (remaining <= 0) break
+                val report = withTimeoutOrNull(minOf(PICKER_POLL_MS, remaining)) {
+                    applied.first { it != previous }
+                }
+                if (SystemClock.elapsedRealtime() >= deadline) break
+                // The manager can publish new destinations without a live engine change.
+                val confirmed = report ?: refreshApplied()
+                current = recordPickerSample(current, confirmed) ?: return@launch
+                previous = confirmed
+            }
+            clearPickerReconciliation(picker.id)
+        }
+    }
+
+    private suspend fun recordPickerSample(
+        picker: WallpaperPickerReconciliation,
+        actual: AppliedState,
+    ): WallpaperPickerReconciliation? {
+        val sampledLock = when {
+            !actual.lockKnown -> SampledPickerLock.UNKNOWN
+            actual.lock -> SampledPickerLock.APPLIED
+            else -> SampledPickerLock.NOT_APPLIED
+        }
+        val lockChanged = sampledLock != picker.lastSampledLock
+        val updateSettings = !picker.settingsUpdated || (lockChanged && actual.lockKnown && picker.lastSampledLock != null)
+        val earnNotice = !picker.noticeEarned && lockAlsoTaken(picker.beforeLock, actual) &&
+            SystemClock.elapsedRealtime() < checkNotNull(picker.deadline)
+        if (!updateSettings && !earnNotice && !lockChanged) return picker
+        val saved = app.settings.saveWallpaperPickerSample(
+            picker, sampledLock, if (updateSettings) actual::lockModeAfterPicker else null, earnNotice,
+        ) ?: return null
+        val record = saved.reconciliation?.takeIf { it.id == picker.id } ?: return null
+        if (earnNotice && saved.noticePending) {
+            _lockAlsoNotice.value = true
+            if (_applied.value.lockKnown && !_applied.value.lock) dismissLockAlsoNotice()
+        }
+        return record
     }
 
     suspend fun awaitWallpaperPicker() {
         wallpaperPickerRefresh?.join()
     }
 
-    internal fun cancelLockReconciliation() {
+    internal fun cancelLockReconciliation(): Job {
+        stopPickerRefresh()
+        savedStateHandle.remove<Long>(PICKER_RESULT_DEADLINE)
+        return viewModelScope.launch {
+            restoredPicker.await()
+            clearPickerReconciliation()
+        }
+    }
+
+    private fun stopPickerRefresh() {
         wallpaperPickerRefresh?.cancel()
-        lateLockReconciliation?.cancel()
+        latePickerReconciliation?.cancel()
+    }
+
+    private suspend fun clearPickerReconciliation(id: String? = null) {
+        app.settings.editWallpaperPicker { state ->
+            if (id == null || state.reconciliation?.id == id) state.copy(reconciliation = null) else state
+        }
     }
 
     fun announceApplied(where: AppliedState) {
@@ -176,34 +350,40 @@ class SkyViewModel(application: Application) : AndroidViewModel(application) {
 
     fun applyLockStill(context: Context, s: AppSettings, skyId: String, onResult: (StaticImageResult) -> Unit) {
         if (!_lockApplying.compareAndSet(false, true)) return
-        cancelLockReconciliation()
         val sky = palette.fixedSky(skyId)
         viewModelScope.launch {
             val result = try {
-                WallpaperActions.setLockImage(context, sky, s.renderOptions())
+                val preview = skyGrid(s, ZonedDateTime.now()).tiles.getValue(sky.id)
+                applyStillImage(context, imageState(sky, preview), s.renderOptions(), Target.LOCK).await()
             } finally {
                 _lockApplying.value = false
             }
-            if (result.imageApplied) refreshApplied()
             onResult(result)
         }
     }
+
+    /** A confirmed image change can finish even if its sheet closes while Android is applying it. */
+    internal fun applyStillImage(context: Context, state: SkyState, options: RenderOptions, target: Target) =
+        viewModelScope.async {
+            if (target != Target.HOME) cancelLockReconciliation().join()
+            WallpaperActions.setStaticImage(context, state, options, target).also { result ->
+                if (result.imageApplied) {
+                    if (target != Target.HOME) dismissLockAlsoNotice()
+                    refreshApplied()
+                }
+            }
+        }
 
     /** Reads the city base once, off the main thread. */
     fun loadCities() {
         if (citiesLoading || _cities.value != null) return
         citiesLoading = true
         viewModelScope.launch {
-            _cities.value = withContext(Dispatchers.IO) {
-                app.assets.open("cities.tsv").use { CityIndex.parse(it) }
-            }
+            _cities.value = app.loadCities()
         }
     }
 
     // ---- schedule helpers shared by the screens -----------------------------------------------
-
-    fun anchors(s: AppSettings, date: LocalDate, zone: ZoneId): List<Anchor> =
-        SkySchedule.anchors(palette, s.toConfig(), date, zone)
 
     /** The sky at a real instant: what the wallpaper itself shows. */
     fun stateAt(s: AppSettings, instant: Instant, zone: ZoneId = ZoneId.systemDefault()): SkyState =
@@ -213,4 +393,23 @@ class SkyViewModel(application: Application) : AndroidViewModel(application) {
         app.skyEvents.upcomingForDay(date, zone = zone, lat = s.latitude, lon = s.longitude)
 
     fun fixedState(sky: Sky): SkyState = SkySchedule.fixedState(celestial, sky)
+
+    internal fun skyGrid(s: AppSettings, now: ZonedDateTime): SkyGrid = skyGridCache.get(s, now)
+
+    /**
+     * The sky an image is drawn from. A copy saved as PNG passes [useToday] to show what the card shows (today's moon);
+     * the still wallpapers stay generic because they stay on the screen for days.
+     */
+    internal fun imageState(sky: Sky, preview: SkyTilePreview?, useToday: Boolean = false): SkyState =
+        if (useToday && preview != null) preview.state else fixedState(sky)
 }
+
+/**
+ * True when a picker that began with the lock screen not ours ended with both screens ours. The system picker does
+ * not say what the user chose, so this is the closest the app can get to "the phone also took the lock screen".
+ */
+internal fun lockAlsoTaken(beforeLock: Boolean?, after: AppliedState): Boolean =
+    beforeLock == false && after.home && after.lock
+
+/** The notice stays up only while the lock screen is still ours. */
+internal fun showLockAlsoNotice(pending: Boolean, applied: AppliedState): Boolean = pending && applied.lock

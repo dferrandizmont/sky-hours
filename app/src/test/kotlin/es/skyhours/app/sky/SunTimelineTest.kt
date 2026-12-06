@@ -1,11 +1,17 @@
 package es.skyhours.app.sky
 
+import es.skyhours.app.R
+import es.skyhours.app.data.AppSettings
+import es.skyhours.app.ui.datedTime
+import es.skyhours.app.ui.relativeTimeLabel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,6 +22,7 @@ class SunTimelineTest {
     private val celestial = TestData.celestial
     private val madrid = ZoneId.of("Europe/Madrid")
     private val oslo = ZoneId.of("Europe/Oslo")
+    private val qaNow = LocalDateTime.of(2026, 12, 5, 20, 15).atZone(madrid)
 
     private val sunValencia = ScheduleConfig(mode = SkyMode.Auto(ScheduleKind.SUN), latitude = 39.4699, longitude = -0.3763)
     private val sunTromso = ScheduleConfig(mode = SkyMode.Auto(ScheduleKind.SUN), latitude = 69.6492, longitude = 18.9553)
@@ -157,6 +164,121 @@ class SunTimelineTest {
         val a = SkySchedule.sunAnchors(palette, d, 39.4699, -0.3763, madrid).first { it.sky.id == "sky-0647" }.minutes
         val b = SkySchedule.sunAnchors(palette, d, 39.4699, -0.3763, ZoneId.of("UTC")).first { it.sky.id == "sky-0647" }.minutes
         assertEquals(120.0, a - b, 0.01) // CEST is UTC+2
+    }
+
+    private fun chosenCity(lat: Double, lon: Double, name: String, zoneId: String): ScheduleConfig =
+        AppSettings().withChosenPlace(lat, lon, name, zoneId = zoneId).toConfig()
+
+    private fun assertCityDay(config: ScheduleConfig, expected: LocalDate): List<Anchor> {
+        val cityZone = requireNotNull(config.cityZone)
+        val cityNow = qaNow.withZoneSameInstant(cityZone)
+        assertEquals(expected, cityNow.toLocalDate())
+        val anchors = SkySchedule.anchors(palette, config, qaNow)
+        val localDay = Solar.day(expected, config.latitude!!, config.longitude!!, cityZone)
+        val phoneDay = Solar.day(expected, config.latitude, config.longitude, cityZone, qaNow.toLocalDate(), madrid)
+        for ((order, localMinutes, phoneMinutes) in listOf(
+            Triple(3, localDay.sunrise!!, phoneDay.sunrise!!),
+            Triple(5, localDay.noonMinutes, phoneDay.noonMinutes),
+            Triple(8, localDay.sunset!!, phoneDay.sunset!!),
+        )) {
+            assertEquals(expected, datedTime(localMinutes, expected).date)
+            val anchor = anchors.single { it.sky.order == order }
+            assertEquals(datedTime(phoneMinutes, qaNow.toLocalDate()), datedTime(anchor.minutes, qaNow.toLocalDate()))
+        }
+        val actual = at(config, madrid, qaNow.toInstant())
+        val local = at(config.copy(cityZone = null), cityZone, qaNow.toInstant())
+        assertEquals(local, actual)
+        return anchors
+    }
+
+    @Test fun aucklandUsesDecemberSixAndLabelsNoonTomorrowInMadrid() {
+        val today = qaNow.toLocalDate()
+        val tomorrow = today.plusDays(1)
+        val anchors = assertCityDay(chosenCity(-36.85, 174.76, "Auckland", "Pacific/Auckland"), tomorrow)
+        val times = anchors.associate { it.sky.order to datedTime(it.minutes, today) }
+        assertEquals(today, times.getValue(3).date)
+        // The corrected day's noon is during 01:11 CET, which rounds to 01:12 on the display.
+        assertTrue(anchors.single { it.sky.order == 5 }.minutes in 1511.0..<1512.0)
+        assertEquals(72, times.getValue(5).minutes)
+        assertEquals(tomorrow, times.getValue(8).date)
+        assertEquals(tomorrow, times.getValue(10).date)
+        assertEquals(R.string.time_today, relativeTimeLabel(times.getValue(3).date, today))
+        assertEquals(R.string.time_tomorrow, relativeTimeLabel(times.getValue(5).date, today))
+    }
+
+    @Test fun tokyoShowsTheForthcomingSunriseNoonAndSunsetOfDecemberSix() {
+        val anchors = assertCityDay(
+            chosenCity(35.68, 139.69, "Tokyo", "Asia/Tokyo"), qaNow.toLocalDate().plusDays(1),
+        )
+        val nowMinutes = qaNow.hour * 60 + qaNow.minute
+        assertTrue(anchors.filter { it.sky.order in listOf(3, 5, 8) }.all { it.minutes > nowMinutes })
+    }
+
+    @Test fun myLocationSavedInTokyoStillFollowsTokyoAfterThePhoneMovesToMadrid() {
+        val saved = AppSettings().withChosenPlace(35.68, 139.69, AppSettings.PLACE_MINE).toConfig()
+        val tokyo = chosenCity(35.68, 139.69, "Tokyo", "Asia/Tokyo")
+        val selected = SkySchedule.selectSunDay(saved, qaNow)
+        assertEquals(ZoneOffset.ofHours(9), selected.zone)
+        assertEquals(LocalDate.of(2026, 12, 6), selected.date)
+        assertTrue(selected.isDistant)
+        assertEquals(
+            SkySchedule.anchors(palette, tokyo, qaNow).map { it.epochMinutes },
+            SkySchedule.anchors(palette, saved, qaNow).map { it.epochMinutes },
+        )
+        assertEquals(at(tokyo, madrid, qaNow.toInstant()), at(saved, madrid, qaNow.toInstant()))
+    }
+
+    @Test fun newYorkKeepsItsSolarDayInPhoenixAcrossTheAutumnClockChange() {
+        val phoenix = ZoneId.of("America/Phoenix")
+        val newYork = ZoneId.of("America/New_York")
+        val config = chosenCity(40.71, -74.01, "New York", newYork.id)
+        val date = LocalDate.of(2026, 11, 1)
+        val noon = Solar.day(date, 40.71, -74.01, newYork).noonEpochMinutes
+        for (time in listOf("05:59", "06:00", "06:59", "07:01")) {
+            val now = Instant.parse("2026-11-01T$time:00Z").atZone(phoenix)
+            val selected = SkySchedule.selectSunDay(config, now)
+            assertEquals(newYork, selected.zone)
+            assertEquals(date, selected.date)
+            assertFalse(selected.isDistant)
+            val anchor = SkySchedule.anchors(palette, config, now).single { it.sky.order == 5 }
+            assertEquals(noon, requireNotNull(anchor.epochMinutes), 0.0)
+        }
+    }
+
+    @Test fun honoluluUsesDecemberFiveAndLabelsItsSunsetTomorrowInMadrid() {
+        val today = qaNow.toLocalDate()
+        val config = chosenCity(21.31, -157.86, "Honolulu", "Pacific/Honolulu")
+        val anchors = assertCityDay(config, today)
+        val sunset = datedTime(anchors.single { it.sky.order == 8 }.minutes, today)
+        assertEquals(R.string.time_tomorrow, relativeTimeLabel(sunset.date, today))
+
+        val earlyInMadrid = qaNow.withHour(4)
+        val yesterdaySunrise = SkySchedule.anchors(palette, config, earlyInMadrid).single { it.sky.order == 3 }
+        assertEquals(R.string.time_yesterday, relativeTimeLabel(datedTime(yesterdaySunrise.minutes, today).date, today))
+    }
+
+    @Test fun madridKeepsItsOwnDayAndTimes() {
+        val today = qaNow.toLocalDate()
+        val config = chosenCity(40.416, -3.703, "Madrid", "Europe/Madrid")
+        val anchors = assertCityDay(config, today)
+        val previous = SkySchedule.anchors(palette, config.copy(cityZone = null), today, madrid)
+        assertEquals(previous.map { it.minutes }, anchors.map { it.minutes })
+        assertTrue(anchors.filter { it.sky.order in listOf(3, 5, 8) }.all { datedTime(it.minutes, today).date == today })
+        assertTrue(relativeTimeLabel(today.minusDays(2), today) == null)
+    }
+
+    @Test fun nearbyCoordinatesKeepThePhoneDayWhileLondonKeepsItsOwnDay() {
+        val now = qaNow.plusHours(4).plusMinutes(15)
+        val date = LocalDate.of(2026, 12, 6)
+        val myLocation = AppSettings().withChosenPlace(40.416, -3.703, AppSettings.PLACE_MINE)
+        val nearby = myLocation.copy(placeName = "Saved Madrid coordinates")
+        for (settings in listOf(myLocation, nearby)) {
+            val config = settings.toConfig()
+            assertEquals(SkySchedule.SunDaySelection(date, madrid, false), SkySchedule.selectSunDay(config, now))
+        }
+        val london = ZoneId.of("Europe/London")
+        val config = chosenCity(51.508, -0.126, "London", london.id)
+        assertEquals(SkySchedule.SunDaySelection(date.minusDays(1), london, false), SkySchedule.selectSunDay(config, now))
     }
 
     // ---- custom schedule: the affected anchor --------------------------------------------------

@@ -90,7 +90,7 @@ Sky Hours no tiene permiso de internet y no envía datos fuera del dispositivo. 
 
 ## Novedades
 
-Versión 1.1.1 (diciembre de 2026): elegir un cielo para la pantalla de bloqueo pide confirmación, los eclipses dicen si desde tu ciudad solo se verá la fase parcial, las horas de la luna y del sol indican si son de mañana, y guardar una copia PNG queda aparte de poner el fondo. Textos más claros en Cielo vivo, fenómenos y Luna real. Consulta [CHANGELOG.md](CHANGELOG.md) o las [versiones](https://github.com/dferrandizmont/sky-hours/releases).
+Versión 1.1.2 (diciembre de 2026): los diez cielos de Inicio muestran el cielo de hoy en tu ciudad, cada uno a su hora, con la fase real de la luna. La copia PNG guarda el cielo de hoy. Las ciudades lejanas usan su propio día, con «hoy», «mañana» o «ayer». Inicio avisa si tu móvil también ha puesto Sky Hours en el bloqueo. Textos más naturales en toda la app. Consulta [CHANGELOG.md](CHANGELOG.md) o las [versiones](https://github.com/dferrandizmont/sky-hours/releases).
 
 ## Contribuir
 

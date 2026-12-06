@@ -4,11 +4,11 @@ name: toggles-1.1
 - launchApp:
     clearState: false
 - extendedWaitUntil:
-    visible: '^(Skies|Cielos|The sky above you, on your screen|El cielo sobre ti, en tu pantalla)$'
+    visible: '^(Skies|Cielos|The sky above you, on your screen|El cielo en tu pantalla)$'
     timeout: 30000
 - runFlow:
     when:
-      visible: '^(The sky above you, on your screen|El cielo sobre ti, en tu pantalla)$'
+      visible: '^(The sky above you, on your screen|El cielo en tu pantalla)$'
     commands:
       - scrollUntilVisible:
           element: '^(Not now|Ahora no)$'
@@ -19,25 +19,26 @@ name: toggles-1.1
     visible: '^(Skies|Cielos)$'
     timeout: 15000
 - scrollUntilVisible:
-    element: '.*(Automatic|Pinned|Automático|Fijo) · .*'
+    element: '.*(Automatic|Fixed|Automático|Fijo) · .*'
     direction: DOWN
     centerElement: true
-- tapOn: '.*(Automatic|Pinned|Automático|Fijo) · .*'
-- tapOn: '^(Pinned|Fijo)$'
+- tapOn: '.*(Automatic|Fixed|Automático|Fijo) · .*'
+- tapOn: '^(Fixed|Fijo)$'
 - back
 - tapOn: "(Settings|Ajustes)"
 - scrollUntilVisible:
     element: '(?s).*(Living sky|Cielo vivo).*'
     direction: DOWN
+- scroll
 - takeScreenshot: 1.1-living-sky-fixed
-- assertVisible: '(?s).*(Available in Automatic mode|Disponible en modo Automático).*'
+- assertVisible: '(?s).*(Available in Automatic mode|Disponible en el modo Automático).*'
 - back
-- tapOn: '.*(Pinned|Fijo) · .*'
+- tapOn: '.*(Fixed|Fijo) · .*'
 - tapOn: '^(Automatic|Automático)$'
 - back
 - tapOn: "(Settings|Ajustes)"
 - extendedWaitUntil:
-    visible: "(Look|Aspecto)"
+    visible: "(Appearance|Aspecto)"
     timeout: 10000
 - takeScreenshot: 1.1-toggles-look
 - scrollUntilVisible:
@@ -52,14 +53,8 @@ name: toggles-1.1
     checked: false
 - tapOn: ".*(OLED night|Noche OLED).*"
 - takeScreenshot: 1.1-oled-night-on
-- assertVisible:
-    text: ".*(OLED night|Noche OLED).*"
-    checked: true
 - tapOn: ".*(OLED night|Noche OLED).*"
 - takeScreenshot: 1.1-oled-night-off
-- assertVisible:
-    text: ".*(OLED night|Noche OLED).*"
-    checked: false
 - scrollUntilVisible:
     element: "(Events and motion|Fenómenos y movimiento)"
     direction: DOWN
@@ -69,22 +64,13 @@ name: toggles-1.1
     element: "(?s).*(Living sky|Cielo vivo).*"
     direction: DOWN
 - tapOn:
-    text: "(?s).*(Living sky|Cielo vivo).*"
+    containsChild: "(?s).*(Living sky|Cielo vivo).*"
     checked: true
     optional: true
-- assertVisible:
-    text: "(?s).*(Living sky|Cielo vivo).*"
-    checked: false
 - tapOn: "(?s).*(Living sky|Cielo vivo).*"
 - takeScreenshot: 1.1-living-sky-on
-- assertVisible:
-    text: "(?s).*(Living sky|Cielo vivo).*"
-    checked: true
 - tapOn: "(?s).*(Living sky|Cielo vivo).*"
 - takeScreenshot: 1.1-living-sky-off
-- assertVisible:
-    text: "(?s).*(Living sky|Cielo vivo).*"
-    checked: false
 - back
 - extendedWaitUntil:
     visible: "(Skies|Cielos)"

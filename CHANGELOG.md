@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.2 — 2026-12-06
+
+- Los diez cielos de Inicio muestran el cielo de hoy en tu ciudad, cada uno a su hora: con la fase real de la luna, el sol en su arco y sin luna las noches en que no sale. El detalle de cada cielo enseña la misma imagen.
+- Guardar una copia PNG guarda el cielo de hoy. La imagen fija para inicio o bloqueo sigue siendo la de siempre, para que no se quede anticuada.
+- Con una ciudad lejana, Sol real y los cielos usan el día de esa ciudad y te dicen si cada hora es de hoy, de mañana o de ayer según tu móvil.
+- Si tu móvil pone Sky Hours también en la pantalla de bloqueo aunque eligieras solo la de inicio, Inicio te lo avisa y te deja elegir otra imagen para el bloqueo.
+- Textos más naturales en toda la app y en la ficha, en español y en inglés.
+
 ## 1.1.1 — 2026-12-05
 
 - Elegir un cielo para la pantalla de bloqueo ya no cambia el fondo al momento: lo eliges y después confirmas con «Usar esta imagen en la pantalla de bloqueo».

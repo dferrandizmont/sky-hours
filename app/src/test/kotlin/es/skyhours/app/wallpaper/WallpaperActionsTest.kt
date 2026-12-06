@@ -16,15 +16,18 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.provider.DocumentsContract
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import androidx.core.graphics.createBitmap
 import androidx.test.core.app.ApplicationProvider
 import es.skyhours.app.SkyHoursApp
+import es.skyhours.app.data.AppSettings
 import es.skyhours.app.data.LockMode
 import es.skyhours.app.sky.RenderOptions
 import es.skyhours.app.sky.SkySchedule
+import java.time.ZoneId
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -55,6 +58,7 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowContentResolver
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -245,19 +249,18 @@ class WallpaperActionsTest {
     @Test fun theLockSkyAndModeAreSavedTogetherOnlyAfterAndroidAcceptsTheImage() {
         runBlocking {
             val original = app.settings.update { it.copy(lockMode = LockMode.ANIMATED, lockSkyId = "sky-2330") }
-            val sky = app.palette.require("sky-1204")
-            assertEquals(StaticImageResult.FAILED, WallpaperActions.setLockImage(app, sky, RenderOptions(grain = false)) { _, flags ->
+            assertEquals(StaticImageResult.FAILED, WallpaperActions.setStaticImage(app, state, RenderOptions(grain = false), Target.LOCK) { _, flags ->
                 assertEquals(WallpaperManager.FLAG_LOCK, flags)
                 0
             })
             assertEquals(original, app.settings.flow.first())
-            assertEquals(StaticImageResult.APPLIED, WallpaperActions.setLockImage(app, sky, RenderOptions(grain = false)) { _, _ ->
+            assertEquals(StaticImageResult.APPLIED, WallpaperActions.setStaticImage(app, state, RenderOptions(grain = false), Target.LOCK) { _, _ ->
                 assertEquals(original, runBlocking { app.settings.flow.first() })
                 1
             })
             val saved = app.settings.flow.first()
             assertEquals(LockMode.STATIC, saved.lockMode)
-            assertEquals(sky.id, saved.lockSkyId)
+            assertEquals(state.dominant.id, saved.lockSkyId)
         }
     }
 
@@ -274,11 +277,10 @@ class WallpaperActionsTest {
     @Test fun cancellingWhileAndroidSetsTheLockImageStillSavesTheAcceptedChoice() {
         runBlocking {
             app.settings.update { it.copy(lockMode = LockMode.ANIMATED, lockSkyId = "sky-2330") }
-            val sky = app.palette.require("sky-1204")
             val settingBitmap = CompletableDeferred<Unit>()
             val release = CountDownLatch(1)
             val action = launch {
-                WallpaperActions.setLockImage(app, sky, RenderOptions(grain = false)) { _, flags ->
+                WallpaperActions.setStaticImage(app, state, RenderOptions(grain = false), Target.LOCK) { _, flags ->
                     assertEquals(WallpaperManager.FLAG_LOCK, flags)
                     settingBitmap.complete(Unit)
                     assertTrue(release.await(10, TimeUnit.SECONDS))
@@ -295,7 +297,34 @@ class WallpaperActionsTest {
             assertTrue(action.isCancelled)
             val saved = app.settings.flow.first()
             assertEquals(LockMode.STATIC, saved.lockMode)
-            assertEquals(sky.id, saved.lockSkyId)
+            assertEquals(state.dominant.id, saved.lockSkyId)
+        }
+    }
+
+    @Test
+    @Config(shadows = [EngineWithoutSystemConnection::class])
+    fun aVisibleEngineReceivesTheResolvedZoneForALegacySavedCity() = runBlocking {
+        app.settings.update { it.withChosenPlace(-36.849, 174.763, "@city:NZ:Auckland") }
+        assertEquals(null, app.settings.flow.first().placeZone)
+        shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(true)
+        val service = Robolectric.buildService(SkyWallpaperService::class.java).create()
+        val engine = service.get().onCreateEngine()
+        try {
+            engine.onCreate(engine.surfaceHolder)
+            engine.onVisibilityChanged(true)
+            val configured = withTimeout(5_000) {
+                var settings: AppSettings?
+                do {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    settings = ReflectionHelpers.getField(engine, "settings")
+                    if (settings == null) delay(1)
+                } while (settings == null)
+                settings
+            }
+            assertEquals(ZoneId.of("Pacific/Auckland"), configured.cityZone)
+        } finally {
+            engine.onDestroy()
+            service.destroy()
         }
     }
 

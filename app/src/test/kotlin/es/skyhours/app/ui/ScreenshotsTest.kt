@@ -1,10 +1,13 @@
 package es.skyhours.app.ui
 
 import android.app.Application
+import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -13,11 +16,14 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.test.core.app.ApplicationProvider
 import es.skyhours.app.SkyHoursApp
+import es.skyhours.app.R
 import es.skyhours.app.data.AppSettings
 import es.skyhours.app.data.LockMode
 import es.skyhours.app.sky.ScheduleKind
 import es.skyhours.app.ui.theme.SkyHoursTheme
 import java.io.File
+import java.time.Clock
+import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
@@ -25,6 +31,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -40,20 +47,22 @@ class ScreenshotsTest {
 
     private val app get() = ApplicationProvider.getApplicationContext<Application>() as SkyHoursApp
     private val out = File("build/preview").apply { mkdirs() }
+    private val previewTime = ZonedDateTime.parse("2026-12-05T12:00+01:00[Europe/Madrid]")
 
     private fun configure(transform: (AppSettings) -> AppSettings) = runBlocking { app.settings.update(transform) }
 
-    private fun shot(name: String, content: @androidx.compose.runtime.Composable (SkyViewModel) -> Unit) {
+    private fun shot(name: String, dialog: Boolean = false, content: @androidx.compose.runtime.Composable (SkyViewModel) -> Unit) {
         lateinit var vm: SkyViewModel
         rule.setContent {
             vm = androidx.lifecycle.viewmodel.compose.viewModel()
             SkyHoursTheme { content(vm) }
         }
-        rule.waitUntil(5_000) { vm.settings.value != null }
+        await(timeoutMs = 5_000) { vm.settings.value != null }
         rule.waitForIdle()
         Thread.sleep(300)
         rule.waitForIdle()
-        val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
+        val frame = if (dialog) rule.onNode(isDialog()) else rule.onRoot()
+        val bmp = frame.captureToImage().asAndroidBitmap()
         File(out, "ui-$name.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue(bmp.width > 100 && bmp.height > 100)
     }
@@ -62,7 +71,10 @@ class ScreenshotsTest {
 
     @Test fun home() {
         configure { it.copy(onboarded = true) }
-        shot("home") { HomeScreen(it, {}, {}, {}) }
+        val clock = Clock.fixed(previewTime.toInstant(), previewTime.zone)
+        shot("home") {
+            CompositionLocalProvider(LocalSkyClock provides clock) { HomeScreen(it, {}, {}, {}) }
+        }
     }
 
     private fun configureValencia(automatic: Boolean) = configure {
@@ -88,7 +100,7 @@ class ScreenshotsTest {
         configureValencia(automatic = false)
         val vm = open(reset = false) { HomeScreen(it, {}, {}, {}) }
         await { vm.settings.value?.hasPlace == true }
-        rule.onNodeWithText("Using Valencia · Change").assertExists()
+        rule.onNodeWithText("Valencia · Change").assertExists()
         rule.onNodeWithText("Valencia, based on your time zone · Change").assertDoesNotExist()
     }
 
@@ -125,11 +137,14 @@ class ScreenshotsTest {
     }
 
     @Test fun detail() {
-        configure { it.copy(fixed = false, schedule = ScheduleKind.ORIGINAL) }
-        shot("detail") { vm ->
+        configure { AppSettings() }
+        shot("detail", dialog = true) { vm ->
             val s = vm.settings.collectAsState().value ?: return@shot
-            SkyDetailSheet(vm, vm.palette.require("sky-1822"), s, 18 * 60 + 22, {}, {})
+            val sky = vm.palette.require("sky-2330")
+            val preview = vm.skyGrid(s, previewTime).tiles.getValue(sky.id)
+            SkyDetailSheet(vm, sky, s, preview, previewTime.toLocalDate(), {}, {})
         }
+        rule.onNodeWithText(rule.activity.getString(R.string.detail_image_hint_today)).assertExists()
     }
 
     // ---- a few interactions --------------------------------------------------------------------
@@ -141,7 +156,7 @@ class ScreenshotsTest {
             vm = androidx.lifecycle.viewmodel.compose.viewModel()
             SkyHoursTheme { content(vm) }
         }
-        rule.waitUntil(5_000) { vm.settings.value != null }
+        await(timeoutMs = 5_000) { vm.settings.value != null }
         rule.waitForIdle()
         return vm
     }
@@ -149,8 +164,10 @@ class ScreenshotsTest {
     /** DataStore answers from its own thread and the main looper is paused: idle it while polling. */
     private fun await(timeoutMs: Long = 20_000, condition: () -> Boolean) {
         val end = System.currentTimeMillis() + timeoutMs
+        val looper = shadowOf(Looper.getMainLooper())
         while (!condition()) {
             check(System.currentTimeMillis() < end) { "condition not met in $timeoutMs ms" }
+            looper.idle()
             rule.waitForIdle()
             Thread.sleep(25)
         }
@@ -158,7 +175,7 @@ class ScreenshotsTest {
 
     @Test fun fixedSegmentedButtonPinsTheMode() {
         val vm = open { ModeScreen(it, {}, {}, {}) }
-        rule.onNodeWithText("Pinned").performClick()
+        rule.onNodeWithText("Fixed").performClick()
         await { vm.settings.value?.fixed == true }
         rule.onNodeWithText("Midnight").assertExists()
         rule.onNodeWithText("Blue Hour").performClick()

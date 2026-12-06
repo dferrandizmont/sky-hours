@@ -4,11 +4,11 @@ name: save-png-1.1
 - launchApp:
     clearState: false
 - extendedWaitUntil:
-    visible: '^(Skies|Cielos|The sky above you, on your screen|El cielo sobre ti, en tu pantalla)$'
+    visible: '^(Skies|Cielos|The sky above you, on your screen|El cielo en tu pantalla)$'
     timeout: 30000
 - runFlow:
     when:
-      visible: '^(The sky above you, on your screen|El cielo sobre ti, en tu pantalla)$'
+      visible: '^(The sky above you, on your screen|El cielo en tu pantalla)$'
     commands:
       - scrollUntilVisible:
           element: '^(Not now|Ahora no)$'
@@ -19,30 +19,30 @@ name: save-png-1.1
     visible: '^(Skies|Cielos)$'
     timeout: 15000
 - scrollUntilVisible:
-    element: ".*(High Noon|Mediodía),.*"
+    element: ".*(High Noon|Mediodía)[,.].*"
     direction: DOWN
     timeout: 30000
 - takeScreenshot: 1.1-home-grid
-- tapOn: ".*(High Noon|Mediodía),.*"
+- tapOn: ".*(High Noon|Mediodía)[,.].*"
 - scrollUntilVisible:
-    element: '^(Always keep this sky|Dejar siempre este cielo|Back to automatic|Volver a automático)$'
+    element: '^(Keep this sky|Dejar este cielo fijo|Switch to Automatic|Volver al modo Automático)$'
     direction: DOWN
     timeout: 15000
 - takeScreenshot: 1.1-detail
 - scrollUntilVisible:
-    element: ".*(Save a PNG copy|Guardar una copia PNG).*"
+    element: ".*(Save as PNG|Guardar como PNG).*"
     direction: DOWN
     timeout: 20000
 - takeScreenshot: 1.1-save-png
-- tapOn: ".*(Save a PNG copy|Guardar una copia PNG).*"
+- tapOn: ".*(Save as PNG|Guardar como PNG).*"
 - extendedWaitUntil:
-    visible: '^sky-hours-high-noon-[0-9]+x[0-9]+(\.png)?$'
+    visible: '^sky-hours-(high-noon|mediodia)-[0-9]+x[0-9]+(\.png)?$'
     timeout: 20000
 - assertVisible: '(?i)^(Save|Guardar)$'
 - takeScreenshot: 1.1-saf
 - back
 - extendedWaitUntil:
-    visible: '^(Save a PNG copy|Guardar una copia PNG)$'
+    visible: '^(Save as PNG|Guardar como PNG)$'
     timeout: 10000
 - assertNotVisible: ".*(Image saved|Imagen guardada).*"
 - back

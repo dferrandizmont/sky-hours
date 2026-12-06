@@ -4,8 +4,10 @@ import android.app.Application
 import es.skyhours.app.data.AppSettings
 import es.skyhours.app.data.AutoPlace
 import es.skyhours.app.data.AutoPlaceResolver
+import es.skyhours.app.data.CityIndex
 import es.skyhours.app.data.SettingsRepository
 import es.skyhours.app.sky.Celestial
+import es.skyhours.app.sky.Sky
 import es.skyhours.app.sky.SkyEvents
 import es.skyhours.app.sky.SkyPalette
 import es.skyhours.app.sky.SkyRenderer
@@ -15,12 +17,37 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.map
 
 /** Process-wide singletons: the palette and celestial data are tiny and read once from assets. */
 class SkyHoursApp : Application() {
     val settings: SettingsRepository by lazy { SettingsRepository(this) }
+
+    private val cityIndex by lazy {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).async(start = CoroutineStart.LAZY) {
+            assets.open("cities.tsv").use { CityIndex.parse(it) }
+        }
+    }
+
+    internal suspend fun loadCities(): CityIndex = cityIndex.await()
+
+    // Older versions saved the chosen city's coordinates without its time zone.
+    internal val settingsWithCityZone
+        get() = settings.flow.map { saved ->
+            val lat = saved.latitude
+            val lon = saved.longitude
+            if (saved.placeZone == null && !saved.placeAuto && saved.placeName != null &&
+                saved.placeName != AppSettings.PLACE_MINE && lat != null && lon != null
+            ) {
+                saved.copy(placeZone = loadCities().timeZoneAt(lat, lon))
+            } else {
+                saved
+            }
+        }
 
     val palette: SkyPalette by lazy {
         SkyPalette.parse(assets.open("sky-hours.json").bufferedReader().use { it.readText() })
@@ -48,13 +75,13 @@ class SkyHoursApp : Application() {
         }
     }
 
-    internal fun stateAt(settings: AppSettings, instant: Instant, zone: ZoneId): SkyState {
+    internal fun stateAt(settings: AppSettings, instant: Instant, zone: ZoneId, pureSky: Sky? = null): SkyState {
         val day = if (settings.skyEvents && !settings.fixed) {
             eventsForDay(EventDayKey(instant.atZone(zone).toLocalDate(), zone, settings.latitude, settings.longitude))
         } else {
             null
         }
-        return SkySchedule.resolveAt(palette, celestial, settings.toConfig(), instant, zone, day)
+        return SkySchedule.resolveAt(palette, celestial, settings.toConfig(), instant, zone, day, pureSky)
     }
 
     internal val autoPlace by lazy {

@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -28,6 +29,7 @@ import es.skyhours.app.SkyHoursApp
 import es.skyhours.app.sky.LiveSkyClock
 import es.skyhours.app.sky.RenderOptions
 import es.skyhours.app.sky.SkyState
+import java.time.Clock
 import java.time.ZonedDateTime
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
@@ -97,6 +99,8 @@ private fun rememberSkyAnimation(
     return modifier.onGloballyPositioned { inViewport = !it.boundsInWindow().isEmpty } to frame
 }
 
+internal val LocalSkyClock = staticCompositionLocalOf<Clock?> { null }
+
 /**
  * The wall clock with its time zone, alive only while the screen is STARTED (nothing wakes up in the
  * background). It refreshes on every minute change, when the screen comes back, and when the
@@ -104,10 +108,11 @@ private fun rememberSkyAnimation(
  */
 @Composable
 fun rememberNow(): State<ZonedDateTime> {
-    val now = remember { mutableStateOf(ZonedDateTime.now()) }
+    val clock = LocalSkyClock.current
+    val now = remember(clock) { mutableStateOf(ZonedDateTime.now(clock ?: Clock.systemDefaultZone())) }
     val owner = LocalLifecycleOwner.current
     val context = LocalContext.current
-    LaunchedEffect(owner) {
+    LaunchedEffect(owner, clock) {
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             val changes = Channel<Unit>(Channel.CONFLATED)
             val receiver = object : BroadcastReceiver() {
@@ -122,7 +127,7 @@ fun rememberNow(): State<ZonedDateTime> {
             context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
             try {
                 while (true) {
-                    val t = ZonedDateTime.now()
+                    val t = ZonedDateTime.now(clock ?: Clock.systemDefaultZone())
                     now.value = t
                     withTimeoutOrNull((60 - t.second) * 1000L - t.nano / 1_000_000L + 50L) { changes.receive() }
                 }

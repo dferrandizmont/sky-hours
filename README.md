@@ -90,7 +90,7 @@ Sky Hours has no internet permission and does not send data off your device. App
 
 ## What's new
 
-Version 1.1.1 (December 2026): choosing a sky for the lock screen now asks first, eclipses tell you when only the partial phase is visible from your city, moon and sun times say when they are tomorrow, and saving a PNG copy is separate from setting the wallpaper. Clearer text for Living sky, sky events and Real moon. See [CHANGELOG.md](CHANGELOG.md) or the [releases](https://github.com/dferrandizmont/sky-hours/releases).
+Version 1.1.2 (December 2026): the ten skies on Home show today's sky in your city, each at its own time, with the real moon phase. A PNG copy saves today's sky. Distant cities use their own day, with today, tomorrow or yesterday labels. Home tells you when your phone also put Sky Hours on the lock screen. More natural text throughout. See [CHANGELOG.md](CHANGELOG.md) or the [releases](https://github.com/dferrandizmont/sky-hours/releases).
 
 ## Contributing
 

@@ -4,11 +4,11 @@ name: events-line-1.1
 - launchApp:
     clearState: false
 - extendedWaitUntil:
-    visible: '^(Skies|Cielos|The sky above you, on your screen|El cielo sobre ti, en tu pantalla)$'
+    visible: '^(Skies|Cielos|The sky above you, on your screen|El cielo en tu pantalla)$'
     timeout: 30000
 - runFlow:
     when:
-      visible: '^(The sky above you, on your screen|El cielo sobre ti, en tu pantalla)$'
+      visible: '^(The sky above you, on your screen|El cielo en tu pantalla)$'
     commands:
       - scrollUntilVisible:
           element: '^(Not now|Ahora no)$'

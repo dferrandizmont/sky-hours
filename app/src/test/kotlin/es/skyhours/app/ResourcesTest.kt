@@ -38,8 +38,8 @@ class ResourcesTest {
     }
 
     @Test fun wallpaperDescriptionIsTranslated() {
-        assertTrue(strings("values")["wallpaper_description"]!!.startsWith("The sky"))
-        assertTrue(strings("values-es")["wallpaper_description"]!!.startsWith("El cielo"))
+        assertTrue(strings("values")["wallpaper_description"]!!.startsWith("Ten skies blend"))
+        assertTrue(strings("values-es")["wallpaper_description"]!!.startsWith("Diez cielos que cambian"))
         assertTrue(File(res, "xml/wallpaper.xml").readText().contains("@string/wallpaper_description"))
     }
 

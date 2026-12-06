@@ -14,8 +14,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import es.skyhours.app.R
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -41,12 +43,40 @@ internal fun formatMinutes(minutes: Int): String = es.skyhours.app.sky.formatMin
 )
 
 @Composable
-internal fun formatDatedTime(minutes: Int, date: LocalDate, reference: LocalDate): String {
-    val time = formatMinutes(minutes)
-    if (date == reference) return time
-    if (date == reference.plusDays(1)) return stringResource(R.string.time_tomorrow, time)
-    val label = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LocalConfiguration.current.locales[0]))
+internal fun formatDatedTime(minutes: Int, date: LocalDate, reference: LocalDate): String =
+    formatEventTime(DatedTime(minutes, date), reference)
+
+@Composable
+internal fun formatEventTime(event: DatedTime, reference: LocalDate, showToday: Boolean = false): String {
+    val time = formatMinutes(event.minutes)
+    if (!showToday && event.date == reference) return time
+    val relativeLabel = relativeTimeLabel(event.date, reference)
+    if (relativeLabel != null) return stringResource(relativeLabel, time)
+    val label = event.date.format(
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LocalConfiguration.current.locales[0]),
+    )
     return stringResource(R.string.time_with_date, label, time)
+}
+
+internal fun relativeTimeLabel(date: LocalDate, reference: LocalDate): Int? = when (date.toEpochDay() - reference.toEpochDay()) {
+    -1L -> R.string.time_yesterday
+    0L -> R.string.time_today
+    1L -> R.string.time_tomorrow
+    else -> null
+}
+
+internal data class DatedTime(val minutes: Int, val date: LocalDate)
+
+/** Round the instant first so a minute on the clock always exists, even at a DST transition. */
+internal fun datedTime(epochMinutes: Double, zone: ZoneId): DatedTime {
+    val time = Instant.ofEpochSecond(Math.round(epochMinutes) * 60L).atZone(zone)
+    return DatedTime(time.hour * 60 + time.minute, time.toLocalDate())
+}
+
+/** Split the rounded civil minute, which can fall outside the reference date. */
+internal fun datedTime(minutes: Double, reference: LocalDate): DatedTime {
+    val rounded = Math.round(minutes)
+    return DatedTime(rounded.mod(1440), reference.plusDays(Math.floorDiv(rounded, 1440L)))
 }
 
 @Composable

@@ -125,7 +125,7 @@ class SkyWallpaperService : WallpaperService() {
             super.onCreate(surfaceHolder)
             if (!isPreview) LiveEngines.set(this, wallpaperFlags)
             scope.launch {
-                app.settings.flow.collect { next ->
+                app.settingsWithCityZone.collect { next ->
                     if (storedSettings == next) return@collect
                     storedSettings = next
                     if (next.systemColorsFollow) {

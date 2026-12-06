@@ -4,11 +4,14 @@ import android.content.Context
 import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import es.skyhours.app.sky.RenderOptions
@@ -16,6 +19,7 @@ import es.skyhours.app.sky.ScheduleConfig
 import es.skyhours.app.sky.ScheduleKind
 import es.skyhours.app.sky.SkyMode
 import java.io.IOException
+import java.time.ZoneId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -27,6 +31,23 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.retryWhen
 
 enum class LockMode { NONE, STATIC, ANIMATED }
+
+internal enum class SampledPickerLock { UNKNOWN, NOT_APPLIED, APPLIED }
+
+internal data class WallpaperPickerReconciliation(
+    val id: String,
+    val beforeLock: Boolean?,
+    val bootCount: Int,
+    val deadline: Long? = null,
+    val settingsUpdated: Boolean = false,
+    val noticeEarned: Boolean = false,
+    val lastSampledLock: SampledPickerLock? = null,
+)
+
+internal data class WallpaperPickerState(
+    val reconciliation: WallpaperPickerReconciliation?,
+    val noticePending: Boolean,
+)
 
 data class AppSettings(
     val onboarded: Boolean = false,
@@ -54,7 +75,7 @@ data class AppSettings(
     val scheduleChosen: Boolean = false,
     /** The saved place was deduced from the time zone ([AutoPlace]); it follows the zone until the user picks one. */
     val placeAuto: Boolean = false,
-    /** Time zone id the automatic place was deduced for. */
+    /** Time zone of the chosen city, or the phone zone an automatic place was deduced for. */
     val placeZone: String? = null,
     val sunArc: Boolean = true,
     val moonReal: Boolean = true,
@@ -71,7 +92,7 @@ data class AppSettings(
     fun withManualScheduleChoice(): AppSettings = copy(
         scheduleChosen = true,
         placeAuto = false,
-        placeZone = null,
+        placeZone = placeZone.takeUnless { placeAuto },
     )
 
     /** Stops the sky changing through the day: one sky for good. */
@@ -102,7 +123,13 @@ data class AppSettings(
         sunArc = sunArc,
         moonReal = moonReal,
         skyEvents = skyEvents,
+        cityZone = cityZone,
+        useLongitudeForSunZone = hasPlace && !placeAuto,
     )
+
+    internal val cityZone: ZoneId?
+        get() = placeZone?.takeUnless { placeAuto || placeName == PLACE_MINE }
+            ?.let { runCatching { ZoneId.of(it) }.getOrNull() }
 
     /**
      * Forgets the saved place (coordinates, name, "my location" marker); the real-sun schedule goes back
@@ -112,12 +139,15 @@ data class AppSettings(
         latitude = null,
         longitude = null,
         placeName = null,
+        placeZone = null,
         schedule = if (schedule == ScheduleKind.SUN) ScheduleKind.ORIGINAL else schedule,
     )
 
     /** A place the user picked, optionally for the moon without changing the wallpaper schedule. */
-    fun withChosenPlace(lat: Double, lon: Double, name: String, keepSchedule: Boolean = false): AppSettings {
-        val placed = withManualScheduleChoice().copy(latitude = lat, longitude = lon, placeName = name)
+    fun withChosenPlace(
+        lat: Double, lon: Double, name: String, keepSchedule: Boolean = false, zoneId: String? = null,
+    ): AppSettings {
+        val placed = withManualScheduleChoice().copy(latitude = lat, longitude = lon, placeName = name, placeZone = zoneId)
         return if (keepSchedule) placed else placed.copy(schedule = ScheduleKind.SUN, fixed = false)
     }
 
@@ -140,7 +170,7 @@ private val Context.settingsStore: DataStore<Preferences> by preferencesDataStor
 class SettingsRepository internal constructor(private val store: DataStore<Preferences>) {
     constructor(context: Context) : this(context.applicationContext.settingsStore)
 
-    val flow: Flow<AppSettings> = flow {
+    private fun preferences(emitDefaultsOnError: Boolean): Flow<Preferences> = flow {
         val initialDelayMillis = 1_000L
         var retryDelayMillis = initialDelayMillis
         emitAll(
@@ -148,13 +178,15 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
                 .onEach { retryDelayMillis = initialDelayMillis }
                 .retryWhen { error, _ ->
                     if (error !is IOException) return@retryWhen false
-                    emit(emptyPreferences())
+                    if (emitDefaultsOnError) emit(emptyPreferences())
                     delay(retryDelayMillis)
                     retryDelayMillis = (retryDelayMillis * 2).coerceAtMost(300_000L)
                     true
                 },
         )
-    }.map { it.toSettings() }.distinctUntilChanged()
+    }
+
+    val flow: Flow<AppSettings> = preferences(emitDefaultsOnError = true).map { it.toSettings() }.distinctUntilChanged()
 
     suspend fun update(transform: (AppSettings) -> AppSettings): AppSettings =
         updateOrNull(transform) ?: flow.first()
@@ -175,6 +207,51 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             val next = transform(current)
             if (next != current) prefs.write(next)
         }.toSettings()
+    } catch (_: IOException) {
+        null
+    }
+
+    internal suspend fun readWallpaperPicker(): WallpaperPickerState =
+        preferences(emitDefaultsOnError = false).first().toWallpaperPickerState()
+
+    internal suspend fun editWallpaperPicker(
+        transform: (WallpaperPickerState) -> WallpaperPickerState,
+    ): WallpaperPickerState? = editPickerPreferences { prefs ->
+        val current = prefs.toWallpaperPickerState()
+        val next = transform(current)
+        if (next != current) prefs.writeWallpaperPicker(next)
+    }
+
+    internal suspend fun saveWallpaperPickerSample(
+        picker: WallpaperPickerReconciliation,
+        sampledLock: SampledPickerLock,
+        lockMode: ((LockMode) -> LockMode)?,
+        earnNotice: Boolean,
+    ): WallpaperPickerState? = editPickerPreferences { prefs ->
+        val current = prefs.toWallpaperPickerState()
+        val record = current.reconciliation?.takeIf { it.id == picker.id } ?: return@editPickerPreferences
+        // The first settings write and its completion marker must survive together.
+        if (lockMode != null && (picker.settingsUpdated || !record.settingsUpdated)) {
+            val previous = prefs.readLockMode()
+            val mode = lockMode(previous)
+            if (mode != previous) prefs[K.lock] = mode.name
+        }
+        val earned = earnNotice && !record.noticeEarned
+        val next = current.copy(
+            reconciliation = record.copy(
+                settingsUpdated = true,
+                noticeEarned = record.noticeEarned || earned,
+                lastSampledLock = sampledLock,
+            ),
+            noticePending = current.noticePending || earned,
+        )
+        if (next != current) prefs.writeWallpaperPicker(next)
+    }
+
+    private suspend fun editPickerPreferences(
+        transform: (MutablePreferences) -> Unit,
+    ): WallpaperPickerState? = try {
+        store.edit { transform(it) }.toWallpaperPickerState()
     } catch (_: IOException) {
         null
     }
@@ -204,7 +281,53 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         val oledNight = booleanPreferencesKey("oled_night")
         val skyEvents = booleanPreferencesKey("sky_events")
         val liveSky = booleanPreferencesKey("live_sky")
+        val pickerId = stringPreferencesKey("wallpaper_picker_id")
+        val pickerBeforeLock = booleanPreferencesKey("wallpaper_picker_before_lock")
+        val pickerBootCount = intPreferencesKey("wallpaper_picker_boot_count")
+        val pickerDeadline = longPreferencesKey("wallpaper_picker_deadline")
+        val pickerSettingsUpdated = booleanPreferencesKey("wallpaper_picker_settings_updated")
+        val pickerNoticeEarned = booleanPreferencesKey("wallpaper_picker_notice_earned")
+        val pickerLastSampledLock = stringPreferencesKey("wallpaper_picker_last_sampled_lock")
+        val lockAlsoNotice = booleanPreferencesKey("lock_also_notice")
     }
+
+    private fun Preferences.toWallpaperPickerState(): WallpaperPickerState {
+        val id = this[K.pickerId]
+        val bootCount = this[K.pickerBootCount]
+        val record = if (id != null && bootCount != null) {
+            WallpaperPickerReconciliation(
+                id = id,
+                beforeLock = this[K.pickerBeforeLock],
+                bootCount = bootCount,
+                deadline = this[K.pickerDeadline],
+                settingsUpdated = this[K.pickerSettingsUpdated] == true,
+                noticeEarned = this[K.pickerNoticeEarned] == true,
+                lastSampledLock = SampledPickerLock.entries.firstOrNull { it.name == this[K.pickerLastSampledLock] },
+            )
+        } else {
+            null
+        }
+        return WallpaperPickerState(record, noticePending = this[K.lockAlsoNotice] == true)
+    }
+
+    private fun MutablePreferences.writeWallpaperPicker(state: WallpaperPickerState) {
+        val record = state.reconciliation
+        setOrRemove(K.pickerId, record?.id)
+        setOrRemove(K.pickerBeforeLock, record?.beforeLock)
+        setOrRemove(K.pickerBootCount, record?.bootCount)
+        setOrRemove(K.pickerDeadline, record?.deadline)
+        setOrRemove(K.pickerSettingsUpdated, record?.settingsUpdated)
+        setOrRemove(K.pickerNoticeEarned, record?.noticeEarned)
+        setOrRemove(K.pickerLastSampledLock, record?.lastSampledLock?.name)
+        setOrRemove(K.lockAlsoNotice, true.takeIf { state.noticePending })
+    }
+
+    private fun <T> MutablePreferences.setOrRemove(key: Preferences.Key<T>, value: T?) {
+        if (value == null) remove(key) else this[key] = value
+    }
+
+    private fun Preferences.readLockMode(): LockMode =
+        this[K.lock]?.let { runCatching { LockMode.valueOf(it) }.getOrNull() } ?: LockMode.NONE
 
     private fun Preferences.toSettings(): AppSettings {
         val d = AppSettings()
@@ -221,7 +344,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             frozenColorsSkyId = this[K.frozen],
             sunMoon = this[K.sunMoon] ?: d.sunMoon,
             grain = this[K.grain] ?: d.grain,
-            lockMode = this[K.lock]?.let { runCatching { LockMode.valueOf(it) }.getOrNull() } ?: d.lockMode,
+            lockMode = readLockMode(),
             lockSkyId = this[K.lockSky] ?: d.lockSkyId,
             stars = this[K.stars] ?: d.stars,
             unlockFade = this[K.unlockFade] ?: d.unlockFade,
@@ -236,7 +359,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         )
     }
 
-    private fun androidx.datastore.preferences.core.MutablePreferences.write(s: AppSettings) {
+    private fun MutablePreferences.write(s: AppSettings) {
         this[K.onboarded] = s.onboarded
         this[K.fixed] = s.fixed
         this[K.schedule] = s.schedule.name

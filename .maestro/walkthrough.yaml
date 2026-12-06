@@ -4,7 +4,7 @@ name: walkthrough
 - launchApp:
     clearState: false
 - extendedWaitUntil:
-    visible: ".*(Sky Hours|Skies|Cielos).*"
+    visible: '^(Skies|Cielos|The sky above you, on your screen|El cielo en tu pantalla)$'
     timeout: 30000
 - takeScreenshot: 01-start
 - runFlow:
@@ -22,44 +22,44 @@ name: walkthrough
 - takeScreenshot: 03-home-grid
 - tapOn: ".*(High Noon|Mediodía).*"
 - extendedWaitUntil:
-    visible: "(Always keep this sky|Dejar siempre este cielo|Back to automatic|Volver a automático)"
+    visible: "(Keep this sky|Dejar este cielo fijo|Switch to Automatic|Volver al modo Automático)"
     timeout: 10000
 - takeScreenshot: 04-detail
 - back
 - scrollUntilVisible:
-    element: ".*(Automatic|Pinned|Automático|Fijo) · .*"
+    element: ".*(Automatic|Fixed|Automático|Fijo) · .*"
     direction: UP
     centerElement: true
     timeout: 30000
-- tapOn: ".*(Automatic|Pinned|Automático|Fijo) · .*"
+- tapOn: ".*(Automatic|Fixed|Automático|Fijo) · .*"
 - tapOn: "^(Automatic|Automático)$"
 - extendedWaitUntil:
-    visible: "(Standard schedule|Horario estándar|Original schedule|Horario original)"
+    visible: "(Standard schedule|Horario estándar)"
     timeout: 10000
 - takeScreenshot: 05-mode
 - tapOn: ".*(Real sun|Sol real).*"
 - runFlow:
     when:
-      notVisible: "(Search for a city|Search a city|Buscar una ciudad|Busca una ciudad)"
+      notVisible: "(Search for a city|Buscar una ciudad)"
     commands:
-      - tapOn: ".*(Configure|Configurar).*"
+      - tapOn: "^(Edit|Editar)$"
 - extendedWaitUntil:
-    visible: ".*(Search for a city|Search a city|Buscar una ciudad|Busca una ciudad).*"
+    visible: ".*(Search for a city|Buscar una ciudad).*"
     timeout: 10000
 - takeScreenshot: 06-sun
 - back
-- assertVisible: "(Standard schedule|Horario estándar|Original schedule|Horario original)"
+- assertVisible: "(Standard schedule|Horario estándar)"
 - back
 - extendedWaitUntil:
     visible: "(Skies|Cielos)"
     timeout: 10000
 - tapOn: "(Settings|Ajustes)"
 - extendedWaitUntil:
-    visible: "(Look|Aspecto)"
+    visible: "(Appearance|Aspecto)"
     timeout: 10000
 - takeScreenshot: 07-settings
 - scrollUntilVisible:
-    element: ".*(Privacy policy|Política de privacidad).*"
+    element: "(?s).*(Privacy policy|Política de privacidad).*"
     direction: DOWN
 - takeScreenshot: 08-settings-about
 - back

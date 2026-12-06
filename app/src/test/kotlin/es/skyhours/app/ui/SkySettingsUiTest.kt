@@ -5,17 +5,21 @@ import android.app.Application
 import android.content.Intent
 import android.location.Location
 import android.location.LocationManager
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsDisplayed
@@ -24,14 +28,19 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -45,12 +54,13 @@ import es.skyhours.app.sky.SkyEvents
 import es.skyhours.app.sky.SkySchedule
 import es.skyhours.app.sky.Solar
 import es.skyhours.app.ui.theme.SkyHoursTheme
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.TimeZone
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -66,7 +76,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The 1.1 switches in Settings > Look and the sky-event line on the Home preview card. */
+/** The appearance switches and the sky-event line on the preview card. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -82,8 +92,10 @@ class SkySettingsUiTest {
     /** DataStore answers on another thread, in real time: poll it, letting the screen settle between looks. */
     private fun await(timeoutMs: Long = 10_000, condition: () -> Boolean) {
         val end = System.currentTimeMillis() + timeoutMs
+        val looper = shadowOf(Looper.getMainLooper())
         while (!condition()) {
             check(System.currentTimeMillis() < end) { "condition not met in $timeoutMs ms" }
+            looper.idle()
             rule.waitForIdle()
             Thread.sleep(25)
         }
@@ -110,13 +122,13 @@ class SkySettingsUiTest {
             vm = androidx.lifecycle.viewmodel.compose.viewModel()
             SkyHoursTheme { content(vm) }
         }
-        rule.waitUntil(5_000) { vm.settings.value != null }
+        await(timeoutMs = 5_000) { vm.settings.value != null }
         rule.waitForIdle()
     }
 
     private fun row(title: Int) = rule.onNodeWithText(str(title)).performScrollTo()
 
-    // ---- Settings > Look --------------------------------------------------------------------
+    // ---- Appearance -------------------------------------------------------------------------
 
     @Test fun everyNewSwitchIsThereShowsItsStateAndChangesTheSavedSetting() {
         configure()
@@ -144,18 +156,19 @@ class SkySettingsUiTest {
         // Keep Home's continuously animated preview from holding the Compose idling resource busy.
         shadowOf(app.getSystemService(PowerManager::class.java)).setIsPowerSaveMode(true)
         configure()
-        show { SkyHoursNav(it) }
+        lateinit var vm: SkyViewModel
+        show { vm = it; SkyHoursNav(it) }
 
         fun openSettings() = rule.onNodeWithContentDescription(str(R.string.settings_title)).performClick()
         fun back() = rule.onNodeWithContentDescription(str(R.string.action_back)).performClick()
 
         openSettings()
         row(R.string.settings_live_sky).assertIsEnabled().assertIsOff().performClick()
-        await { saved().liveSky }
+        await { vm.settings.value?.liveSky == true }
         back()
         rule.onNodeWithText(str(R.string.mode_title)).performClick()
         rule.onNodeWithText(str(R.string.mode_fixed)).performClick()
-        await { saved().fixed }
+        await { vm.settings.value?.fixed == true }
         back()
 
         openSettings()
@@ -164,7 +177,7 @@ class SkySettingsUiTest {
         assertTrue(saved().liveSky)
         back()
         rule.onNodeWithText(str(R.string.home_pinned_back)).performClick()
-        await { !saved().fixed }
+        await { vm.settings.value?.fixed == false }
 
         openSettings()
         row(R.string.settings_live_sky).assertIsEnabled().assertIsOn()
@@ -182,7 +195,7 @@ class SkySettingsUiTest {
         row(R.string.settings_sun_arc).performClick()
         rule.waitForIdle()
         assertTrue(saved().sunArc)
-        // The rest of Look does not depend on it.
+        // The other appearance settings remain available.
         row(R.string.settings_stars).assertIsEnabled()
         row(R.string.settings_oled).assertIsEnabled()
 
@@ -237,8 +250,9 @@ class SkySettingsUiTest {
         await { saved().placeName == "@city:ES:Málaga" }
         val chosen = saved()
         assertTrue(chosen.hasPlace)
+        assertEquals("Europe/Madrid", chosen.placeZone)
         assertEquals(before, chosen.copy(
-            latitude = before.latitude, longitude = before.longitude, placeName = before.placeName,
+            latitude = before.latitude, longitude = before.longitude, placeName = before.placeName, placeZone = before.placeZone,
         ))
 
         rule.onNodeWithContentDescription(str(R.string.action_back)).performClick()
@@ -297,15 +311,268 @@ class SkySettingsUiTest {
         rule.onNodeWithText(rule.activity.getString(R.string.moon_rises, time)).assertIsDisplayed()
     }
 
-    @Test fun anotherCityTimeZoneIsDistinguishedFromThePhoneZoneAndItsAliases() {
-        val phone = ZoneId.of("America/New_York")
-        assertTrue(showPhoneTimeZone(phone, "Asia/Tokyo"))
-        assertFalse(showPhoneTimeZone(phone, "America/New_York"))
-        assertFalse(showPhoneTimeZone(phone, "US/Eastern"))
-        assertFalse(showPhoneTimeZone(phone, null))
+    @Test fun thePhoneTimeZoneNoteUsesTheOffsetAtTheCurrentInstant() {
+        val winter = ZonedDateTime.parse("2026-01-15T12:00-07:00[America/Phoenix]")
+        val denver = ZoneId.of("America/Denver")
+        assertFalse(showPhoneTimeZone(winter, denver))
+        assertTrue(showPhoneTimeZone(winter.plusMonths(6), denver))
     }
 
-    @Test fun theSolarScreenShowsThePhoneZoneAndDatesATomorrowSunsetForTheChosenCity() {
+    @Test fun aPreviouslySavedCityGetsItsZoneFromTheOfflineIndex() = runBlocking {
+        configure {
+            it.copy(
+                placeAuto = false, placeZone = null, scheduleChosen = true,
+                latitude = -36.849, longitude = 174.763, placeName = "@city:NZ:Auckland",
+            )
+        }
+        assertEquals(ZoneId.of("Pacific/Auckland"), app.settingsWithCityZone.first().cityZone)
+    }
+
+    private fun showRealSunAndGrid(
+        city: AppSettings,
+        instant: String,
+        phoneZone: ZoneId = ZoneId.of("Europe/Madrid"),
+        assertRealSun: () -> Unit,
+        assertGrid: () -> Unit,
+    ) {
+        configure { city.copy(onboarded = true, skyEvents = false, moonReal = false) }
+        val realSun = mutableStateOf(true)
+        val phoneClock = Clock.fixed(Instant.parse(instant), phoneZone)
+        show { vm ->
+            CompositionLocalProvider(LocalSkyClock provides phoneClock) {
+                if (realSun.value) SunScreen(vm) { realSun.value = false }
+                else HomeScreen(vm, {}, {}, {})
+            }
+        }
+        assertRealSun()
+        rule.onNodeWithContentDescription(str(R.string.action_back)).performClick()
+        assertGrid()
+    }
+
+    private fun solarRow(id: Int, expected: String) =
+        rule.onNode(hasText(str(id)).and(hasText(expected))).assertIsDisplayed()
+
+    private fun skyTile(key: String, name: Int, expected: String): androidx.compose.ui.test.SemanticsNodeInteraction {
+        rule.onNode(hasScrollAction()).performScrollToKey(key)
+        val active = rule.activity.getString(R.string.home_sky_time_active, expected)
+        return rule.onNode(hasText(str(name)).and(hasText(expected).or(hasText(active)))).assertIsDisplayed()
+    }
+
+    private fun assertTileAndDetail(key: String, name: Int, label: String, spokenLabel: String = label) {
+        val tile = skyTile(key, name, label)
+        val description = rule.activity.getString(R.string.home_sky_desc_time, str(name), spokenLabel)
+        val activeDescription = rule.activity.getString(R.string.home_sky_desc_active, str(name), spokenLabel)
+        tile.assert(hasContentDescription(description).or(hasContentDescription(activeDescription)))
+        tile.performClick()
+        rule.onNode(hasText(label).and(hasAnyAncestor(isDialog()))).assertIsDisplayed()
+    }
+
+    private fun assertActiveMidnightAndDetail(time: String) {
+        val name = str(R.string.sky_2330)
+        val label = rule.activity.getString(R.string.home_sky_time_active, time)
+        val description = rule.activity.getString(R.string.home_sky_desc_active, name, time)
+        rule.onNode(hasScrollAction()).performScrollToKey("sky-2330")
+        rule.onNode(hasText(name).and(hasText(label)).and(hasContentDescription(description)))
+            .assertIsDisplayed().performClick()
+        rule.onNode(hasText(label).and(hasAnyAncestor(isDialog()))).assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "+es-rES")
+    fun madridMidnightShowsOnlyTheUpcomingAnchorTimeDuringTheFade() {
+        val city = AppSettings().withChosenPlace(40.4168, -3.7038, "Madrid", zoneId = "Europe/Madrid")
+        showRealSunAndGrid(
+            city, "2026-12-05T22:59:00Z",
+            assertRealSun = {},
+            assertGrid = { assertActiveMidnightAndDetail(clock(65)) },
+        )
+    }
+
+    @Test fun madridMidnightUsesTheCurrentOccurrenceBeforeDawnAndParisNeedsNoZoneNote() {
+        val city = AppSettings().withChosenPlace(40.4168, -3.7038, "Madrid", zoneId = "Europe/Madrid")
+        showRealSunAndGrid(
+            city, "2026-12-06T02:24:00Z", ZoneId.of("Europe/Paris"),
+            assertRealSun = {
+                val note = str(R.string.sun_phone_zone).substringBefore("%1\$s")
+                rule.onNodeWithText(note, substring = true).assertDoesNotExist()
+            },
+            assertGrid = { assertActiveMidnightAndDetail(clock(65)) },
+        )
+    }
+
+    @Test fun aucklandMidnightKeepsTheOccurrenceTimeWithoutADayLabelAfterThePhoneCrossesMidnight() {
+        val phone = ZoneId.of("Asia/Tokyo")
+        val auckland = ZoneId.of("Pacific/Auckland")
+        val city = AppSettings().withChosenPlace(-36.85, 174.76, "Auckland", zoneId = auckland.id)
+        val instant = "2026-06-30T15:01:00Z"
+        val today = Instant.parse(instant).atZone(phone).toLocalDate()
+        val previousDay = Solar.day(today.minusDays(1), -36.85, 174.76, auckland)
+        val time = datedTime(previousDay.epochAt(720.0), phone)
+        assertEquals(today.minusDays(1), time.date)
+        showRealSunAndGrid(
+            city, instant, phone,
+            assertRealSun = {},
+            assertGrid = { assertActiveMidnightAndDetail(clock(time.minutes)) },
+        )
+    }
+
+    @Test fun aucklandHighNoonKeepsTheRealSunLabelWhenItsTileOpens() {
+        val city = AppSettings().withChosenPlace(-36.85, 174.76, "Auckland", zoneId = "Pacific/Auckland")
+        val tomorrow = rule.activity.getString(R.string.time_tomorrow, clock(72))
+        showRealSunAndGrid(
+            city, "2026-12-05T19:15:00Z",
+            assertRealSun = { solarRow(R.string.sun_noon, tomorrow) },
+            assertGrid = { assertTileAndDetail("sky-1204", R.string.sky_1204, tomorrow) },
+        )
+    }
+
+    @Test fun tromsoFirstLightIsSkippedWithoutADateWhenPolarNightStartsAheadOfThePhone() {
+        assertTromsoFirstLightIsSkippedWithoutADate(ZoneId.of("America/Los_Angeles"))
+    }
+
+    @Test fun tromsoFirstLightIsSkippedWithoutADateWhenThePhoneAndCityDatesMatch() {
+        assertTromsoFirstLightIsSkippedWithoutADate(ZoneId.of("Pacific/Kiritimati"))
+    }
+
+    private fun assertTromsoFirstLightIsSkippedWithoutADate(phone: ZoneId) {
+        val instant = "2026-11-28T00:00:00Z"
+        val now = Instant.parse(instant)
+        val phoneTime = now.atZone(phone)
+        val cityZone = ZoneId.of("Europe/Oslo")
+        val city = AppSettings().withChosenPlace(69.649, 18.955, "Tromsø", zoneId = cityZone.id)
+        val previousCityDate = now.atZone(cityZone).toLocalDate().minusDays(1)
+        val earlierDay = Solar.day(previousCityDate, 69.649, 18.955, cityZone)
+        val earlierSunrise = datedTime(earlierDay.sunriseEpochMinutes!!, phone)
+        assertEquals(phoneTime.toLocalDate(), earlierSunrise.date)
+        assertTrue(earlierSunrise.minutes * 60 < phoneTime.toLocalTime().toSecondOfDay())
+
+        showRealSunAndGrid(
+            city, instant, phone,
+            assertRealSun = { solarRow(R.string.sun_sunrise, "Doesn’t rise") },
+            assertGrid = {
+                val skipped = str(R.string.skipped)
+                val tile = skyTile("sky-0647", R.string.sky_0647, skipped)
+                val description = rule.activity.getString(R.string.home_sky_desc_skipped_without_date, str(R.string.sky_0647))
+                tile.assert(hasContentDescription(description)).performClick()
+                val inSheet = hasAnyAncestor(isDialog())
+                rule.onNode(hasText(skipped).and(inSheet)).assertIsDisplayed()
+                rule.onNode(hasText(str(R.string.detail_skipped_why_without_date)).and(inSheet)).assertIsDisplayed()
+            },
+        )
+    }
+
+    @Test fun aucklandWithoutAnIndexedZoneUsesTheSameNoonInRealSunAndTheGrid() {
+        val place = AppSettings().withChosenPlace(-36.85, 174.76, "Saved Auckland coordinates")
+        val tomorrow = rule.activity.getString(R.string.time_tomorrow, clock(72))
+        showRealSunAndGrid(
+            place, "2026-12-05T19:15:00Z",
+            assertRealSun = {
+                assertEquals(null, runBlocking { app.settingsWithCityZone.first().cityZone })
+                solarRow(R.string.sun_noon, tomorrow)
+            },
+            assertGrid = { skyTile("sky-1204", R.string.sky_1204, tomorrow) },
+        )
+    }
+
+    @Test fun chakJhumraSunriseRoundsAcrossTheMadridDstGapOnBothScreens() {
+        val city = AppSettings().withChosenPlace(31.568, 73.183, "Chak Jhumra", zoneId = "Asia/Karachi")
+        val three = rule.activity.getString(R.string.time_today, clock(3 * 60))
+        showRealSunAndGrid(
+            city, "2026-03-29T00:30:00Z",
+            assertRealSun = { solarRow(R.string.sun_sunrise, three) },
+            assertGrid = { skyTile("sky-0647", R.string.sky_0647, three) },
+        )
+    }
+
+    @Test fun madridNoonShowsABareTimeAcrossRealSunTheTileAndTheSheet() {
+        val city = AppSettings().withChosenPlace(40.416, -3.703, "Madrid", zoneId = "Europe/Madrid")
+        val phone = ZoneId.of("Europe/Madrid")
+        val day = Solar.day(LocalDate.of(2026, 12, 5), 40.416, -3.703, phone)
+        val noon = clock(datedTime(day.noonEpochMinutes, phone).minutes)
+        val spokenNoon = rule.activity.getString(R.string.time_today, noon)
+        showRealSunAndGrid(
+            city, "2026-12-05T19:15:00Z",
+            assertRealSun = { solarRow(R.string.sun_noon, noon) },
+            assertGrid = { assertTileAndDetail("sky-1204", R.string.sky_1204, noon, spokenNoon) },
+        )
+    }
+
+    @Test fun londonNoonShowsABareTimeAcrossRealSunTheTileAndTheSheet() {
+        val city = AppSettings().withChosenPlace(51.508, -0.126, "London", zoneId = "Europe/London")
+        val noon = clock(12 * 60 + 51)
+        val spokenNoon = rule.activity.getString(R.string.time_today, noon)
+        showRealSunAndGrid(
+            city, "2026-12-05T19:15:00Z",
+            assertRealSun = { solarRow(R.string.sun_noon, noon) },
+            assertGrid = { assertTileAndDetail("sky-1204", R.string.sky_1204, noon, spokenNoon) },
+        )
+    }
+
+    @Test @Config(qualifiers = "+es-rES")
+    fun spanishRelativeTimesUseACommaAtOneOClock() {
+        val resolver = rule.activity.contentResolver
+        val preference = Settings.System.TIME_12_24
+        val previous = Settings.System.getString(resolver, preference)
+        Settings.System.putString(resolver, preference, "12")
+        try {
+            val time = clock(72)
+            assertTrue(time.startsWith("1:12"))
+            assertEquals("hoy, $time", rule.activity.getString(R.string.time_today, time))
+            assertEquals("ayer, $time", rule.activity.getString(R.string.time_yesterday, time))
+            assertEquals("3 dic 2026, $time", rule.activity.getString(R.string.time_with_date, "3 dic 2026", time))
+            val city = AppSettings().withChosenPlace(-36.85, 174.76, "Auckland", zoneId = "Pacific/Auckland")
+            val noon = "mañana, $time"
+            showRealSunAndGrid(
+                city, "2026-12-05T19:15:00Z",
+                assertRealSun = { solarRow(R.string.sun_noon, noon) },
+                assertGrid = { assertTileAndDetail("sky-1204", R.string.sky_1204, noon) },
+            )
+        } finally {
+            Settings.System.putString(resolver, preference, previous)
+        }
+    }
+
+    @Test fun honoluluNoonIsTodayAcrossRealSunTheTileAndTheSheet() {
+        val city = AppSettings().withChosenPlace(21.31, -157.86, "Honolulu", zoneId = "Pacific/Honolulu")
+        val today = LocalDate.of(2026, 12, 5)
+        val phone = ZoneId.of("Europe/Madrid")
+        val day = Solar.day(today, 21.31, -157.86, ZoneId.of("Pacific/Honolulu"), today, phone)
+        val noon = rule.activity.getString(R.string.time_today, clock(datedTime(day.noonEpochMinutes, phone).minutes))
+        val sunset = rule.activity.getString(R.string.time_tomorrow, clock(datedTime(day.sunsetEpochMinutes!!, phone).minutes))
+        showRealSunAndGrid(
+            city, "2026-12-05T19:15:00Z",
+            assertRealSun = {
+                solarRow(R.string.sun_noon, noon)
+                solarRow(R.string.sun_sunset, sunset)
+            },
+            assertGrid = { assertTileAndDetail("sky-1204", R.string.sky_1204, noon) },
+        )
+    }
+
+    @Test fun automaticReykjavikKeepsTheSunsetAfterMidnightOnEverySurface() {
+        val phone = ZoneId.of("Atlantic/Reykjavik")
+        val previousZone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone(phone))
+        try {
+            val city = AppSettings(
+                schedule = ScheduleKind.SUN, latitude = 64.135, longitude = -21.895,
+                placeName = "@city:IS:Reykjavík", placeAuto = true, placeZone = phone.id,
+            )
+            val date = LocalDate.of(2026, 6, 21)
+            val day = Solar.day(date, 64.135, -21.895, phone)
+            val sunsetTime = datedTime(day.sunsetEpochMinutes!!, phone)
+            assertEquals(date.plusDays(1), sunsetTime.date)
+            val sunset = rule.activity.getString(R.string.time_tomorrow, clock(sunsetTime.minutes))
+            showRealSunAndGrid(
+                city, "2026-06-21T12:00:00Z", phone,
+                assertRealSun = { solarRow(R.string.sun_sunset, sunset) },
+                assertGrid = { assertTileAndDetail("sky-1822", R.string.sky_1822, sunset) },
+            )
+        } finally {
+            TimeZone.setDefault(previousZone)
+        }
+    }
+
+    @Test fun theSolarScreenShowsThePhoneZoneAndDatesTheChosenCitySunset() {
         val previousZone = TimeZone.getDefault()
         val phone = ZoneId.of("UTC")
         TimeZone.setDefault(TimeZone.getTimeZone(phone))
@@ -324,11 +591,14 @@ class SkySettingsUiTest {
             val zoneLabel = android.icu.text.TimeZoneNames.getInstance(locale)
                 .getExemplarLocationName(android.icu.util.TimeZone.getCanonicalID(phone.id)) ?: phone.id
             rule.onNodeWithText(rule.activity.getString(R.string.sun_phone_zone, zoneLabel)).assertIsDisplayed()
-            val today = LocalDate.now(phone)
-            val sunset = Solar.day(today, 21.307, -157.858, phone).sunset!!.roundToInt()
-            assertTrue(sunset in 1440..2879)
-            val tomorrow = rule.activity.getString(R.string.time_tomorrow, clock(sunset - 1440))
-            rule.onNode(hasText(str(R.string.sun_sunset)).and(hasText(tomorrow))).assertIsDisplayed()
+            val now = ZonedDateTime.now(phone)
+            val today = now.toLocalDate()
+            val honolulu = ZoneId.of("Pacific/Honolulu")
+            val cityDate = now.withZoneSameInstant(honolulu).toLocalDate()
+            val sunset = datedTime(Solar.day(cityDate, 21.307, -157.858, honolulu, today, phone).sunset!!, today)
+            val label = requireNotNull(relativeTimeLabel(sunset.date, today))
+            val expected = rule.activity.getString(label, clock(sunset.minutes))
+            rule.onNode(hasText(str(R.string.sun_sunset)).and(hasText(expected))).assertIsDisplayed()
         } finally {
             TimeZone.setDefault(previousZone)
         }

@@ -87,12 +87,7 @@ fun SettingsScreen(vm: SkyViewModel, onChooseCity: () -> Unit = {}, onBack: () -
     fun applyLockStill(skyId: String) {
         vm.applyLockStill(context, s, skyId) { result ->
             scope.launch {
-                val message = when (result) {
-                    StaticImageResult.FAILED -> R.string.detail_image_failed
-                    StaticImageResult.APPLIED -> R.string.settings_lock_static_done
-                    StaticImageResult.APPLIED_WITH_UNSAVED_LOCK_CHOICE -> R.string.detail_image_lock_choice_unsaved
-                }
-                snackbar.showSnackbar(resources.getString(message))
+                snackbar.showSnackbar(resources.getString(lockStillMessage(result)))
             }
         }
     }
@@ -203,7 +198,7 @@ fun SettingsScreen(vm: SkyViewModel, onChooseCity: () -> Unit = {}, onBack: () -
                         modifier = Modifier.clickable(enabled = !lockApplying, role = Role.Button) { skyDialog = true },
                         leadingContent = { sky?.let { SkySwatch(it) } },
                         overlineContent = { Text(stringResource(R.string.settings_lock_sky)) },
-                        headlineContent = { Text(sky?.let { skyName(it) } ?: s.lockSkyId) },
+                        headlineContent = { Text(sky?.let { skyName(it) } ?: stringResource(R.string.sky_unknown)) },
                         trailingContent = { TextButton(enabled = !lockApplying, onClick = { skyDialog = true }) { Text(stringResource(R.string.settings_lock_sky_choose)) } },
                     )
                 }
@@ -292,9 +287,16 @@ fun SettingsScreen(vm: SkyViewModel, onChooseCity: () -> Unit = {}, onBack: () -
     }
 }
 
+/** What to say once a still lock screen image was tried (here and on Home). */
+internal fun lockStillMessage(result: StaticImageResult): Int = when (result) {
+    StaticImageResult.FAILED -> R.string.detail_image_failed
+    StaticImageResult.APPLIED -> R.string.settings_lock_static_done
+    StaticImageResult.APPLIED_WITH_UNSAVED_LOCK_CHOICE -> R.string.detail_image_lock_choice_unsaved
+}
+
 /** Which sky is the lock screen picture of: the ten, with their colours and times. */
 @Composable
-private fun LockSkyDialog(vm: SkyViewModel, selectedId: String, onApply: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun LockSkyDialog(vm: SkyViewModel, selectedId: String, onApply: (String) -> Unit, onDismiss: () -> Unit) {
     var pendingId by rememberSaveable { mutableStateOf(selectedId) }
     AlertDialog(
         onDismissRequest = onDismiss,

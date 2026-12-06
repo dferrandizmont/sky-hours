@@ -176,3 +176,6 @@ tools/store-art/build_store_art.py
 tools/store-art/fonts/OFL-Archivo.txt
 tools/store-art/fonts/archivo_variable.ttf
 tools/wallpapers/test_make_wallpapers.py
+app/src/main/kotlin/es/skyhours/app/ui/SkyGrid.kt
+app/src/test/kotlin/es/skyhours/app/ui/SkyGridTest.kt
+app/src/test/kotlin/es/skyhours/app/ui/WallpaperPickerRestorationTest.kt

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
+import es.skyhours.app.R
 import es.skyhours.app.SkyHoursApp
 import es.skyhours.app.data.AppSettings
 import es.skyhours.app.data.LockMode
@@ -121,7 +122,9 @@ class LandscapeBoundsTest {
         }
         // Layout bounds are not clipped by the scroll area, so compare with the sheet's own bounds: no scrolling needed.
         val sheet = rule.onNodeWithTag("sheet").getBoundsInRoot()
-        for (label in listOf("Always keep this sky", "Set as image")) {
+        val keepSky = rule.activity.getString(R.string.detail_pin)
+        val setWallpaper = rule.activity.getString(R.string.detail_as_image)
+        for (label in listOf(keepSky, setWallpaper)) {
             val b = rule.onNodeWithText(label).getBoundsInRoot()
             assertTrue("$label starts above the sheet: $b vs $sheet", b.top >= sheet.top)
             assertTrue("$label ends below the sheet: $b vs $sheet", b.bottom <= sheet.bottom)
@@ -129,7 +132,7 @@ class LandscapeBoundsTest {
         // Two panes: the button is a pane wide, not the sheet wide.
         assertTrue(
             "actions not in their own pane",
-            rule.onNodeWithText("Always keep this sky").getBoundsInRoot().width < 340.dp,
+            rule.onNodeWithText(keepSky).getBoundsInRoot().width < 340.dp,
         )
     }
 
@@ -157,7 +160,7 @@ class LandscapeBoundsTest {
         }
         assertTrue(
             "portrait tablet must keep the single column",
-            rule.onNodeWithText("Always keep this sky").getBoundsInRoot().width > 450.dp,
+            rule.onNodeWithText(rule.activity.getString(R.string.detail_pin)).getBoundsInRoot().width > 450.dp,
         )
     }
 }

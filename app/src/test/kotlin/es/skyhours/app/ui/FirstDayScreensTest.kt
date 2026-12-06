@@ -55,7 +55,7 @@ class FirstDayScreensTest {
             transform(
                 AppSettings(
                     onboarded = onboarded, schedule = ScheduleKind.SUN, latitude = 39.4699, longitude = -0.3763,
-                    placeName = "@city:ES:Valencia", placeAuto = true, placeZone = java.time.ZoneId.systemDefault().id,
+                    placeName = "@city:ES:Valencia", placeZone = "Europe/Madrid",
                     scheduleChosen = false,
                 ),
             )
@@ -175,7 +175,7 @@ class FirstDayScreensTest {
         val notices = mutableListOf<Notice>()
         show { vm ->
             val s = vm.settings.collectAsState().value ?: return@show
-            SkyDetailBody(vm, vm.palette.require("sky-1204"), s, 720) { notices += it }
+            SkyDetailBody(vm, vm.palette.require("sky-1204"), s, 720, onMessage = { notices += it })
         }
         rule.onNodeWithText(str(R.string.detail_pin)).performClick()
         await { saved().fixed && notices.isNotEmpty() }
@@ -195,11 +195,11 @@ class FirstDayScreensTest {
         show { vm ->
             model = vm
             val s = vm.settings.collectAsState().value ?: return@show
-            SkyDetailBody(vm, vm.palette.require("sky-1204"), s, 720) { notices += it }
+            SkyDetailBody(vm, vm.palette.require("sky-1204"), s, 720, onMessage = { notices += it })
         }
         rule.onNodeWithText(str(R.string.detail_pin)).performClick()
         await { saved().fixed && notices.size == 1 }
-        // Back to automatic from Home's strip, then pin the same sky again.
+        // Switch to Automatic from the banner, then keep the same sky again.
         model.update { it.backToAutomatic() }
         await { !saved().fixed }
         rule.onNodeWithText(str(R.string.detail_pin)).performClick()
@@ -220,7 +220,7 @@ class FirstDayScreensTest {
         val notices = mutableListOf<Notice>()
         show { vm ->
             val s = vm.settings.collectAsState().value ?: return@show
-            SkyDetailBody(vm, vm.palette.require("sky-1204"), s, null) { notices += it }
+            SkyDetailBody(vm, vm.palette.require("sky-1204"), s, null, onMessage = { notices += it })
         }
         rule.onAllNodes(hasText(str(R.string.detail_pin))).assertCountEquals(0)
         rule.onNodeWithText(str(R.string.detail_unpin)).performClick()

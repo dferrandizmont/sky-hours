@@ -26,6 +26,8 @@ import es.skyhours.app.data.LockMode
 import es.skyhours.app.sky.ScheduleKind
 import es.skyhours.app.ui.theme.SkyHoursTheme
 import java.io.File
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -50,10 +52,10 @@ class LandscapeShotsTest {
 
     private fun configure(transform: (AppSettings) -> AppSettings) = runBlocking { app.settings.update { transform(AppSettings()) } }
 
-    private fun configureValencia() = configure {
+    private fun configureValencia(zone: ZoneId = ZoneId.systemDefault()) = configure {
         it.copy(
             onboarded = true, schedule = ScheduleKind.SUN, latitude = 39.4699, longitude = -0.3763,
-            placeName = "Valencia, Spain", placeAuto = true, placeZone = java.time.ZoneId.systemDefault().id,
+            placeName = "Valencia, Spain", placeAuto = true, placeZone = zone.id,
             lockMode = LockMode.STATIC, scheduleChosen = false,
         )
     }
@@ -110,14 +112,23 @@ class LandscapeShotsTest {
     @Test fun detail() = detail("detail")
 
     private fun detail(name: String) {
-        configureValencia()
+        val now = ZonedDateTime.parse("2026-12-05T12:00+01:00[Europe/Madrid]")
+        configureValencia(now.zone)
         // The sheet is 640 dp wide at most and leaves the status bar free: window height - 48 dp.
         show(name, { vm ->
             val s = vm.settings.collectAsState().value ?: return@show
+            val sky = vm.palette.require("sky-1822")
+            val grid = vm.skyGrid(s, now)
+            val preview = grid.tiles.getValue(sky.id)
+            val time = requireNotNull(preview.time)
             Surface(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
                     Surface(Modifier.widthIn(max = 640.dp).height(with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } - 48.dp)) {
-                        SkyDetailBody(vm, vm.palette.require("sky-1822"), s, 17 * 60 + 38, {})
+                        SkyDetailBody(
+                            vm, sky, s, time.minutes, {},
+                            datedLabel = formatEventTime(time, now.toLocalDate(), grid.showToday),
+                            preview = preview,
+                        )
                     }
                 }
             }

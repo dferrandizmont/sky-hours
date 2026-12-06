@@ -25,7 +25,7 @@ object Solar {
         val declination: Double,
         /** Solar noon on the real timeline: minutes since the Unix epoch (UTC). */
         val noonEpochMinutes: Double,
-        /** The requested date and the zone its civil times are shown in. */
+        /** The reference date and zone for the displayed civil times. */
         val date: LocalDate,
         val zone: ZoneId,
     ) {
@@ -66,14 +66,20 @@ object Solar {
         val midnightElevation: Double get() = abs(latitude + declination) - 90.0
 
         /** Sunrise in civil minutes after local midnight (unwrapped), null on polar day/night. */
-        val sunrise: Double? get() = offsetMinutes(HORIZON)?.let { toCivilMinutes(epochAt(-it)) }
-        val sunset: Double? get() = offsetMinutes(HORIZON)?.let { toCivilMinutes(epochAt(it)) }
+        val sunrise: Double? get() = sunriseEpochMinutes?.let(::toCivilMinutes)
+        val sunset: Double? get() = sunsetEpochMinutes?.let(::toCivilMinutes)
+        internal val sunriseEpochMinutes: Double? get() = offsetMinutes(HORIZON)?.let { epochAt(-it) }
+        internal val sunsetEpochMinutes: Double? get() = offsetMinutes(HORIZON)?.let { epochAt(it) }
 
         fun isPolarDay() = offsetMinutes(HORIZON) == null && noonElevation > HORIZON
         fun isPolarNight() = offsetMinutes(HORIZON) == null && noonElevation <= HORIZON
     }
 
-    fun day(date: LocalDate, latitude: Double, longitude: Double, zone: ZoneId): Day {
+    /** Select the solar day in [zone] and express its times in the display calendar. */
+    fun day(
+        date: LocalDate, latitude: Double, longitude: Double, zone: ZoneId,
+        displayDate: LocalDate = date, displayZone: ZoneId = zone,
+    ): Day {
         // Solar noon in UTC minutes of the UTC day k; pick the one closest to the local noon of [date].
         val localNoonEpochMin = date.atTime(12, 0).atZone(zone).toEpochSecond() / 60.0
         var bestEpoch = 0.0
@@ -88,7 +94,7 @@ object Solar {
                 bestDiff = diff; bestEpoch = epoch; bestDec = dec
             }
         }
-        return Day(latitude, longitude, bestDec, bestEpoch, date, zone)
+        return Day(latitude, longitude, bestDec, bestEpoch, displayDate, displayZone)
     }
 
     /** Geometric solar elevation at an instant, independent of the civil time zone. */

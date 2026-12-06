@@ -55,7 +55,7 @@ class FirstDayLogicTest {
         assertEquals(OnboardingOutcome.APPLIED, onboardingOutcome(AppliedState(home = true, lock = false, known = false)))
     }
 
-    // ---- "Set as image" ----
+    // ---- Still wallpaper ----
 
     @Test fun aStillImageGoesToTheLockScreenUnlessTheUserPicksElse() {
         assertEquals(Target.LOCK, DEFAULT_IMAGE_TARGET)
@@ -75,7 +75,29 @@ class FirstDayLogicTest {
         assertFalse(replacedLive(AppliedState(home = false, lock = false), Target.BOTH).any)
     }
 
-    // ---- "Always keep this sky" and its Undo ----
+    // ---- the phone also took the lock screen ----
+
+    @Test fun theLockNoticeIsForALockScreenThatCameAlongWithHome() {
+        val homeOnly = AppliedState(home = true, lock = false)
+        val both = AppliedState(home = true, lock = true)
+        assertTrue(lockAlsoTaken(false, both))
+        // Home only, as asked: nothing to say.
+        assertFalse(lockAlsoTaken(false, homeOnly))
+        // The lock screen was already ours before: the phone did not take it now.
+        assertFalse(lockAlsoTaken(true, both))
+        assertFalse(lockAlsoTaken(null, both))
+        // Lock only: the user got what they asked for.
+        assertFalse(lockAlsoTaken(false, AppliedState(home = false, lock = true)))
+    }
+
+    @Test fun theLockNoticeGoesWhenTheLockScreenStopsBeingOurs() {
+        val both = AppliedState(home = true, lock = true)
+        assertTrue(showLockAlsoNotice(true, both))
+        assertFalse(showLockAlsoNotice(false, both))
+        assertFalse(showLockAlsoNotice(true, AppliedState(home = true, lock = false)))
+    }
+
+    // ---- Fixed mode and undo ----
 
     private val auto = AppSettings(
         onboarded = true, schedule = ScheduleKind.SUN, latitude = 39.47, longitude = -0.38,

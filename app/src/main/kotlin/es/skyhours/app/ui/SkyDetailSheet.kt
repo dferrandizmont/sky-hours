@@ -73,25 +73,33 @@ import es.skyhours.app.wallpaper.StaticImageResult
 import es.skyhours.app.wallpaper.AppliedState
 import es.skyhours.app.wallpaper.Target
 import es.skyhours.app.wallpaper.WallpaperActions
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /** One sky: pin it for good (with Undo), or put it on the home / lock screen as a still image. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SkyDetailSheet(
+internal fun SkyDetailSheet(
     vm: SkyViewModel,
     sky: Sky,
     settings: AppSettings,
-    effectiveMinutes: Int?,
+    preview: SkyTilePreview,
+    date: LocalDate,
     onDismiss: () -> Unit,
     onMessage: (Notice) -> Unit,
+    active: Boolean = false,
+    showToday: Boolean = false,
+    skippedWithoutDate: Boolean = false,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    val effectiveTime = preview.time
+    val datedLabel = effectiveTime?.takeIf { !active && settings.schedule == ScheduleKind.SUN && settings.hasPlace }
+        ?.let { formatEventTime(it, date, showToday) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         SkyDetailBody(
-            vm, sky, settings, effectiveMinutes,
+            vm, sky, settings, effectiveTime?.minutes,
             // The snackbar lives under the sheet's window: close the sheet first so the result can be seen.
             onMessage = { notice ->
                 scope.launch { sheetState.hide() }.invokeOnCompletion {
@@ -99,6 +107,10 @@ fun SkyDetailSheet(
                     onMessage(notice)
                 }
             },
+            datedLabel = datedLabel,
+            active = active,
+            skippedWithoutDate = skippedWithoutDate,
+            preview = preview,
         )
     }
 }
@@ -112,6 +124,10 @@ internal fun SkyDetailBody(
     settings: AppSettings,
     effectiveMinutes: Int?,
     onMessage: (Notice) -> Unit,
+    datedLabel: String? = null,
+    skippedWithoutDate: Boolean = false,
+    preview: SkyTilePreview? = null,
+    active: Boolean = false,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -126,7 +142,8 @@ internal fun SkyDetailBody(
     var confirm by rememberSaveable { mutableStateOf<Target?>(null) }
     val clipboard = LocalClipboard.current
     val name = skyName(sky)
-    val options = settings.renderOptions()
+    val options = rememberRenderOptions(settings)
+    val previewState = preview?.state ?: remember(sky) { vm.fixedState(sky) }
 
     // A window held in landscape (the sheet is then at most 640 dp wide, still room for two panes): the sky and its
     // facts on the left, what to do with it on the right, so the buttons are in view without scrolling.
@@ -143,11 +160,11 @@ internal fun SkyDetailBody(
         .padding(bottom = if (tight) 12.dp else 24.dp)
 
     fun applyImage(chosen: Target) {
-        if (chosen != Target.HOME) vm.cancelLockReconciliation()
         busy = true
+        val applying = vm.applyStillImage(context, vm.imageState(sky, preview), options, chosen)
         scope.launch {
             val result = try {
-                WallpaperActions.setStaticImage(context, vm.fixedState(sky), options, chosen)
+                applying.await()
             } finally {
                 busy = false
             }
@@ -161,7 +178,6 @@ internal fun SkyDetailBody(
                 }
             }
             onMessage(Notice(resources.getString(message)))
-            if (result.imageApplied) vm.refreshApplied()
         }
     }
 
@@ -173,7 +189,7 @@ internal fun SkyDetailBody(
         saving = true
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             val saved = try {
-                WallpaperActions.savePng(context, vm.fixedState(sky), options, uri, size)
+                WallpaperActions.savePng(context, vm.imageState(sky, preview, useToday = true), options, uri, size)
             } finally {
                 saving = false
             }
@@ -184,22 +200,33 @@ internal fun SkyDetailBody(
     val header = @Composable {
         Row(horizontalArrangement = Arrangement.spacedBy(if (landscape) 16.dp else 20.dp)) {
             SkyCanvas(
-                vm.fixedState(sky), options,
+                previewState, options,
                 (if (landscape) Modifier.height(180.dp).width(180.dp * phoneRatio) else Modifier.width(132.dp).aspectRatio(phoneRatio))
                     .clip(RoundedCornerShape(24.dp))
                     .semantics { contentDescription = name },
             )
-            // The sky's own facts fill the column: its name, its time today and its four colours.
+            // The sky's name, schedule and four colours fill the column.
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(name, style = if (landscape) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium)
                 val pinned = settings.fixed && settings.fixedSkyId == sky.id
-                // "Original time" only means something to who changed the times: the Custom schedule.
+                // Show the standard time for comparison when a custom time differs.
                 val custom = settings.schedule == ScheduleKind.CUSTOM
                 val primary = when {
                     pinned -> stringResource(R.string.detail_sky_pinned)
                     settings.fixed -> null
-                    effectiveMinutes != null -> stringResource(R.string.detail_time_effective, formatMinutes(effectiveMinutes))
-                    else -> stringResource(R.string.skipped_today)
+                    active -> stringResource(
+                        R.string.home_sky_time_active,
+                        effectiveMinutes?.let { formatMinutes(it) } ?: stringResource(R.string.no_time),
+                    )
+                    effectiveMinutes != null -> datedLabel
+                        ?: stringResource(R.string.detail_time_effective, formatMinutes(effectiveMinutes))
+                    else -> stringResource(
+                        when {
+                            preview?.clockGap == true -> R.string.no_time_today
+                            skippedWithoutDate -> R.string.skipped
+                            else -> R.string.skipped_today
+                        },
+                    )
                 }
                 if (primary != null) Text(primary, style = MaterialTheme.typography.bodyLarge)
                 if (custom && effectiveMinutes != sky.minutes) {
@@ -211,7 +238,14 @@ internal fun SkyDetailBody(
                 }
                 if (!settings.fixed && effectiveMinutes == null) {
                     Text(
-                        stringResource(R.string.detail_skipped_why),
+                        stringResource(
+                            when {
+                                preview?.clockGap == true || settings.schedule != ScheduleKind.SUN || !settings.hasPlace ->
+                                    R.string.detail_skipped_clock_change
+                                skippedWithoutDate -> R.string.detail_skipped_why_without_date
+                                else -> R.string.detail_skipped_why
+                            },
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -286,7 +320,7 @@ internal fun SkyDetailBody(
 
         Text(stringResource(R.string.detail_image_title), style = MaterialTheme.typography.titleMedium)
         Text(
-            stringResource(R.string.detail_image_hint),
+            stringResource(if (preview?.time != null) R.string.detail_image_hint_today else R.string.detail_image_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -312,7 +346,7 @@ internal fun SkyDetailBody(
                 )
             }
         }
-        val working = stringResource(R.string.working)
+        val applying = stringResource(R.string.detail_applying)
         val imageAction = stringResource(R.string.detail_as_image)
         FilledTonalButton(
             onClick = {
@@ -325,27 +359,27 @@ internal fun SkyDetailBody(
             modifier = Modifier.fillMaxWidth().semantics {
                 if (busy) {
                     contentDescription = imageAction
-                    stateDescription = working
+                    stateDescription = applying
                 }
             },
         ) {
             if (busy) CircularProgressIndicator(Modifier.width(20.dp).aspectRatio(1f), strokeWidth = 2.dp)
             else Text(imageAction)
         }
-        // Keeping a copy is its own thing: it does not touch the wallpaper or the screen choice above, so it sits apart,
-        // and it stays the quietest of the three (a text button) so it never competes with Pin / Set as image.
+        // Saving a copy leaves the wallpaper and selected screens as they are.
         HorizontalDivider()
         val saveAction = stringResource(R.string.detail_save_png)
+        val savingImage = stringResource(R.string.detail_saving)
         TextButton(
             onClick = {
                 val (width, height) = WallpaperActions.imageSize(context).also { pendingPngSize = it }
-                savePng.launch(WallpaperActions.pngFileName(sky.name, width, height))
+                savePng.launch(WallpaperActions.pngFileName(name, width, height))
             },
             enabled = !busy && !saving,
             modifier = Modifier.fillMaxWidth().semantics {
                 if (saving) {
                     contentDescription = saveAction
-                    stateDescription = working
+                    stateDescription = savingImage
                 }
             },
         ) {
@@ -353,7 +387,7 @@ internal fun SkyDetailBody(
             else Text(saveAction)
         }
         Text(
-            stringResource(R.string.detail_save_png_hint),
+            stringResource(if (preview?.time != null) R.string.detail_save_png_hint_today else R.string.detail_save_png_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth(),

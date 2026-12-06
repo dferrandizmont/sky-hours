@@ -2,6 +2,7 @@ package es.skyhours.app.ui
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -25,6 +26,8 @@ import es.skyhours.app.sky.ScheduleKind
 import es.skyhours.app.ui.theme.SkyHoursTheme
 import es.skyhours.app.wallpaper.AppliedState
 import java.io.File
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -55,10 +58,10 @@ class AccessibilityShotsTest {
 
     private fun configure(transform: (AppSettings) -> AppSettings) = runBlocking { app.settings.update { transform(AppSettings()) } }
 
-    private fun configureValencia() = configure {
+    private fun configureValencia(zone: ZoneId = ZoneId.systemDefault()) = configure {
         it.copy(
             onboarded = true, schedule = ScheduleKind.SUN, latitude = 39.4699, longitude = -0.3763,
-            placeName = "Valencia, Spain", placeAuto = true, placeZone = java.time.ZoneId.systemDefault().id,
+            placeName = "Valencia, Spain", placeAuto = true, placeZone = zone.id,
             lockMode = LockMode.STATIC, scheduleChosen = false,
         )
     }
@@ -103,6 +106,24 @@ class AccessibilityShotsTest {
         }
     }
 
+    @Test @Config(qualifiers = "w412dp-h640dp-port-xhdpi")
+    fun lockAlsoNotice() = lockAlsoNoticeShots("lock-also-notice", wide = false)
+
+    @Test @Config(qualifiers = "w840dp-h480dp-land-xhdpi")
+    fun lockAlsoNoticeWide() = lockAlsoNoticeShots("lock-also-notice-wide", wide = true)
+
+    private fun lockAlsoNoticeShots(name: String, wide: Boolean) {
+        configureValencia()
+        shots(name) {
+            Surface(Modifier.fillMaxSize()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AppliedRow(AppliedState(home = true, lock = true), {}, wide = wide)
+                    LockAlsoNotice(onChoose = {}, onDismiss = {}, wide = wide)
+                }
+            }
+        }
+    }
+
     @Test fun sun() {
         configureValencia()
         shots("sun") { SunScreen(it) {} }
@@ -114,11 +135,20 @@ class AccessibilityShotsTest {
     }
 
     @Test fun detail() {
-        configureValencia()
+        val now = ZonedDateTime.parse("2026-12-05T12:00+01:00[Europe/Madrid]")
+        configureValencia(now.zone)
         shots("detail") { vm ->
             val s = vm.settings.collectAsState().value ?: return@shots
+            val sky = vm.palette.require("sky-1822")
+            val grid = vm.skyGrid(s, now)
+            val preview = grid.tiles.getValue(sky.id)
+            val time = requireNotNull(preview.time)
             Surface(Modifier.fillMaxSize()) {
-                SkyDetailBody(vm, vm.palette.require("sky-1822"), s, 17 * 60 + 38, {})
+                SkyDetailBody(
+                    vm, sky, s, time.minutes, {},
+                    datedLabel = formatEventTime(time, now.toLocalDate(), grid.showToday),
+                    preview = preview,
+                )
             }
         }
     }

@@ -4,7 +4,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 enum class ScheduleKind { ORIGINAL, SUN, CUSTOM }
 
@@ -24,10 +27,12 @@ data class ScheduleConfig(
     val sunArc: Boolean = true,
     val moonReal: Boolean = true,
     val skyEvents: Boolean = true,
+    val cityZone: ZoneId? = null,
+    val useLongitudeForSunZone: Boolean = true,
 )
 
 /** A sky pinned to a moment of the day (minutes after local midnight; may be unwrapped, i.e. outside 0..1440). */
-class Anchor(val sky: Sky, val minutes: Double)
+class Anchor(val sky: Sky, val minutes: Double, internal val epochMinutes: Double? = null)
 
 /**
  * What to draw at one instant: the sky below ([a]) fades into the sky above ([b]) by [mix]
@@ -88,6 +93,8 @@ object SkySchedule {
     /** Never let two anchors sit closer than this (minutes): the fade would be a step. */
     private const val MIN_GAP = 1.0
 
+    private const val NEARBY_ZONE_SECONDS = 2 * 3600
+
     // ---- Custom schedule -------------------------------------------------------------------
 
     /** Custom times, filling gaps with the original ones. */
@@ -126,8 +133,12 @@ object SkySchedule {
      * itself fades along the real timeline (see [resolveAt]).
      */
     fun sunAnchors(palette: SkyPalette, date: LocalDate, lat: Double, lon: Double, zone: ZoneId): List<Anchor> {
-        val (day, events) = sunEvents(palette, date, lat, lon, zone) ?: return originalAnchors(palette)
-        return events.map { Anchor(it.sky, day.toCivilMinutes(it.minutes)) }
+        return sunAnchors(palette, Solar.day(date, lat, lon, zone))
+    }
+
+    private fun sunAnchors(palette: SkyPalette, day: Solar.Day): List<Anchor> {
+        val events = sunEvents(palette, day) ?: return originalAnchors(palette)
+        return events.map { Anchor(it.sky, day.toCivilMinutes(it.minutes), epochMinutes = it.minutes) }
     }
 
     /**
@@ -135,11 +146,8 @@ object SkySchedule {
      * epoch. Null when the place is invalid. Offsets from solar noon are real minutes, so a
      * daylight-saving change never bends them.
      */
-    private fun sunEvents(
-        palette: SkyPalette, date: LocalDate, lat: Double, lon: Double, zone: ZoneId,
-    ): Pair<Solar.Day, List<Anchor>>? {
-        if (lat.isNaN() || lon.isNaN() || abs(lat) > 90.0 || abs(lon) > 180.0) return null
-        val day = Solar.day(date, lat, lon, zone)
+    private fun sunEvents(palette: SkyPalette, day: Solar.Day): List<Anchor>? {
+        if (day.latitude !in -90.0..90.0 || day.longitude !in -180.0..180.0) return null
         if (day.noonEpochMinutes.isNaN() || day.declination.isNaN()) return null
         val raw = ArrayList<Anchor>()
         fun add(order: Int, epoch: Double?) {
@@ -154,7 +162,7 @@ object SkySchedule {
             val midnightSky = nearestDaySky(palette, day.midnightElevation)
             raw += Anchor(noonSky, day.epochAt(0.0))
             if (midnightSky !== noonSky) raw += Anchor(midnightSky, day.epochAt(720.0))
-            return day to (normalise(raw) ?: return null)
+            return normalise(raw)
         }
 
         add(1, day.offsetMinutes(-18.0)?.let { day.epochAt(-it) })
@@ -169,17 +177,22 @@ object SkySchedule {
         }
         add(9, day.offsetMinutes(-8.0)?.let { day.epochAt(it) })
         if (day.midnightElevation < -8.0) add(10, day.epochAt(720.0))
-        return day to (normalise(raw) ?: return null)
+        return normalise(raw)
     }
 
     /**
-     * The sun events of the day before, [date] and the day after, in one ordered list on the real
+     * The selected solar day's events and those of its neighbours in one ordered list on the real
      * timeline. Looking at the neighbours means midnight is not a seam: the fade that is under way
      * at 00:00 simply carries on, even when an event appears or vanishes between two dates.
      */
-    private fun sunTimeline(palette: SkyPalette, date: LocalDate, lat: Double, lon: Double, zone: ZoneId): List<Anchor>? {
+    internal fun sunTimeline(palette: SkyPalette, config: ScheduleConfig, now: ZonedDateTime): List<Anchor>? {
+        val selected = selectSunDay(config, now)
         val all = ArrayList<Anchor>()
-        for (k in -1L..1L) all += sunEvents(palette, date.plusDays(k), lat, lon, zone)?.second ?: return null
+        for (k in -1L..1L) {
+            val day = sunDay(config, selected.copy(date = selected.date.plusDays(k)), now.toLocalDate(), now.zone)
+                ?: return null
+            all += sunEvents(palette, day) ?: return null
+        }
         val sorted = all.sortedBy { it.minutes }
         val out = ArrayList<Anchor>()
         for (a in sorted) if (out.isEmpty() || a.minutes - out.last().minutes >= MIN_GAP) out += a
@@ -202,18 +215,56 @@ object SkySchedule {
         return out
     }
 
-    fun anchors(palette: SkyPalette, config: ScheduleConfig, date: LocalDate, zone: ZoneId): List<Anchor> {
+    internal data class SunDaySelection(val date: LocalDate, val zone: ZoneId, val isDistant: Boolean)
+
+    /** The latest standard offset in the zone rules, independent of DST and the display clock. */
+    private val ZoneId.standardOffsetSeconds: Int
+        get() = rules.getStandardOffset(Instant.MAX).totalSeconds
+
+    internal fun selectSunDay(config: ScheduleConfig, now: ZonedDateTime): SunDaySelection {
+        val phoneZone = now.zone
+        val phoneOffset = phoneZone.standardOffsetSeconds
+        val cityZone = config.cityZone
+        val longitude = config.longitude?.takeIf { config.useLongitudeForSunZone && it in -180.0..180.0 }
+        val longitudeHours = longitude?.div(15.0)
+        val placeOffset = cityZone?.standardOffsetSeconds?.toDouble()
+            ?: longitudeHours?.times(3600) ?: phoneOffset.toDouble()
+        val isDistant = abs(placeOffset - phoneOffset) > NEARBY_ZONE_SECONDS
+        val zone = cityZone ?: if (isDistant && longitudeHours != null) {
+            ZoneOffset.ofHours(longitudeHours.roundToInt())
+        } else {
+            phoneZone
+        }
+        return SunDaySelection(now.withZoneSameInstant(zone).toLocalDate(), zone, isDistant)
+    }
+
+    internal fun sunDay(config: ScheduleConfig, selected: SunDaySelection, date: LocalDate, zone: ZoneId): Solar.Day? {
+        val lat = config.latitude ?: return null
+        val lon = config.longitude ?: return null
+        return Solar.day(selected.date, lat, lon, selected.zone, date, zone)
+    }
+
+    internal fun anchors(
+        palette: SkyPalette, config: ScheduleConfig, now: ZonedDateTime, selected: SunDaySelection? = null,
+    ): List<Anchor> = anchors(palette, config) { sunDay(config, selected ?: selectSunDay(config, now), now.toLocalDate(), now.zone) }
+
+    fun anchors(palette: SkyPalette, config: ScheduleConfig, date: LocalDate, zone: ZoneId): List<Anchor> =
+        anchors(palette, config) {
+            val lat = config.latitude
+            val lon = config.longitude
+            if (lat == null || lon == null) null
+            else Solar.day(date, lat, lon, config.cityZone ?: zone, date, zone)
+        }
+
+    private inline fun anchors(
+        palette: SkyPalette, config: ScheduleConfig, day: () -> Solar.Day?,
+    ): List<Anchor> {
         val mode = config.mode
         if (mode is SkyMode.Fixed) return listOf(Anchor(palette.fixedSky(mode.skyId), 0.0))
         return when ((mode as SkyMode.Auto).kind) {
             ScheduleKind.ORIGINAL -> originalAnchors(palette)
             ScheduleKind.CUSTOM -> customAnchors(palette, config.customMinutes)
-            ScheduleKind.SUN -> {
-                val lat = config.latitude
-                val lon = config.longitude
-                if (lat == null || lon == null) originalAnchors(palette)
-                else sunAnchors(palette, date, lat, lon, zone)
-            }
+            ScheduleKind.SUN -> day()?.let { sunAnchors(palette, it) } ?: originalAnchors(palette)
         }
     }
 
@@ -257,25 +308,27 @@ object SkySchedule {
 
     fun fixedState(celestial: Celestial, sky: Sky): SkyState = build(celestial, sky, sky, 0f)
 
-    /** Fade on a real timeline of anchors (minutes since the epoch): between the two around [epochMinutes]. */
-    private fun stateOnTimeline(celestial: Celestial, anchors: List<Anchor>, epochMinutes: Double): SkyState {
-        if (anchors.size == 1 || epochMinutes < anchors.first().minutes) {
-            return build(celestial, anchors.first().sky, anchors.first().sky, 0f)
-        }
-        var i = anchors.lastIndex
-        while (i > 0 && anchors[i].minutes > epochMinutes) i--
-        if (i == anchors.lastIndex) return build(celestial, anchors[i].sky, anchors[i].sky, 0f)
-        val a = anchors[i]
-        val b = anchors[i + 1]
-        val span = b.minutes - a.minutes
-        val mix = if (span <= 0.0) 0.0 else ((epochMinutes - a.minutes) / span).coerceIn(0.0, 1.0)
-        return build(celestial, a.sky, b.sky, mix.toFloat())
+    private val Instant.epochMinutes: Double get() = epochSecond / 60.0 + nano / 6.0e10
+
+    private fun <T> onSunTimeline(
+        anchors: List<Anchor>, instant: Instant, resolve: (Anchor, Anchor, Float) -> T,
+    ): T {
+        val minutes = instant.epochMinutes
+        val index = anchors.indexOfLast { it.minutes <= minutes }
+        val a = anchors[index.coerceAtLeast(0)]
+        val b = anchors.getOrNull(index + 1) ?: a
+        val mix = if (a === b) 0f else ((minutes - a.minutes) / (b.minutes - a.minutes)).toFloat()
+        return resolve(a, b, mix)
     }
+
+    internal fun dominantSunAnchor(anchors: List<Anchor>, instant: Instant): Anchor =
+        onSunTimeline(anchors, instant) { a, b, mix -> if (mix < 0.5f) a else b }
 
     /**
      * The sky at a real [instant]. The real-sun schedule follows the sun along the real timeline
      * (daylight-saving changes and midnight are not seams); original and custom schedules are
      * civil: the clock on the wall decides, so a repeated hour shows the same sky twice.
+     * An anchored preview can supply [pureSky] to keep that palette while resolving the bodies at [instant].
      */
     fun resolveAt(
         palette: SkyPalette,
@@ -284,9 +337,10 @@ object SkySchedule {
         instant: Instant,
         zone: ZoneId,
         events: SkyEvents.Day? = null,
+        pureSky: Sky? = null,
     ): SkyState {
         val day = events.takeIf { config.skyEvents && config.mode is SkyMode.Auto }
-        val state = withRealMoon(resolveSky(palette, celestial, config, instant, zone), celestial, config, instant, day)
+        val state = withRealMoon(resolveSky(palette, celestial, config, instant, zone, pureSky), celestial, config, instant, day)
         return if (day == null) state else state.copy(
             meteorSeed = day.meteorSeed(instant, state.starsOpacity),
             showerSeed = day.showerSeed(instant),
@@ -319,22 +373,27 @@ object SkySchedule {
         return state.withMoon(MoonPhase.lookAt(instant, north = (lat ?: 0.0) >= 0.0))
     }
 
-    private fun resolveSky(palette: SkyPalette, celestial: Celestial, config: ScheduleConfig, instant: Instant, zone: ZoneId): SkyState {
+    private fun resolveSky(
+        palette: SkyPalette, celestial: Celestial, config: ScheduleConfig, instant: Instant, zone: ZoneId, pureSky: Sky?,
+    ): SkyState {
         val mode = config.mode
         if (mode is SkyMode.Fixed) return fixedState(celestial, palette.fixedSky(mode.skyId))
         val local = LocalDateTime.ofInstant(instant, zone)
         val date = local.toLocalDate()
         val minutes = local.toLocalTime().toNanoOfDay() / 6.0e10
+        val pureState = pureSky?.let { fixedState(celestial, it) }
         if (mode is SkyMode.Auto && mode.kind == ScheduleKind.SUN) {
             val lat = config.latitude
             val lon = config.longitude
             if (lat != null && lon != null && lat in -90.0..90.0 && lon in -180.0..180.0) {
-                val timeline = sunTimeline(palette, date, lat, lon, zone)
-                val state = if (timeline != null) {
-                    val epochMinutes = instant.epochSecond / 60.0 + instant.nano / 6.0e10
-                    stateOnTimeline(celestial, timeline, epochMinutes)
-                } else {
-                    stateAt(palette, celestial, originalAnchors(palette), minutes)
+                val now = instant.atZone(zone)
+                val state = pureState ?: run {
+                    val timeline = sunTimeline(palette, config, now)
+                    if (timeline != null) {
+                        onSunTimeline(timeline, instant) { a, b, mix -> build(celestial, a.sky, b.sky, mix) }
+                    } else {
+                        stateAt(palette, celestial, originalAnchors(palette), minutes)
+                    }
                 }
                 val angles = Solar.hourAngleAndDeclination(instant, lon)
                 return state.copy(
@@ -345,7 +404,7 @@ object SkySchedule {
             }
         }
         val dayAnchors = anchors(palette, config, date, zone)
-        val state = stateAt(palette, celestial, dayAnchors, minutes)
+        val state = pureState ?: stateAt(palette, celestial, dayAnchors, minutes)
         if (!config.sunArc) return state
         val rise = dayAnchors.first { it.sky.order == 3 }.minutes
         val set = dayAnchors.first { it.sky.order == 8 }.minutes
@@ -374,9 +433,4 @@ object SkySchedule {
         zone: ZoneId,
         minutes: Double,
     ): SkyState = resolveAt(palette, celestial, config, civilInstant(date, zone, minutes), zone)
-
-    /** Effective time of every sky for the UI: sky id -> minutes of day (wrapped), absent when skipped. */
-    fun effectiveTimes(anchors: List<Anchor>, fixed: Boolean): Map<String, Int> =
-        if (fixed) emptyMap()
-        else anchors.associate { it.sky.id to Math.round(it.minutes.wrapDay()).toInt().mod(1440) }
 }

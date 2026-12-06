@@ -65,13 +65,11 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import es.skyhours.app.R
 import es.skyhours.app.data.AppSettings
 import es.skyhours.app.data.City
-import es.skyhours.app.data.CityIndex
 import es.skyhours.app.data.LocationReader
 import es.skyhours.app.sky.ScheduleKind
-import es.skyhours.app.sky.Solar
-import java.time.LocalDate
+import es.skyhours.app.sky.SkySchedule
 import java.time.ZoneId
-import kotlin.math.roundToInt
+import java.time.ZonedDateTime
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -144,7 +142,9 @@ fun SunScreen(vm: SkyViewModel, chooseCity: Boolean = false, onBack: () -> Unit)
 
     fun choose(city: City) {
         cancelLocation()
-        vm.update { it.withChosenPlace(city.latitude, city.longitude, city.storageLabel, keepSchedule = chooseCity) }
+        vm.update {
+            it.withChosenPlace(city.latitude, city.longitude, city.storageLabel, keepSchedule = chooseCity, zoneId = city.timezone)
+        }
         expanded = false
         query = ""
     }
@@ -263,7 +263,7 @@ fun SunScreen(vm: SkyViewModel, chooseCity: Boolean = false, onBack: () -> Unit)
                     )
                 }
             }
-            PlaceSummary(s, index)
+            PlaceSummary(s)
             if (s.hasPlace || s.placeName != null) {
                 TextButton(
                     onClick = {
@@ -285,7 +285,7 @@ fun SunScreen(vm: SkyViewModel, chooseCity: Boolean = false, onBack: () -> Unit)
 }
 
 @Composable
-private fun PlaceSummary(s: AppSettings, index: CityIndex?) {
+private fun PlaceSummary(s: AppSettings) {
     val label = placeLabel(s)
     val locale = LocalConfiguration.current.locales[0]
     val shape = MaterialTheme.shapes.large
@@ -310,15 +310,15 @@ private fun PlaceSummary(s: AppSettings, index: CityIndex?) {
         val lat = s.latitude
         val lon = s.longitude
         if (lat != null && lon != null) {
-            // Today and the zone are part of the key: the times are of this day, in the zone on the clock.
             val now by rememberNow()
             val date = now.toLocalDate()
             val zone = now.zone
-            val day = remember(lat, lon, date, zone) { Solar.day(date, lat, lon, zone) }
-            val cityZone = remember(index, s.placeZone, s.placeName, lat, lon) {
-                if (s.placeName == AppSettings.PLACE_MINE) null else s.placeZone ?: index?.timeZoneAt(lat, lon)
+            val config = remember(s) { s.toConfig() }
+            val sunDay = SkySchedule.selectSunDay(config, now)
+            val day = remember(config, sunDay, date, zone) {
+                requireNotNull(SkySchedule.sunDay(config, sunDay, date, zone))
             }
-            if (showPhoneTimeZone(zone, cityZone)) {
+            if (showPhoneTimeZone(now, sunDay.zone)) {
                 val phoneZone = android.icu.text.TimeZoneNames.getInstance(locale)
                     .getExemplarLocationName(android.icu.util.TimeZone.getCanonicalID(zone.id) ?: zone.id) ?: zone.id
                 Text(
@@ -327,36 +327,28 @@ private fun PlaceSummary(s: AppSettings, index: CityIndex?) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            val rise = day.sunrise
-            val set = day.sunset
+            val rise = day.sunriseEpochMinutes
+            val set = day.sunsetEpochMinutes
             val sunrise = when {
-                rise != null -> solarTime(rise, date)
+                rise != null -> formatEventTime(datedTime(rise, zone), date, sunDay.isDistant)
                 day.isPolarNight() -> stringResource(R.string.sun_polar_night)
                 else -> "—"
             }
             val sunset = when {
-                set != null -> solarTime(set, date)
+                set != null -> formatEventTime(datedTime(set, zone), date, sunDay.isDistant)
                 day.isPolarDay() -> stringResource(R.string.sun_polar_day)
                 else -> "—"
             }
             SunRow(R.drawable.ic_sunrise, R.string.sun_sunrise, sunrise, colors, shape)
             SunRow(R.drawable.ic_sunset, R.string.sun_sunset, sunset, colors, shape)
-            SunRow(R.drawable.ic_noon, R.string.sun_noon, solarTime(day.noonMinutes, date), colors, shape)
+            val noon = formatEventTime(datedTime(day.noonEpochMinutes, zone), date, sunDay.isDistant)
+            SunRow(R.drawable.ic_noon, R.string.sun_noon, noon, colors, shape)
         }
     }
 }
 
-internal fun showPhoneTimeZone(phoneZone: ZoneId, cityZone: String?): Boolean {
-    val city = cityZone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: return false
-    return city.rules != phoneZone.rules
-}
-
-@Composable
-private fun solarTime(minutes: Double, date: LocalDate): String {
-    val rounded = minutes.roundToInt()
-    val eventDate = date.plusDays(Math.floorDiv(rounded, 1440).toLong())
-    return formatDatedTime(rounded.mod(1440), eventDate, date)
-}
+internal fun showPhoneTimeZone(now: ZonedDateTime, cityZone: ZoneId): Boolean =
+    now.offset != cityZone.rules.getOffset(now.toInstant())
 
 @Composable
 private fun SunRow(

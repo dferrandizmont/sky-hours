@@ -8,10 +8,13 @@ name: settings-1.1
     timeout: 30000
 - tapOn: "(Settings|Ajustes)"
 - extendedWaitUntil:
-    visible: "(Look|Aspecto)"
+    visible: "(Appearance|Aspecto)"
     timeout: 10000
 - assertVisible: ".*(The sun crosses the sky|El sol cruza el cielo).*"
 - assertVisible: ".*(Real moon|Luna real).*"
+- scrollUntilVisible:
+    element: "(?s).*(OLED night|Noche OLED).*"
+    direction: DOWN
 - assertVisible: ".*(OLED night|Noche OLED).*"
 - takeScreenshot: 1.1-look
 - scrollUntilVisible:

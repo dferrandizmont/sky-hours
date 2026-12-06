@@ -28,6 +28,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -64,6 +65,22 @@ class SettingsRecoveryTest {
         val repository = SettingsRepository(store)
         val settings = withTimeout(5_000) { repository.flow.take(2).toList() }
         assertEquals(listOf(AppSettings(), AppSettings(onboarded = true)), settings)
+        assertEquals(2, reads)
+    }
+
+    @Test fun pickerRestorationWaitsForASuccessfulRead() = runBlocking {
+        var reads = 0
+        val store = object : DataStore<Preferences> {
+            override val data = flow {
+                if (reads++ == 0) throw IOException("Read failed")
+                emit(preferencesOf(booleanPreferencesKey("lock_also_notice") to true))
+            }
+
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+                error("Unexpected write")
+        }
+        val restored = withTimeout(5_000) { SettingsRepository(store).readWallpaperPicker() }
+        assertTrue(restored.noticePending)
         assertEquals(2, reads)
     }
 
