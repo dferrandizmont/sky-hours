@@ -50,6 +50,18 @@ class SkyGridTest {
         assertTrue(grid.tiles.getValue("sky-0647").state.sunX < grid.tiles.getValue("sky-1822").state.sunX)
     }
 
+    @Test fun dayMoonOnTheNoonCardUsesTheAnchorRatherThanTheCurrentInstant() {
+        val afternoon = now.withHour(17)
+        val tile = cache.get(madrid, afternoon).tiles.getValue("sky-1204")
+        val anchor = SkySchedule.anchors(palette, madrid.toConfig(), afternoon).single { it.sky.id == "sky-1204" }
+        val instant = Instant.ofEpochMilli(Math.round(requireNotNull(anchor.epochMinutes) * 60_000.0))
+        val atAnchor = SkySchedule.resolveAt(palette, celestial, madrid.toConfig(), instant, afternoon.zone)
+        val atCurrentTime = SkySchedule.resolveAt(palette, celestial, madrid.toConfig(), afternoon.toInstant(), afternoon.zone)
+        assertEquals(requireNotNull(atAnchor.dayMoon), tile.state.dayMoon)
+        assertNotEquals(atCurrentTime.dayMoon, tile.state.dayMoon)
+        assertNull(cache.get(madrid.copy(moonReal = false), afternoon).tiles.getValue("sky-1204").state.dayMoon)
+    }
+
     @Test fun midnightHasStarsAndKeepsTheRealPhaseEvenWithTheMoonBelowTheHorizon() {
         val midnightAnchor = SkySchedule.anchors(palette, madrid.toConfig(), now).last()
         assertEquals("sky-2330", midnightAnchor.sky.id)

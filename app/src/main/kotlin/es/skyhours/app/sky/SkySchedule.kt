@@ -34,6 +34,12 @@ data class ScheduleConfig(
 /** A sky pinned to a moment of the day (minutes after local midnight; may be unwrapped, i.e. outside 0..1440). */
 class Anchor(val sky: Sky, val minutes: Double, internal val epochMinutes: Double? = null)
 
+/** Ellipse centre and dimensions are fractions of canvas width/height; color is opaque ARGB. */
+data class VisibleCloud(val x: Float, val y: Float, val width: Float, val height: Float, val alpha: Float, val color: Int)
+
+/** Draw only the illuminated part, without halo or earthshine. Coordinates are normalized. */
+data class DayMoonState(val x: Float, val y: Float, val alpha: Float, val look: MoonLook)
+
 /**
  * What to draw at one instant: the sky below ([a]) fades into the sky above ([b]) by [mix]
  * (in OKLCH), plus the positions and opacities of the sun and moon.
@@ -54,8 +60,11 @@ data class SkyState(
     val moonY: Float,
     val meteorSeed: Int? = null,
     val showerSeed: Int? = null,
+    val dayMoon: DayMoonState? = null,
 ) {
     fun withMoon(look: MoonLook) = copy(moon = look)
+
+    internal val isShootingStarNight: Boolean get() = starsOpacity > METEOR_STAR_STRENGTH
 
     internal fun visibleMeteor(stars: Boolean): Int? =
         meteorSeed.takeIf { stars && starsOpacity > METEOR_STAR_STRENGTH }
@@ -80,6 +89,43 @@ data class SkyState(
 
     internal fun usesOledColors(oled: Boolean): Boolean = oled &&
         ((mix < 1f && a.oledColors != null) || (mix > 0f && b.oledColors != null))
+
+    /** [driftSeconds] is elapsed animation time; pass zero for a still composition. */
+    fun clouds(celestial: Celestial, enabled: Boolean, oled: Boolean = false, driftSeconds: Double = 0.0): List<VisibleCloud> = buildList {
+        val color by lazy {
+            val (r, g, b) = ColorMath.mixOklch(a.colors.last(), b.colors.last(), mix)
+            cloudTint(celestial, ColorMath.toArgb(r, g, b))
+        }
+        clouds(celestial, enabled, oled, driftSeconds) { _, shape, alpha, drift ->
+            val halfWidth = shape.width / 2f
+            val x = (shape.x + drift + halfWidth).mod(1f + shape.width) - halfWidth
+            add(VisibleCloud(x, shape.y, shape.width, shape.height, alpha, color))
+        }
+    }
+
+    internal fun cloudTint(celestial: Celestial, horizonColor: Int): Int {
+        val highSun = ColorMath.smoothstep(celestial.clouds.fadeTo, celestial.clouds.edgeTo, sunElevation)
+        val sunlight = ColorMath.mixRgb(0xFFFFF4E0.toInt(), celestial.sun.color, highSun)
+        return ColorMath.mixRgb(horizonColor, sunlight, 0.6f)
+    }
+
+    /** The renderer reuses the geometry and lets the painter wrap at the edge of its soft bounds. */
+    internal inline fun clouds(
+        celestial: Celestial, enabled: Boolean, oled: Boolean, driftSeconds: Double,
+        draw: (index: Int, shape: CloudShape, alpha: Float, drift: Float) -> Unit,
+    ) {
+        if (!enabled || oled) return
+        val data = celestial.clouds
+        val light = ColorMath.smoothstep(data.fadeFrom, data.fadeTo, sunElevation)
+        if (light <= 0f) return
+        val edge = 1f - ColorMath.smoothstep(data.fadeTo, data.edgeTo, sunElevation)
+        val drift = (driftSeconds * data.driftPerMinute / 60.0).toFloat()
+        for (index in data.shapes.indices) {
+            val shape = data.shapes[index]
+            val alpha = light * if (shape.twilightOnly) shape.edgeAlpha * edge else shape.dayAlpha + (shape.edgeAlpha - shape.dayAlpha) * edge
+            if (alpha > 0f) draw(index, shape, alpha, drift)
+        }
+    }
 }
 
 sealed interface CustomError {
@@ -347,6 +393,10 @@ object SkySchedule {
         )
     }
 
+    internal fun isShootingStarNight(
+        palette: SkyPalette, celestial: Celestial, config: ScheduleConfig, instant: Instant, zone: ZoneId,
+    ): Boolean = resolveSky(palette, celestial, config, instant, zone, pureSky = null).isShootingStarNight
+
     private fun withRealMoon(
         state: SkyState,
         celestial: Celestial,
@@ -363,11 +413,19 @@ object SkySchedule {
             val altitude = position.altitude.toFloat()
             val path = celestial.moonPath
             val eclipse = if (altitude > 0f) events?.eclipseDepth(instant) ?: 0f else 0f
+            val actualLook = if (eclipse > 0f) look.copy(eclipse = eclipse) else look
+            val x = SkyPath.xAt(position.hourAngle, position.declination, lat, MoonPhase.HORIZON, path.arc)
+            val y = path.y(altitude)
+            val dayWeight = ColorMath.smoothstep(path.sunFadeTo, path.sunFadeFrom, state.sunElevation)
+            val dayAlpha = celestial.dayMoon.maxAlpha * dayWeight *
+                ColorMath.smoothstep(MoonPhase.HORIZON.toFloat(), celestial.dayMoon.fadeTo, altitude) *
+                ColorMath.smoothstep(0f, NEW_MOON_ILLUMINATION, look.illumination)
             return state.copy(
-                moon = if (eclipse > 0f) look.copy(eclipse = eclipse) else look,
-                moonX = SkyPath.xAt(position.hourAngle, position.declination, lat, MoonPhase.HORIZON, path.arc),
-                moonY = path.y(altitude),
+                moon = actualLook,
+                moonX = x,
+                moonY = y,
                 moonOpacity = path.opacity(altitude, state.sunElevation),
+                dayMoon = if (dayAlpha > 0f) DayMoonState(x, y, dayAlpha, actualLook) else null,
             )
         }
         return state.withMoon(MoonPhase.lookAt(instant, north = (lat ?: 0.0) >= 0.0))

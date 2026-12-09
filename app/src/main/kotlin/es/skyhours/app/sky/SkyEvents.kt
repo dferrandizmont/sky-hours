@@ -101,6 +101,7 @@ class SkyEvents private constructor(
     class Day internal constructor(val eclipses: List<LunarEclipse>, private val showerNights: List<Night>) {
         fun isShowerNight(at: Instant): Boolean = showerNights.any { at in it }
 
+        /** The peak night's identity is stable across midnight and independent of the still meteor buckets. */
         internal fun showerSeed(at: Instant): Int? = showerNights.firstOrNull { at in it }?.start?.hashCode()
 
         internal fun eclipseDepth(at: Instant): Float = eclipses.maxOfOrNull { it.depth(at) } ?: 0f

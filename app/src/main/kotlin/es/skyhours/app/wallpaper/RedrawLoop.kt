@@ -1,6 +1,12 @@
 package es.skyhours.app.wallpaper
 
 import es.skyhours.app.sky.LiveSkyClock
+import es.skyhours.app.sky.MotionFrame
+import es.skyhours.app.sky.MotionScene
+import es.skyhours.app.sky.ShootingStarConditions
+import es.skyhours.app.sky.ShootingStarFrame
+import es.skyhours.app.sky.ShootingStarTimer
+import es.skyhours.app.sky.SkyMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -14,25 +20,26 @@ internal class RedrawLoop(
     private val post: (Runnable, Long) -> Unit,
     private val cancelPost: (Runnable) -> Unit,
     /** Draws one frame. Returns false when the frame could not be drawn (transient failure). */
-    private val drawFrame: () -> Boolean,
+    private val drawFrame: (MotionFrame, refreshSky: Boolean) -> Boolean,
     private val onDrawn: () -> Unit = {},
     private val intervalMs: Long = REDRAW_INTERVAL_MS,
     private val retryMs: Long = RETRY_MS,
     private val maxRetries: Int = MAX_RETRIES,
     private val animation: Animation? = null,
+    private val nowNanos: () -> Long = System::nanoTime,
 ) {
     class Animation(
         val fps: Int,
-        val postFrame: ((Long) -> Unit) -> Unit,
+        val shootingStars: ShootingStarTimer,
+        val readScene: () -> MotionScene,
+        val readShootingStarConditions: () -> ShootingStarConditions,
+        val postFrame: ((Long) -> Unit, delayMs: Long) -> Unit,
         val cancelFrame: () -> Unit,
-        val drawFrame: (seconds: Double, refreshSky: Boolean) -> Boolean,
     )
 
     var visible = false
     var surfaceReady = false
     var screenOn = true
-    var powerSave = false
-    var liveSky = false
 
     /** False in Fixed mode: no periodic redraw. */
     var automatic = true
@@ -41,69 +48,137 @@ internal class RedrawLoop(
     var configured = false
 
     private var failures = 0
-    private val tick = Runnable { redraw() }
-    private val clock = animation?.let { LiveSkyClock(it.fps) }
-    private var refreshAt = Long.MIN_VALUE
-    private var retryAt = Long.MIN_VALUE
-    private val onFrame: (Long) -> Unit = ::animate
+    private val tick = Runnable { advance() }
+    private val onFrame: (Long) -> Unit = { advance(it) }
+    private val cadence = LiveSkyClock()
+    private val pulses = LiveSkyClock()
+    private val clouds = LiveSkyClock()
+    private val timer get() = animation?.shootingStars
+    private val liveFps = animation?.fps?.coerceAtMost(24) ?: 24
+    private var layers = SkyMotion()
+    private var refreshAt: Long? = null
+    private var updateColors = true
+    private var drewBurst = false
 
-    val animated: Boolean get() = animation != null && automatic && liveSky && !powerSave
-    val animationTime: Double? get() = clock?.seconds?.takeIf { animated }
     val canDraw get() = configured && visible && surfaceReady && screenOn
+    val pulseTime get() = pulses.seconds
+    val cloudTime get() = clouds.seconds
 
     /** Drops the pending redraw (hidden, surface gone, engine destroyed). */
     fun cancel() {
-        cancelPost(tick)
-        animation?.cancelFrame?.invoke()
-        clock?.pause()
+        clearCallbacks()
+        timer?.pause(nowNanos())
+        cadence.pause()
+        pulses.pause()
+        clouds.pause()
+        drewBurst = false
     }
 
     fun redraw() {
+        if (!canDraw) {
+            cancel()
+            return
+        }
+        clearCallbacks()
+        refreshAt = null
+        advance()
+    }
+
+    fun onDestinationChanged() {
+        cancel()
+        if (canDraw) redraw()
+    }
+
+    private fun clearCallbacks() {
         cancelPost(tick)
         animation?.cancelFrame?.invoke()
-        if (!canDraw) {
-            clock?.pause()
+    }
+
+    private fun advance(frameNanos: Long? = null) {
+        if (!canDraw) return
+        val now = nowNanos()
+        val refresh = refreshAt?.let { now >= it } ?: true
+        val meteorDue = timer?.nextStart?.let { now >= it } == true
+        if (refresh) {
+            val scene = animation?.readScene()
+            layers = scene?.layers ?: SkyMotion()
+            timer?.update(now, layers.shootingStars, scene?.showerSeed)
+            if (!layers.pulses) pulses.pause()
+            if (!layers.clouds) clouds.pause()
+            if (!layers.shootingStars) drewBurst = false
+            refreshAt = now + intervalMs * NANOS_PER_MS
+            updateColors = true
+        } else if (meteorDue) {
+            val conditions = animation?.readShootingStarConditions?.invoke()
+            timer?.update(now, conditions?.eligible == true, conditions?.showerSeed)
+        }
+        timer?.startIfDue(now)
+        val burst = timer?.isBurstActive(now) == true
+        val fps = when {
+            burst || layers.pulses -> liveFps
+            layers.clouds -> CLOUD_FPS
+            else -> 0
+        }
+        // The frame that erases the last trail shares the burst's cadence.
+        val frameFps = if (drewBurst) liveFps else fps
+        if (meteorDue && !refresh && frameNanos == null && frameFps == 0) {
+            scheduleWake()
             return
         }
-        if (animated && animation != null) {
-            refreshAt = Long.MIN_VALUE
-            retryAt = Long.MIN_VALUE
-            animation.postFrame(onFrame)
+        if (frameFps > 0) {
+            if (frameNanos == null || !cadence.advance(frameNanos, frameFps)) {
+                animation?.postFrame?.invoke(onFrame, 0L)
+                return
+            }
+            if (layers.pulses) pulses.advance(frameNanos, liveFps)
+            if (layers.clouds) clouds.advance(frameNanos, CLOUD_FPS)
+        }
+        val motion = MotionFrame(
+            animT = pulseTime.takeIf { layers.pulses },
+            cloudT = cloudTime.takeIf { layers.clouds },
+            shootingStars = timer?.frame(now) ?: ShootingStarFrame.EMPTY,
+        )
+        if (!drawFrame(motion, updateColors)) {
+            retry()
             return
         }
-        clock?.pause()
-        if (drawFrame()) {
-            failures = 0
-            onDrawn()
-            if (automatic) post(tick, intervalMs)
-        } else if (failures < maxRetries) {
+        drewBurst = burst
+        failures = 0
+        if (updateColors) onDrawn()
+        updateColors = false
+        if (fps > 0) {
+            animation?.postFrame?.invoke(onFrame, if (fps == CLOUD_FPS) 1_000L / CLOUD_FPS else 0L)
+            return
+        }
+        cadence.pause()
+        scheduleWake()
+    }
+
+    private fun scheduleWake() {
+        if (automatic) {
+            val wakeAt = minOf(checkNotNull(refreshAt), timer?.nextStart ?: Long.MAX_VALUE)
+            val delayMs = (wakeAt - nowNanos() + NANOS_PER_MS - 1) / NANOS_PER_MS
+            post(tick, delayMs.coerceAtLeast(0L))
+        }
+    }
+
+    private fun retry() {
+        if (updateColors) refreshAt = null
+        if (failures < maxRetries) {
             failures++
             post(tick, retryMs)
         } else if (automatic) {
             failures = 0
+            refreshAt = null
             post(tick, intervalMs)
         } else {
             post(tick, FIXED_RECOVERY_MS)
         }
     }
 
-    private fun animate(nanos: Long) {
-        if (!canDraw || !animated || clock == null || animation == null) return
-        if (nanos >= retryAt && clock.advance(nanos)) {
-            val refresh = nanos >= refreshAt
-            if (animation.drawFrame(clock.seconds, refresh)) {
-                if (refresh) {
-                    refreshAt = nanos + intervalMs * 1_000_000L
-                    onDrawn()
-                }
-            } else {
-                retryAt = nanos + retryMs * 1_000_000L
-            }
-        }
-        animation.postFrame(onFrame)
-    }
-
     companion object {
+        private const val NANOS_PER_MS = 1_000_000L
+        private const val CLOUD_FPS = 4
         const val REDRAW_INTERVAL_MS = 3 * 60 * 1000L
         const val RETRY_MS = 5_000L
         const val MAX_RETRIES = 5
@@ -132,9 +207,12 @@ internal object LiveEngines {
     @Synchronized
     fun recentMatching(engine: Any, frame: WallpaperFrame.Still, time: Long): Boolean =
         frames.any { (source, previous) ->
-            val other = previous.destination
+            val other = previous.destination.withoutShootingStars()
             // Separate lock and home engines have their own animation clocks.
-            val comparable = if (other.animT != null && frame.animT != null) frame.copy(animT = other.animT) else frame
+            val comparable = frame.copy(motion = frame.motion.copy(
+                animT = if (frame.motion.animT != null) other.motion.animT ?: frame.motion.animT else null,
+                cloudT = if (frame.motion.cloudT != null) other.motion.cloudT ?: frame.motion.cloudT else null,
+            ))
             source !== engine && time - previous.drawnAt in 0 until UnlockFade.MIN_AGE_MS &&
                 UnlockFade.sameImage(other, comparable)
         }

@@ -18,7 +18,9 @@ import java.time.ZonedDateTime
  * [time] is null when the sky has no time today. [clockGap] tells why when the anchor exists but sits in the hour a
  * clock change skips (so the sky is not "skipped" the way a polar day skips it): it simply has no set time today.
  */
-internal data class SkyTilePreview(val state: SkyState, val time: DatedTime?, val clockGap: Boolean = false)
+internal data class SkyTilePreview(
+    val state: SkyState, val time: DatedTime?, val clockGap: Boolean = false, val instant: Instant? = null,
+)
 
 internal data class SkyGrid(
     val tiles: Map<String, SkyTilePreview>,
@@ -84,7 +86,7 @@ internal class SkyGridCache(
                     // atZone shifts a nonexistent wall time forward across the gap.
                     val instant = local.atZone(zone).takeIf { it.toLocalDateTime() == local }?.toInstant()
                     if (instant == null) SkyTilePreview(SkySchedule.fixedState(celestial, sky), null, clockGap = true)
-                    else SkyTilePreview(resolve(settings, instant, zone, sky), time)
+                    else SkyTilePreview(resolve(settings, instant, zone, sky), time, instant = instant)
                 }
             }
             sky.id to (preview ?: SkyTilePreview(SkySchedule.fixedState(celestial, sky), null))
@@ -100,6 +102,6 @@ internal class SkyGridCache(
 
     private fun sunPreview(settings: AppSettings, sky: Sky, epochMinutes: Double, zone: ZoneId): SkyTilePreview {
         val instant = Instant.ofEpochMilli(Math.round(epochMinutes * 60_000.0))
-        return SkyTilePreview(resolve(settings, instant, zone, sky), datedTime(epochMinutes, zone))
+        return SkyTilePreview(resolve(settings, instant, zone, sky), datedTime(epochMinutes, zone), instant = instant)
     }
 }

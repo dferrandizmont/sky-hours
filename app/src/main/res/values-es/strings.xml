@@ -171,7 +171,9 @@
     <string name="sun_coordinates">%1$s · %2$s</string>
 
     <string name="settings_title">Ajustes</string>
-    <string name="settings_section_look">Aspecto</string>
+    <string name="settings_section_sky">En el cielo</string>
+    <string name="settings_section_motion">Movimiento</string>
+    <string name="settings_section_display">Pantalla</string>
     <string name="settings_sun_moon">Sol y luna</string>
     <string name="settings_sun_moon_hint">Verás salir y ponerse el sol de día y la luna aparecer de noche.</string>
     <string name="settings_sun_arc">El sol cruza el cielo</string>
@@ -180,21 +182,21 @@
     <string name="settings_moon_real_hint">La luna sale, cruza el cielo y se pone como en el lugar que elijas. Algunas noches queda bajo el horizonte. Si desactivas esta opción, aparece cada noche hacia medianoche.</string>
     <string name="settings_moon_real_needs_place">Elige una ciudad para ver cuándo sale y se pone la luna</string>
     <string name="settings_choose_city">Elegir ciudad</string>
-    <string name="settings_needs_sun_moon">Activa Sol y luna para usar esta opción.</string>
-    <string name="settings_section_events">Fenómenos y movimiento</string>
     <string name="settings_oled">Noche OLED</string>
     <string name="settings_oled_hint">Con el cielo Medianoche, la parte superior se ve completamente negra. En las pantallas OLED, esos píxeles se apagan.</string>
     <string name="settings_stars">Estrellas</string>
     <string name="settings_live_sky">Cielo vivo</string>
-    <string name="settings_live_sky_hint">Las estrellas parpadean y el sol y la luna brillan mientras el fondo está visible. Consume más batería y se detiene al activar el ahorro de batería.</string>
+    <string name="settings_live_sky_hint">Las estrellas parpadean y el sol y la luna brillan mientras el fondo está visible, y con Nubes estas se mueven despacio. Consume más batería y se detiene al activar el ahorro de batería.</string>
     <string name="settings_live_sky_automatic">Disponible en el modo Automático</string>
-    <string name="settings_live_sky_needs_stars">Activa Estrellas y Fenómenos del cielo para ver estrellas fugaces</string>
+    <string name="settings_shooting_stars">Estrellas fugaces</string>
+    <string name="settings_shooting_stars_hint">De noche cruza alguna estrella fugaz. Con Fenómenos del cielo, en la noche del máximo de una lluvia pueden verse hasta tres seguidas.</string>
+    <string name="settings_clouds">Nubes</string>
+    <string name="settings_clouds_hint">Nubes finas con el color de cada hora. Con Cielo vivo se mueven despacio.</string>
     <string name="settings_stars_hint">Las estrellas mantienen su posición. Aparecen de noche y se desvanecen al amanecer.</string>
     <string name="settings_unlock_fade">Transición al desbloquear</string>
     <string name="settings_unlock_fade_hint">Al encender la pantalla después de un rato, el último cielo da paso al actual en un segundo aproximadamente. La transición solo se muestra si las animaciones del sistema están activadas.</string>
     <string name="settings_grain">Degradado suave</string>
     <string name="settings_grain_hint">Un grano fino suaviza las franjas de color del cielo.</string>
-    <string name="settings_section_system">Sistema</string>
     <string name="settings_system_colors">Colores del sistema al ritmo del cielo</string>
     <string name="settings_system_colors_hint">Los colores de Android (Material You) cambian con el cielo. Si desactivas esta opción, conservarás los colores actuales.</string>
     <string name="settings_section_lock">Pantalla de bloqueo</string>

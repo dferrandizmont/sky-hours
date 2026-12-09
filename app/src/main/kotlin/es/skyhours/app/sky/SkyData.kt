@@ -122,6 +122,29 @@ class MoonPath(
             (1f - ColorMath.smoothstep(sunFadeTo, sunFadeFrom, sunElevation))
 }
 
+/** Cloud ellipses, in fractions of canvas width and height. */
+data class CloudShape(val x: Float, val y: Float, val width: Float, val height: Float, val dayAlpha: Float, val edgeAlpha: Float, val twilightOnly: Boolean)
+
+class Clouds(val shapes: List<CloudShape>, val driftPerMinute: Float, val fps: Int, val fadeFrom: Float, val fadeTo: Float, val edgeTo: Float) {
+    companion object {
+        fun parse(o: JSONObject?): Clouds {
+            val data = o ?: JSONObject(DEFAULT_CLOUDS)
+            val list = data.getJSONArray("shapes")
+            return Clouds((0 until list.length()).map { i ->
+                val s = list.getJSONObject(i)
+                CloudShape(s.getDouble("x").toFloat(), s.getDouble("y").toFloat(), s.getDouble("width").toFloat(), s.getDouble("height").toFloat(), s.getDouble("day_alpha").toFloat(), s.getDouble("edge_alpha").toFloat(), s.optBoolean("twilight_only", false))
+            }, data.getDouble("drift_per_minute").toFloat(), data.getInt("fps"), data.getDouble("fade_from").toFloat(), data.getDouble("fade_to").toFloat(), data.getDouble("edge_to").toFloat())
+        }
+        private const val DEFAULT_CLOUDS = """{"drift_per_minute":0.04,"fps":4,"fade_from":-6,"fade_to":0,"edge_to":30,"shapes":[{"x":0.25,"y":0.32,"width":0.42,"height":0.055,"day_alpha":0.10,"edge_alpha":0.18},{"x":0.72,"y":0.53,"width":0.36,"height":0.045,"day_alpha":0.13,"edge_alpha":0.22},{"x":0.48,"y":0.7,"width":0.48,"height":0.05,"day_alpha":0,"edge_alpha":0.20,"twilight_only":true}]}"""
+    }
+}
+
+class DayMoon(val maxAlpha: Float, val fadeTo: Float) {
+    companion object {
+        fun parse(o: JSONObject?) = DayMoon(o?.optDouble("max_alpha", 0.18)?.toFloat() ?: 0.18f, o?.optDouble("fade_to", 3.0)?.toFloat() ?: 3f)
+    }
+}
+
 /** Sun and moon description (celestial.json). Positions are fractions of the canvas. */
 class Celestial(
     /** Disc radius as a fraction of the canvas width. */
@@ -147,6 +170,8 @@ class Celestial(
     val earthshineAlpha: Float,
     val stars: Stars,
     val live: LiveSky,
+    val clouds: Clouds = Clouds.parse(null),
+    val dayMoon: DayMoon = DayMoon.parse(null),
 ) {
     /** Vertical position (fraction of height) of the sun at [elevation] degrees. */
     fun sunY(elevation: Float): Float =
@@ -203,6 +228,8 @@ class Celestial(
                 earthshineAlpha = root.getJSONObject("moon_phase").getDouble("earthshine_alpha").toFloat(),
                 stars = Stars.parse(root.getJSONObject("stars")),
                 live = LiveSky.parse(root.getJSONObject("live")),
+                clouds = Clouds.parse(root.optJSONObject("clouds")),
+                dayMoon = DayMoon.parse(root.optJSONObject("day_moon")),
             )
         }
     }

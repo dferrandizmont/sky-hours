@@ -12,6 +12,7 @@ import es.skyhours.app.sky.SkyEvents
 import es.skyhours.app.sky.SkyPalette
 import es.skyhours.app.sky.SkyRenderer
 import es.skyhours.app.sky.SkySchedule
+import es.skyhours.app.sky.ShootingStarConditions
 import es.skyhours.app.sky.SkyState
 import java.time.Instant
 import java.time.LocalDate
@@ -76,12 +77,20 @@ class SkyHoursApp : Application() {
     }
 
     internal fun stateAt(settings: AppSettings, instant: Instant, zone: ZoneId, pureSky: Sky? = null): SkyState {
-        val day = if (settings.skyEvents && !settings.fixed) {
-            eventsForDay(EventDayKey(instant.atZone(zone).toLocalDate(), zone, settings.latitude, settings.longitude))
-        } else {
-            null
-        }
+        val day = eventsAt(settings, instant, zone)
         return SkySchedule.resolveAt(palette, celestial, settings.toConfig(), instant, zone, day, pureSky)
+    }
+
+    private fun eventsAt(settings: AppSettings, instant: Instant, zone: ZoneId): SkyEvents.Day? =
+        if (settings.skyEvents && !settings.fixed) {
+            eventsForDay(EventDayKey(instant.atZone(zone).toLocalDate(), zone, settings.latitude, settings.longitude))
+        } else null
+
+    internal fun shootingStarConditions(
+        settings: AppSettings, instant: Instant, zone: ZoneId,
+    ): ShootingStarConditions {
+        val night = SkySchedule.isShootingStarNight(palette, celestial, settings.toConfig(), instant, zone)
+        return ShootingStarConditions(night, if (night) eventsAt(settings, instant, zone)?.showerSeed(instant) else null)
     }
 
     internal val autoPlace by lazy {

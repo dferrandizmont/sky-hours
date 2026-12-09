@@ -1,27 +1,42 @@
 package es.skyhours.app.wallpaper
 
 import android.graphics.Canvas
-import es.skyhours.app.sky.METEOR_STAR_STRENGTH
 import es.skyhours.app.sky.MIN_LAYER_OPACITY
+import es.skyhours.app.sky.MotionFrame
 import es.skyhours.app.sky.NEW_MOON_ILLUMINATION
 import es.skyhours.app.sky.RenderOptions
+import es.skyhours.app.sky.ShootingStarFrame
 import es.skyhours.app.sky.SkyRenderer
 import es.skyhours.app.sky.SkyState
 import kotlin.math.abs
 
 /** A published image can itself be the starting point of a later fade. */
 internal sealed interface WallpaperFrame {
-    sealed interface Source : WallpaperFrame
-    data class Still(val state: SkyState, val options: RenderOptions, val animT: Double? = null) : Source
+    fun withoutShootingStars(): WallpaperFrame
 
-    data class Blend(val from: Source, val to: Still, val progress: Float) : WallpaperFrame
+    sealed interface Source : WallpaperFrame {
+        override fun withoutShootingStars(): Source
+    }
 
-    fun draw(renderer: SkyRenderer, canvas: Canvas, width: Float, height: Float) {
+    data class Still(val state: SkyState, val options: RenderOptions, val motion: MotionFrame = MotionFrame()) : Source {
+        override fun withoutShootingStars(): Still = copy(motion = motion.copy(shootingStars = ShootingStarFrame.EMPTY))
+    }
+
+    data class Blend(val from: Source, val to: Still, val progress: Float) : WallpaperFrame {
+        override fun withoutShootingStars(): Blend = copy(from = from.withoutShootingStars(), to = to.withoutShootingStars())
+    }
+
+    fun draw(
+        renderer: SkyRenderer, canvas: Canvas, width: Float, height: Float,
+        context: SkyRenderer.DrawContext? = null, cacheGradient: Boolean = false,
+    ) {
         when (this) {
-            is Still -> renderer.draw(canvas, width, height, state, options, animT)
+            is Still -> (context ?: renderer.threadContext).draw(
+                canvas, width, height, state, options, motion.animT, motion.shootingStars, motion.cloudT, cacheGradient,
+            )
             is Blend -> renderer.drawCrossfade(canvas, width, height, progress,
-                from = { from.draw(renderer, canvas, width, height) },
-                to = { to.draw(renderer, canvas, width, height) },
+                from = { from.draw(renderer, canvas, width, height, context) },
+                to = { to.draw(renderer, canvas, width, height, context) },
             )
         }
     }
@@ -60,11 +75,10 @@ internal object UnlockFade {
     const val MIN_FRAME_MS = 16L
 
     /**
-     * Fade only if the setting is on, the system animations are on ("Remove animations" turns them
-     * off), the last frame is older than [MIN_AGE_MS] and the two skies really look different.
+     * Fade if movement is allowed, the last frame is old and the two skies look different.
      */
-    fun worthFading(enabled: Boolean, animationsOn: Boolean, lastFrameAgeMs: Long, previous: WallpaperFrame?, current: WallpaperFrame.Still): Boolean =
-        enabled && animationsOn && previous != null && lastFrameAgeMs > MIN_AGE_MS && !previous.looksLike(current)
+    fun worthFading(allowed: Boolean, lastFrameAgeMs: Long, previous: WallpaperFrame, current: WallpaperFrame.Still): Boolean =
+        allowed && lastFrameAgeMs > MIN_AGE_MS && !previous.looksLike(current)
 
     /** Eased progress 0..1 after [elapsedMs]. */
     fun progress(elapsedMs: Long): Float {
@@ -85,12 +99,16 @@ internal object UnlockFade {
                 a.usesOledColors(left.options.oledNight) != b.usesOledColors(right.options.oledNight))
         ) return false
 
-        return sameMeteor(left, right) &&
+        return left.motion.shootingStars == right.motion.shootingStars &&
+            left.options.clouds == right.options.clouds &&
+            left.motion.cloudT == right.motion.cloudT &&
+            sameDayMoon(left, right) &&
             sameLayer(visible(a.starsOpacity, left.options.stars), visible(b.starsOpacity, right.options.stars)) {
-                left.animT == right.animT
+                left.motion.animT == right.motion.animT
             } &&
             sameLayer(visible(a.sunOpacity, left.options.sunMoon), visible(b.sunOpacity, right.options.sunMoon)) {
-                left.animT == right.animT && abs(a.sunElevation - b.sunElevation) < 0.25f && abs(a.sunX - b.sunX) < 0.002f
+                left.motion.animT == right.motion.animT &&
+                    abs(a.sunElevation - b.sunElevation) < 0.25f && abs(a.sunX - b.sunX) < 0.002f
             } &&
             sameLayer(visible(a.moonOpacity, left.options.sunMoon), visible(b.moonOpacity, right.options.sunMoon)) {
                 val aLit = a.moon.illumination >= NEW_MOON_ILLUMINATION
@@ -98,21 +116,18 @@ internal object UnlockFade {
                 abs(a.moon.illumination - b.moon.illumination) < 0.01f &&
                     abs(a.moon.eclipse - b.moon.eclipse) < 0.01f &&
                     abs(a.moonX - b.moonX) < 0.002f && abs(a.moonY - b.moonY) < 0.002f &&
-                    aLit == bLit && (!aLit || a.moon.litRight == b.moon.litRight && left.animT == right.animT)
+                    aLit == bLit && (!aLit || a.moon.litRight == b.moon.litRight && left.motion.animT == right.motion.animT)
             }
     }
 
-    private fun sameMeteor(left: WallpaperFrame.Still, right: WallpaperFrame.Still): Boolean {
-        fun liveMeteor(frame: WallpaperFrame.Still): Boolean =
-            frame.animT != null && frame.options.skyEvents && frame.options.stars &&
-                frame.state.starsOpacity > METEOR_STAR_STRENGTH
-        if (liveMeteor(left) || liveMeteor(right)) {
-            return liveMeteor(left) && liveMeteor(right) &&
-                left.animT == right.animT && left.state.showerSeed == right.state.showerSeed
+    private fun sameDayMoon(left: WallpaperFrame.Still, right: WallpaperFrame.Still): Boolean {
+        val a = left.state.dayMoon?.takeIf { left.options.sunMoon && it.look.illumination >= NEW_MOON_ILLUMINATION }
+        val b = right.state.dayMoon?.takeIf { right.options.sunMoon && it.look.illumination >= NEW_MOON_ILLUMINATION }
+        return sameLayer(visible(a?.alpha ?: 0f, true), visible(b?.alpha ?: 0f, true)) {
+            a != null && b != null && a.look.litRight == b.look.litRight &&
+                abs(a.look.illumination - b.look.illumination) < 0.01f &&
+                abs(a.x - b.x) < 0.002f && abs(a.y - b.y) < 0.002f
         }
-        val leftSeed = if (left.animT == null) left.state.visibleMeteor(left.options.stars) else null
-        val rightSeed = if (right.animT == null) right.state.visibleMeteor(right.options.stars) else null
-        return leftSeed == rightSeed
     }
 
     private fun visible(opacity: Float, enabled: Boolean) =

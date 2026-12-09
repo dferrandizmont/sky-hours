@@ -29,6 +29,12 @@ object ColorMath {
         return (0xFF shl 24) or (q(r) shl 16) or (q(g) shl 8) or q(b)
     }
 
+    internal fun mixRgb(a: Int, b: Int, t: Float): Int = toArgb(
+        red(a) + (red(b) - red(a)) * t,
+        green(a) + (green(b) - green(a)) * t,
+        blue(a) + (blue(b) - blue(a)) * t,
+    )
+
     // ---- OKLab / OKLCH (Bjorn Ottosson) -----------------------------------------------------------
 
     /** (L, a, b) of linear-light sRGB. */

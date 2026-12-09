@@ -4,7 +4,6 @@ import android.app.WallpaperColors
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.animation.ValueAnimator
 import android.content.IntentFilter
 import android.graphics.Canvas
 import android.graphics.Color
@@ -17,9 +16,15 @@ import android.view.Choreographer
 import android.view.SurfaceHolder
 import es.skyhours.app.SkyHoursApp
 import es.skyhours.app.data.AppSettings
+import es.skyhours.app.sky.AnimatorScaleObserver
+import es.skyhours.app.sky.MotionFrame
+import es.skyhours.app.sky.MotionScene
+import es.skyhours.app.sky.ShootingStarConditions
+import es.skyhours.app.sky.ShootingStarTimer
 import es.skyhours.app.sky.Sky
+import es.skyhours.app.sky.SkyMotion
 import es.skyhours.app.sky.SkyState
-import java.time.Instant
+import java.time.Clock
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +38,8 @@ import kotlinx.coroutines.launch
  * vsync, while the sky itself updates every three minutes in Automatic mode.
  */
 class SkyWallpaperService : WallpaperService() {
+    internal var clock: Clock = Clock.systemUTC()
+
     override fun onCreateEngine(): Engine = SkyEngine()
 
     private inner class SkyEngine : Engine() {
@@ -40,6 +47,7 @@ class SkyWallpaperService : WallpaperService() {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         private val handler = Handler(Looper.getMainLooper())
         private val power by lazy { getSystemService(PowerManager::class.java) }
+        private val animatorScale = AnimatorScaleObserver(this@SkyWallpaperService) { redrawNow() }
         private var autoPlaceJob: Job? = null
 
         private var storedSettings: AppSettings? = null
@@ -47,16 +55,20 @@ class SkyWallpaperService : WallpaperService() {
         private var width = 0
         private var height = 0
         private var receiverRegistered = false
+        private var powerSave = false
         private var lastColors: ColorSelection? = null
         private var publishedColors: ColorSelection? = null
         private var frozenFallback: String? = null
         private var freezeRequested = false
         private var lastFrame: PublishedFrame? = null
         private var resumePending = false
+        private var destinationFlags = 0
         private var frameCallback: Choreographer.FrameCallback? = null
         private var liveCallback: Choreographer.FrameCallback? = null
         private var liveFrame: WallpaperFrame.Still? = null
+        private val renderContext by lazy { app.renderer.DrawContext() }
         private var usesLiveGradients = false
+        private var shootingStarBackground = false
         private var fadeFrom: WallpaperFrame.Source? = null
         private var fadeTo: WallpaperFrame.Still? = null
 
@@ -74,7 +86,6 @@ class SkyWallpaperService : WallpaperService() {
             onFinished = {
                 fadeFrom = null
                 fadeTo = null
-                updateLiveGradients()
                 loop.redraw()
             },
         )
@@ -84,18 +95,21 @@ class SkyWallpaperService : WallpaperService() {
             cancelPost = { handler.removeCallbacks(it) },
             drawFrame = ::drawFrame,
             onDrawn = ::refreshColors,
+            nowNanos = { SystemClock.uptimeMillis() * 1_000_000L },
             animation = RedrawLoop.Animation(
                 fps = app.celestial.live.fps,
-                postFrame = { cb ->
+                shootingStars = ShootingStarTimer(app.celestial.live, app.skyEvents.appearance.meteor),
+                readScene = ::readScene,
+                readShootingStarConditions = ::readShootingStarConditions,
+                postFrame = { cb, delay ->
                     val f = Choreographer.FrameCallback { nanos -> liveCallback = null; cb(nanos) }
                     liveCallback = f
-                    Choreographer.getInstance().postFrameCallback(f)
+                    Choreographer.getInstance().postFrameCallbackDelayed(f, delay)
                 },
                 cancelFrame = {
                     liveCallback?.let { Choreographer.getInstance().removeFrameCallback(it) }
                     liveCallback = null
                 },
-                drawFrame = ::drawLiveFrame,
             ),
         )
 
@@ -107,15 +121,15 @@ class SkyWallpaperService : WallpaperService() {
                     Intent.ACTION_TIME_CHANGED -> redrawNow()
                     Intent.ACTION_SCREEN_OFF -> {
                         loop.screenOn = false
-                        cancelFade()
-                        loop.cancel()
+                        stopDrawing()
                     }
                     Intent.ACTION_SCREEN_ON -> resumeIfShowing(wasShowing = loop.screenOn)
                     PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> {
-                        val wasAnimated = loop.animated
-                        loop.powerSave = power.isPowerSaveMode
-                        updateLiveGradients()
-                        if (wasAnimated != loop.animated) redrawNow()
+                        val saving = power.isPowerSaveMode
+                        if (powerSave != saving) {
+                            powerSave = saving
+                            redrawNow()
+                        }
                     }
                 }
             }
@@ -123,7 +137,10 @@ class SkyWallpaperService : WallpaperService() {
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
-            if (!isPreview) LiveEngines.set(this, wallpaperFlags)
+            if (!isPreview) {
+                destinationFlags = wallpaperFlags
+                LiveEngines.set(this, destinationFlags)
+            }
             scope.launch {
                 app.settingsWithCityZone.collect { next ->
                     if (storedSettings == next) return@collect
@@ -141,16 +158,13 @@ class SkyWallpaperService : WallpaperService() {
             if (!loop.visible) return
             val stored = storedSettings ?: return
             autoPlaceJob?.cancel()
-            cancelFade()
-            loop.cancel()
+            stopDrawing()
             loop.configured = false
             autoPlaceJob = scope.launch {
                 val next = app.autoPlace.resolveAndSave(stored, preview = isPreview)
                 settings = next
                 loop.automatic = !next.fixed
-                loop.liveSky = next.liveSky
                 loop.configured = true
-                updateLiveGradients()
                 if (!next.systemColorsFollow) ensureFrozen(next)
                 val resume = resumePending
                 resumePending = false
@@ -160,14 +174,17 @@ class SkyWallpaperService : WallpaperService() {
 
         override fun onWallpaperFlagsChanged(which: Int) {
             super.onWallpaperFlagsChanged(which)
-            if (!isPreview) LiveEngines.set(this, wallpaperFlags)
+            if (destinationFlags == which) return
+            destinationFlags = which
+            if (!isPreview) LiveEngines.set(this, which)
+            cancelFade()
+            loop.onDestinationChanged()
         }
 
         override fun onDestroy() {
             loop.visible = false
-            cancelFade()
+            stopDrawing()
             lastFrame = null
-            loop.cancel()
             unregisterReceiver()
             LiveEngines.remove(this)
             scope.cancel()
@@ -177,14 +194,12 @@ class SkyWallpaperService : WallpaperService() {
         override fun onSurfaceCreated(holder: SurfaceHolder) {
             super.onSurfaceCreated(holder)
             loop.surfaceReady = true
-            updateLiveGradients()
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             loop.surfaceReady = false
             publishedColors = null
-            cancelFade()
-            loop.cancel()
+            stopDrawing()
             super.onSurfaceDestroyed(holder)
         }
 
@@ -211,8 +226,7 @@ class SkyWallpaperService : WallpaperService() {
                 autoPlaceJob?.cancel()
                 resumePending = false
                 publishedColors = null
-                cancelFade()
-                loop.cancel()
+                stopDrawing()
                 unregisterReceiver()
             }
         }
@@ -221,20 +235,17 @@ class SkyWallpaperService : WallpaperService() {
             loop.screenOn = power.isInteractive
             // Screen-on and visibility can both report the same wake before or after its first frame.
             if (wasShowing || !loop.screenOn) return
-            loop.powerSave = power.isPowerSaveMode
+            powerSave = power.isPowerSaveMode
             resumePending = true
             refreshSettings()
         }
 
-        private fun updateLiveGradients() {
-            val animatedFade = (fadeFrom as? WallpaperFrame.Still)?.animT != null || fadeTo?.animT != null
-            val active = loop.canDraw && (loop.animated || animatedFade)
+        private fun useLiveGradients(active: Boolean) {
             if (usesLiveGradients == active) return
             usesLiveGradients = active
             if (active) {
                 app.renderer.acquireLiveGradients()
             } else {
-                liveFrame = null
                 app.renderer.releaseLiveGradients()
             }
         }
@@ -242,35 +253,43 @@ class SkyWallpaperService : WallpaperService() {
         // ---- drawing ---------------------------------------------------------------------------
 
         private fun currentState(s: AppSettings): SkyState =
-            app.stateAt(s, Instant.now(), ZoneId.systemDefault())
+            app.stateAt(s, clock.instant(), ZoneId.systemDefault())
 
         /** A normal frame now (any fade in progress is dropped). */
         private fun redrawNow() {
             cancelFade()
-            loop.redraw()
+            if (loop.canDraw) loop.redraw() else stopDrawing()
+        }
+
+        private fun motionFor(settings: AppSettings, state: SkyState): SkyMotion =
+            SkyMotion.resolve(settings, state, app.renderer, loop.canDraw, powerSave, animatorScale.enabled)
+
+        private fun readScene(): MotionScene {
+            val s = checkNotNull(settings)
+            val state = currentState(s)
+            liveFrame = WallpaperFrame.Still(state, s.renderOptions())
+            val motion = motionFor(s, state)
+            shootingStarBackground = motion.shootingStars
+            return MotionScene(motion, state.showerSeed.takeIf { s.skyEvents })
+        }
+
+        private fun readShootingStarConditions(): ShootingStarConditions {
+            val s = checkNotNull(settings)
+            if (!s.stars || !s.shootingStars || s.fixed || powerSave || !animatorScale.enabled) return ShootingStarConditions(false)
+            return app.shootingStarConditions(s, clock.instant(), ZoneId.systemDefault())
         }
 
         /** One frame. False when the canvas could not be locked or posted: the loop retries. */
-        private fun drawFrame(): Boolean {
-            val s = settings ?: return false
+        private fun drawFrame(motion: MotionFrame, refreshSky: Boolean): Boolean {
             if (width == 0 || height == 0) return false
-            return publish(WallpaperFrame.Still(currentState(s), s.renderOptions()))
+            useLiveGradients(motion.usesGradientCache || shootingStarBackground)
+            return publish(checkNotNull(liveFrame).copy(motion = motion), updateColors = refreshSky,
+                cacheGradient = shootingStarBackground)
         }
 
-        private fun drawLiveFrame(seconds: Double, refreshSky: Boolean): Boolean {
-            val s = settings ?: return false
-            if (width == 0 || height == 0) return false
-            val base = if (refreshSky || liveFrame == null) {
-                WallpaperFrame.Still(currentState(s), s.renderOptions()).also { liveFrame = it }
-            } else {
-                checkNotNull(liveFrame)
-            }
-            return publish(base.copy(animT = seconds), updateColors = refreshSky)
-        }
-
-        private fun publish(frame: WallpaperFrame, updateColors: Boolean = true): Boolean {
+        private fun publish(frame: WallpaperFrame, updateColors: Boolean = true, cacheGradient: Boolean = false): Boolean {
             val posted = drawAndPostCanvas(surfaceHolder) {
-                frame.draw(app.renderer, it, width.toFloat(), height.toFloat())
+                frame.draw(app.renderer, it, width.toFloat(), height.toFloat(), renderContext, cacheGradient)
             }
             if (posted) {
                 val time = SystemClock.elapsedRealtime()
@@ -292,17 +311,23 @@ class SkyWallpaperService : WallpaperService() {
             val s = settings ?: return false
             if (!loop.configured || !loop.surfaceReady || !loop.screenOn || width == 0 || height == 0) return false
             val previous = lastFrame ?: return false
-            val current = WallpaperFrame.Still(currentState(s), s.renderOptions(), loop.animationTime)
+            val state = currentState(s)
+            val layers = motionFor(s, state)
+            val current = WallpaperFrame.Still(state, s.renderOptions(), MotionFrame(
+                animT = loop.pulseTime.takeIf { layers.pulses },
+                cloudT = loop.cloudTime.takeIf { layers.clouds },
+            ))
             val now = SystemClock.elapsedRealtime()
             val age = now - previous.drawnAt
             if (!isPreview && LiveEngines.recentMatching(this, current, now)) return false
-            if (!UnlockFade.worthFading(s.unlockFade, ValueAnimator.areAnimatorsEnabled(), age, previous.frame, current)) return false
-            val source = previous.frame.flatten()
-            if (source !== previous.frame) lastFrame = previous.copy(frame = source)
+            val cleanPrevious = previous.frame.withoutShootingStars()
+            if (!UnlockFade.worthFading(layers.unlockFade, age, cleanPrevious, current)) return false
+            val source = cleanPrevious.flatten()
+            lastFrame = previous.copy(frame = source)
             fadeFrom = source
             fadeTo = current
-            updateLiveGradients()
-            val minFrameMs = if (loop.animated) (1_000L + app.celestial.live.fps - 1) / app.celestial.live.fps
+            useLiveGradients((source as? WallpaperFrame.Still)?.motion?.usesGradientCache == true || current.motion.usesGradientCache)
+            val minFrameMs = if (layers.pulses) (1_000L + app.celestial.live.fps - 1) / app.celestial.live.fps
                 else UnlockFade.MIN_FRAME_MS
             fade.start(System.nanoTime() / 1_000_000L, frameIntervalMs = minFrameMs)
             return true
@@ -320,7 +345,13 @@ class SkyWallpaperService : WallpaperService() {
             fade.cancel()
             fadeFrom = null
             fadeTo = null
-            updateLiveGradients()
+        }
+
+        private fun stopDrawing() {
+            cancelFade()
+            loop.cancel()
+            useLiveGradients(false)
+            renderContext.clear()
         }
 
         // ---- system colours --------------------------------------------------------------------
@@ -384,11 +415,13 @@ class SkyWallpaperService : WallpaperService() {
                 addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
             }
             this@SkyWallpaperService.registerReceiver(visibleReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            animatorScale.register()
             receiverRegistered = true
         }
 
         private fun unregisterReceiver() {
             if (!receiverRegistered) return
+            animatorScale.unregister()
             runCatching { this@SkyWallpaperService.unregisterReceiver(visibleReceiver) }
             receiverRegistered = false
         }

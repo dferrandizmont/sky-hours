@@ -34,11 +34,11 @@ Descarga el APK de la [última versión](https://github.com/dferrandizmont/sky-h
 ## Capturas
 
 <p>
+  <a href="docs/readme/es/01-wallpaper.png"><img src="docs/readme/es/01-wallpaper.png" width="19%" alt="El fondo animado en la pantalla de inicio de Android, con el sol alto en un cielo azul"></a>
+  <a href="docs/readme/es/13-clouds-meteors.png"><img src="docs/readme/es/13-clouds-meteors.png" width="19%" alt="Vista previa del fondo al amanecer: nubes finas, luna creciente pálida y sol bajo en un cielo rosa y violeta"></a>
+  <a href="docs/readme/es/12-today-skies.png"><img src="docs/readme/es/12-today-skies.png" width="19%" alt="Los diez cielos en Cielos, cada uno con la hora a la que lo verás"></a>
   <a href="docs/readme/es/04-home.png"><img src="docs/readme/es/04-home.png" width="19%" alt="Inicio con la vista previa del cielo: el sol abajo a la derecha de su arco"></a>
   <a href="docs/readme/es/09-sky-events.png"><img src="docs/readme/es/09-sky-events.png" width="19%" alt="Inicio avisa de las Gemínidas tres días antes"></a>
-  <a href="docs/readme/es/10-moon-night.png"><img src="docs/readme/es/10-moon-night.png" width="19%" alt="Luna llena sobre un cielo de noche en la pantalla de inicio de Android"></a>
-  <a href="docs/readme/es/11-settings-events.png"><img src="docs/readme/es/11-settings-events.png" width="19%" alt="Ajustes: interruptores de Fenómenos del cielo y Cielo vivo"></a>
-  <a href="docs/readme/es/01-wallpaper.png"><img src="docs/readme/es/01-wallpaper.png" width="19%" alt="El fondo animado en la pantalla de inicio de Android, con el sol alto en un cielo azul"></a>
 </p>
 
 <details>
@@ -47,10 +47,12 @@ Descarga el APK de la [última versión](https://github.com/dferrandizmont/sky-h
 <p>
   <a href="docs/readme/es/02-sky-detail.png"><img src="docs/readme/es/02-sky-detail.png" width="19%" alt="Detalle del cielo con colores, imagen estática y Guardar como PNG"></a>
   <a href="docs/readme/es/03-real-sun.png"><img src="docs/readme/es/03-real-sun.png" width="19%" alt="Sol real en Madrid: salida, puesta y mediodía solar"></a>
-  <a href="docs/readme/es/05-settings.png"><img src="docs/readme/es/05-settings.png" width="19%" alt="Ajustes del fondo: sol, luna, estrellas y noche OLED"></a>
+  <a href="docs/readme/es/05-settings.png"><img src="docs/readme/es/05-settings.png" width="19%" alt="Ajustes: interruptores de En el cielo para sol, luna, estrellas, estrellas fugaces y nubes"></a>
   <a href="docs/readme/es/06-custom.png"><img src="docs/readme/es/06-custom.png" width="19%" alt="Horas personalizadas de los cielos"></a>
   <a href="docs/readme/es/07-mode.png"><img src="docs/readme/es/07-mode.png" width="19%" alt="Modos automático y fijo"></a>
   <a href="docs/readme/es/08-home-dark.png"><img src="docs/readme/es/08-home-dark.png" width="19%" alt="Pantalla de inicio en tema oscuro de noche, con luna llena"></a>
+  <a href="docs/readme/es/10-moon-night.png"><img src="docs/readme/es/10-moon-night.png" width="19%" alt="Luna llena sobre un cielo de noche en la pantalla de inicio de Android"></a>
+  <a href="docs/readme/es/11-settings-events.png"><img src="docs/readme/es/11-settings-events.png" width="19%" alt="Ajustes: interruptores de Nubes, Fenómenos del cielo, Cielo vivo y Pantalla"></a>
 </p>
 
 </details>
@@ -91,7 +93,7 @@ Sky Hours no tiene permiso de internet y no envía datos fuera del dispositivo. 
 
 ## Novedades
 
-Versión 1.1.2 (diciembre de 2026): los diez cielos de Inicio muestran el cielo de hoy en tu ciudad, cada uno a su hora, con la fase real de la luna. La copia PNG guarda el cielo de hoy. Las ciudades lejanas usan su propio día, con «hoy», «mañana» o «ayer». Inicio avisa si tu móvil también ha puesto Sky Hours en el bloqueo. Textos más naturales en toda la app. Consulta [CHANGELOG.md](CHANGELOG.md) o las [versiones](https://github.com/dferrandizmont/sky-hours/releases).
+Versión 1.2.0 (diciembre de 2026): estrellas fugaces cualquier noche, con su propio interruptor y ráfagas la noche del máximo de una lluvia. Nubes finas con el color de cada hora, que se mueven con Cielo vivo. De día, la luna pálida cuando está fuera. Ajustes más ordenado en tres grupos, en dos columnas en horizontal. El cielo deja de moverse si quitas las animaciones del móvil, y solo se redibuja cuando algo se mueve, así que gasta menos batería. Consulta [CHANGELOG.md](CHANGELOG.md) o las [versiones](https://github.com/dferrandizmont/sky-hours/releases).
 
 ## Contribuir
 

@@ -23,3 +23,5 @@ key.properties
 # QA evidence (screenshots, logs): local only
 qa/*/evidence/
 qa/*/layer0-*/
+qa/*/evidence*/
+qa/*/l0-*.out

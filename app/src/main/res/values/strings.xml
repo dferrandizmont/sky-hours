@@ -181,7 +181,9 @@
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
-    <string name="settings_section_look">Appearance</string>
+    <string name="settings_section_sky">In the sky</string>
+    <string name="settings_section_motion">Motion</string>
+    <string name="settings_section_display">Display</string>
     <string name="settings_sun_moon">Sun and moon</string>
     <string name="settings_sun_moon_hint">See the sun rise and set during the day and the moon appear at night.</string>
     <string name="settings_sun_arc">The sun crosses the sky</string>
@@ -190,21 +192,21 @@
     <string name="settings_moon_real_hint">The moon rises, crosses the sky and sets as it does at your chosen location. Some nights it stays below the horizon. Turn this off to see it around midnight every night.</string>
     <string name="settings_moon_real_needs_place">Choose a city to see when the moon rises and sets</string>
     <string name="settings_choose_city">Choose city</string>
-    <string name="settings_needs_sun_moon">Turn on Sun and moon to use this.</string>
-    <string name="settings_section_events">Events and motion</string>
     <string name="settings_oled">OLED night</string>
     <string name="settings_oled_hint">With the Midnight sky, the top of the screen is pure black. On OLED screens, those pixels turn off.</string>
     <string name="settings_stars">Stars</string>
     <string name="settings_live_sky">Living sky</string>
-    <string name="settings_live_sky_hint">Stars twinkle and the sun and moon glow while the wallpaper is visible. This uses more battery and pauses in Battery Saver.</string>
+    <string name="settings_live_sky_hint">Stars twinkle and the sun and moon glow while the wallpaper is visible, and with Clouds on they drift slowly. This uses more battery and pauses in Battery Saver.</string>
     <string name="settings_live_sky_automatic">Available in Automatic mode</string>
-    <string name="settings_live_sky_needs_stars">Turn on Stars and Sky events to see shooting stars</string>
+    <string name="settings_shooting_stars">Shooting stars</string>
+    <string name="settings_shooting_stars_hint">An occasional shooting star crosses the night sky. With Sky events on, up to three can appear in quick succession on a meteor shower’s peak night.</string>
+    <string name="settings_clouds">Clouds</string>
+    <string name="settings_clouds_hint">Thin clouds in each hour’s color. With Living sky they drift slowly.</string>
     <string name="settings_stars_hint">The stars stay in the same positions. They appear at night and fade at dawn.</string>
     <string name="settings_unlock_fade">Fade on unlock</string>
     <string name="settings_unlock_fade_hint">When you wake your phone after a break, the last sky fades into the current one in about a second. This follows your system animation settings.</string>
     <string name="settings_grain">Smooth gradient</string>
     <string name="settings_grain_hint">A fine grain smooths out bands of color in the sky.</string>
-    <string name="settings_section_system">System</string>
     <string name="settings_system_colors">System colors follow the sky</string>
     <string name="settings_system_colors_hint">Android’s colors (Material You) change with the sky. Turn this off to keep the current colors.</string>
     <string name="settings_section_lock">Lock screen</string>

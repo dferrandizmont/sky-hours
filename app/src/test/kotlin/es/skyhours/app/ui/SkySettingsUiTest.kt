@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -28,20 +29,24 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import es.skyhours.app.R
@@ -55,6 +60,7 @@ import es.skyhours.app.sky.SkySchedule
 import es.skyhours.app.sky.Solar
 import es.skyhours.app.ui.theme.SkyHoursTheme
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -139,6 +145,8 @@ class SkySettingsUiTest {
             Triple(R.string.settings_moon_real, true) { saved().moonReal },
             Triple(R.string.settings_oled, false) { saved().oledNight },
             Triple(R.string.settings_events, true) { saved().skyEvents },
+            Triple(R.string.settings_shooting_stars, false) { saved().shootingStars },
+            Triple(R.string.settings_clouds, true) { saved().clouds },
             Triple(R.string.settings_live_sky, false) { saved().liveSky },
         )
         for ((title, initial, read) in rows) {
@@ -173,7 +181,7 @@ class SkySettingsUiTest {
 
         openSettings()
         row(R.string.settings_live_sky).assertIsNotEnabled().assertIsOn().performClick()
-        rule.onNodeWithText(str(R.string.settings_live_sky_automatic)).assertIsDisplayed()
+        row(R.string.settings_live_sky).assert(hasText(str(R.string.settings_live_sky_automatic)))
         assertTrue(saved().liveSky)
         back()
         rule.onNodeWithText(str(R.string.home_pinned_back)).performClick()
@@ -184,28 +192,166 @@ class SkySettingsUiTest {
         assertTrue(saved().liveSky)
     }
 
-    @Test fun sunArcAndRealMoonOnlyWorkWhileSunAndMoonIsOn() {
-        configure { it.copy(sunMoon = false) }
+    @Test @Config(qualifiers = "+en-rUS")
+    fun englishShootingStarHelpAndAutomaticModeNotes() = checkMotionCopy(
+        "An occasional shooting star crosses the night sky. With Sky events on, up to three can appear in quick succession on a meteor shower’s peak night.",
+        "Available in Automatic mode",
+    )
+
+    @Test @Config(qualifiers = "+es-rES")
+    fun spanishShootingStarHelpAndAutomaticModeNotes() = checkMotionCopy(
+        "De noche cruza alguna estrella fugaz. Con Fenómenos del cielo, en la noche del máximo de una lluvia pueden verse hasta tres seguidas.",
+        "Disponible en el modo Automático",
+    )
+
+    private fun checkMotionCopy(help: String, note: String) {
+        configure { it.copy(fixed = true, fixedSkyId = "sky-1204", shootingStars = true) }
         show { SettingsScreen(it) {} }
-        val why = str(R.string.settings_needs_sun_moon)
-        row(R.string.settings_sun_arc).assertIsNotEnabled()
-        row(R.string.settings_moon_real).assertIsNotEnabled()
-        rule.onAllNodes(hasText(why, substring = true)).assertCountEquals(2)
-        // A tap on a dimmed row does nothing.
-        row(R.string.settings_sun_arc).performClick()
-        rule.waitForIdle()
-        assertTrue(saved().sunArc)
-        // The other appearance settings remain available.
+        row(R.string.settings_shooting_stars).assertIsNotEnabled().assert(hasText(help) and hasText(note))
+        row(R.string.settings_clouds).assertIsEnabled().assertIsOn().assert(!hasText(note)).performClick()
+        await { !saved().clouds }
+        row(R.string.settings_clouds).assertIsOff().performClick()
+        await { saved().clouds }
+        assertTrue(saved().fixed)
+    }
+
+    @Test fun severalShortVisitsToHomeAccumulateEnoughVisibleNightForAShootingStar() {
+        shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(true)
+        configure { it.copy(schedule = ScheduleKind.ORIGINAL, shootingStars = true, skyEvents = false) }
+        val clock = Clock.fixed(Instant.parse("2026-12-09T23:30:00Z"), ZoneId.of("UTC"))
+        val home = mutableStateOf(true)
+        lateinit var vm: SkyViewModel
+        show {
+            vm = it
+            CompositionLocalProvider(LocalSkyClock provides clock) {
+                if (home.value) HomeScreen(it, {}, {}, {}) else SettingsScreen(it) {}
+            }
+        }
+        val main = shadowOf(Looper.getMainLooper())
+        val timer = vm.headerShootingStars
+        fun now() = SystemClock.uptimeMillis() * 1_000_000L
+        await { timer.nextStart != null }
+        val visitMs = (checkNotNull(timer.nextStart) - now()) / 4_000_000L
+        repeat(3) {
+            main.idleFor(Duration.ofMillis(visitMs))
+            val remaining = checkNotNull(timer.nextStart) - now()
+            rule.runOnIdle { home.value = false }
+            await { timer.nextStart == null }
+            main.idleFor(Duration.ofMinutes(3))
+            assertEquals(null, timer.nextStart)
+            rule.runOnIdle { home.value = true }
+            await { timer.nextStart != null }
+            val resumed = checkNotNull(timer.nextStart) - now()
+            assertTrue("The wait resumed at ${resumed / 1_000_000L} ms, expected ${remaining / 1_000_000L} ms",
+                kotlin.math.abs(resumed - remaining) < 1_000_000_000L)
+        }
+        val firstStart = checkNotNull(timer.nextStart)
+        val lastVisitMs = (firstStart - now()) / 1_000_000L + 100L
+        assertTrue("The fourth visit needs $lastVisitMs ms, previous visits took $visitMs ms", lastVisitMs <= visitMs + 1_000L)
+        main.idleFor(Duration.ofMillis(lastVisitMs))
+        rule.mainClock.advanceTimeBy(lastVisitMs)
+        assertTrue(checkNotNull(timer.nextStart) > firstStart)
+    }
+
+    @Test fun sunArcAndRealMoonHideWhileSunAndMoonIsOffAndComeBackWhenItIsOn() {
+        configure { it.copy(sunMoon = false, sunArc = false, moonReal = true) }
+        show { SettingsScreen(it) {} }
+        // Off: the two children are not there at all (neither dimmed nor readable by TalkBack).
+        rule.onAllNodes(hasText(str(R.string.settings_sun_arc))).assertCountEquals(0)
+        rule.onAllNodes(hasText(str(R.string.settings_moon_real))).assertCountEquals(0)
+        // The other settings of the group stay available.
         row(R.string.settings_stars).assertIsEnabled()
         row(R.string.settings_oled).assertIsEnabled()
 
         row(R.string.settings_sun_moon).performClick()
         await { saved().sunMoon }
-        row(R.string.settings_sun_arc).assertIsEnabled()
-        row(R.string.settings_moon_real).assertIsEnabled()
-        rule.onAllNodes(hasText(why, substring = true)).assertCountEquals(0)
-        row(R.string.settings_moon_real).performClick()
-        await { !saved().moonReal }
+        // On: back, with the state they had, and working.
+        row(R.string.settings_sun_arc).assertIsEnabled().assertIsOff()
+        row(R.string.settings_moon_real).assertIsEnabled().assertIsOn()
+        row(R.string.settings_sun_arc).performClick()
+        await { saved().sunArc }
+        // The choices made while hidden are untouched when it goes off again.
+        row(R.string.settings_sun_moon).performClick()
+        await { !saved().sunMoon }
+        rule.onAllNodes(hasText(str(R.string.settings_sun_arc))).assertCountEquals(0)
+        assertTrue(saved().sunArc && saved().moonReal)
+    }
+
+    @Test fun theChildrenFoldAwayAnimatedUnlessTheSystemAnimationsAreOff() {
+        configure()
+        show { SettingsScreen(it) {} }
+        val arc = hasText(str(R.string.settings_sun_arc))
+        val arcBounds = rule.onNode(arc).fetchSemanticsNode().boundsInRoot
+        fun turnSunMoonOff() {
+            row(R.string.settings_sun_moon).performClick()
+            await { !saved().sunMoon }
+        }
+        // Frame by frame, until the parent switch itself shows the new state.
+        fun framesUntilParentIsOff() {
+            repeat(60) {
+                if (rule.onAllNodes(hasText(str(R.string.settings_sun_moon)) and isOff()).fetchSemanticsNodes().isNotEmpty()) return
+                rule.mainClock.advanceTimeByFrame()
+            }
+        }
+        try {
+            rule.mainClock.autoAdvance = false
+            turnSunMoonOff()
+            framesUntilParentIsOff()
+            // Animations on: the child is still folding away on that frame, and gone once it ends.
+            rule.onAllNodes(arc).assertCountEquals(0)
+            val rootBounds = rule.onRoot().fetchSemanticsNode().boundsInRoot
+            rule.onRoot().performTouchInput {
+                click(Offset(arcBounds.center.x - rootBounds.left, arcBounds.center.y - rootBounds.top))
+            }
+            assertTrue(saved().sunArc)
+            rule.mainClock.advanceTimeBy(1_000)
+            rule.onAllNodes(arc).assertCountEquals(0)
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+        row(R.string.settings_sun_moon).performClick()
+        await { saved().sunMoon }
+        rule.waitForIdle()
+        rule.onAllNodes(arc).assertCountEquals(1)
+        rule.onNode(arc).assertIsEnabled()
+
+        Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        try {
+            rule.mainClock.autoAdvance = false
+            turnSunMoonOff()
+            framesUntilParentIsOff()
+            // System animations off: it is gone within a couple of frames, far below the 180 ms of the fold.
+            repeat(3) { rule.mainClock.advanceTimeByFrame() }
+            rule.onAllNodes(arc).assertCountEquals(0)
+        } finally {
+            rule.mainClock.autoAdvance = true
+            Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }
+    }
+
+    @Test fun shootingStarsHideWithStarsAndReturnWithTheirSavedState() {
+        configure { it.copy(stars = true, shootingStars = true) }
+        show { SettingsScreen(it) {} }
+        row(R.string.settings_shooting_stars).assertIsEnabled().assertIsOn()
+        row(R.string.settings_stars).assertIsOn().performClick()
+        await { !saved().stars }
+        rule.onAllNodes(hasText(str(R.string.settings_shooting_stars))).assertCountEquals(0)
+        assertTrue(saved().shootingStars)
+
+        row(R.string.settings_stars).assertIsOff().performClick()
+        await { saved().stars }
+        row(R.string.settings_shooting_stars).assertIsEnabled().assertIsOn()
+        assertTrue(saved().shootingStars)
+    }
+
+    @Test fun settingsAreGroupedInTheSkyMotionAndDisplaySections() {
+        configure()
+        show { SettingsScreen(it) {} }
+        val titles = listOf(
+            R.string.settings_section_sky, R.string.settings_section_motion,
+            R.string.settings_section_display, R.string.settings_section_lock,
+        )
+        for (t in titles) row(t).assertIsDisplayed()
     }
 
     @Test fun realMoonExplainsItNeedsAPlaceOnlyWhenOnAndWithoutOne() {
@@ -687,10 +833,11 @@ class SkySettingsUiTest {
         rule.onNodeWithText(line).assertIsDisplayed()
     }
 
-    @Test fun livePreviewSamplesChangingSkiesAndReleasesItsCacheInPowerSave() {
+    @Test fun livePreviewSamplesChangingSkiesAndReleasesItsCacheInPowerSaveOrWithRemoveAnimations() {
         val power = shadowOf(app.getSystemService(PowerManager::class.java))
         power.setIsPowerSaveMode(true)
-        val options = RenderOptions(sunMoon = false, grain = false, stars = false, skyEvents = false)
+        val settings = AppSettings(liveSky = true, clouds = false, grain = false, stars = false, skyEvents = false)
+        val options = settings.renderOptions()
         val noon = SkySchedule.fixedState(app.celestial, app.palette.require("sky-1204"))
         val midnight = app.palette.require("sky-2330")
         val sky = mutableStateOf(noon)
@@ -703,7 +850,7 @@ class SkySettingsUiTest {
         }
 
         rule.mainClock.autoAdvance = false
-        rule.setContent { SkyCanvas(sky.value, options, Modifier.size(80.dp).testTag("sky"), liveSky = true) }
+        rule.setContent { SkyCanvas(sky.value, options, Modifier.size(80.dp).testTag("sky"), motionSettings = settings) }
         rule.mainClock.advanceTimeBy(64)
         assertNotSame(gradient(), gradient())
         val initial = readPixel()
@@ -724,6 +871,21 @@ class SkySettingsUiTest {
         setPowerSave(true)
         rule.mainClock.advanceTimeBy(64)
         assertNotSame(gradient(), gradient())
+
+        val scale = android.provider.Settings.Global.ANIMATOR_DURATION_SCALE
+        val oldScale = android.provider.Settings.Global.getFloat(app.contentResolver, scale, 1f)
+        try {
+            android.provider.Settings.Global.putFloat(app.contentResolver, scale, 0f)
+            setPowerSave(false)
+            rule.mainClock.advanceTimeBy(64)
+            assertNotSame(gradient(), gradient())
+            android.provider.Settings.Global.putFloat(app.contentResolver, scale, 1f)
+            rule.waitForIdle()
+            rule.mainClock.advanceTimeBy(64)
+            assertSame(gradient(), gradient())
+        } finally {
+            android.provider.Settings.Global.putFloat(app.contentResolver, scale, oldScale)
+        }
     }
 
     // ---- Point 7: a switch must reach the preview and the grid -------------------------------------

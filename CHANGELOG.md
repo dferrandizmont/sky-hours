@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 — 2026-12-09
+
+- Estrellas fugaces cualquier noche, con su propio interruptor en Ajustes: cruza una de vez en cuando y, la noche del máximo de una lluvia de estrellas, pueden verse hasta tres seguidas. Dependen de Estrellas.
+- Nubes finas que toman el color de cada hora. Con Cielo vivo se mueven despacio.
+- De día, la luna se ve pálida en el cielo cuando está fuera, con Luna real y una ciudad elegida.
+- Ajustes más ordenado: En el cielo, Movimiento y Pantalla, con las opciones que dependen de otra debajo de ella. En horizontal, en dos columnas.
+- Si quitas las animaciones en los ajustes del móvil, el cielo deja de moverse.
+- Menos batería: el fondo solo se vuelve a dibujar cuando algo se mueve.
+
 ## 1.1.2 — 2026-12-06
 
 - Los diez cielos de Inicio muestran el cielo de hoy en tu ciudad, cada uno a su hora: con la fase real de la luna, el sol en su arco y sin luna las noches en que no sale. El detalle de cada cielo enseña la misma imagen.

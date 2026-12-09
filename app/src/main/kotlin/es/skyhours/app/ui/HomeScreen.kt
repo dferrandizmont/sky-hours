@@ -8,6 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -97,6 +99,7 @@ import es.skyhours.app.sky.MoonPhase
 import es.skyhours.app.sky.PhaseName
 import es.skyhours.app.sky.RenderOptions
 import es.skyhours.app.sky.ScheduleKind
+import es.skyhours.app.sky.ShootingStarTimer
 import es.skyhours.app.sky.Sky
 import es.skyhours.app.sky.SkyEvents
 import es.skyhours.app.sky.SkySchedule
@@ -301,7 +304,9 @@ fun HomeScreen(
                 PreviewCard(
                     state = previewState,
                     options = options,
-                    liveSky = s.liveSky && !s.fixed && detailId == null,
+                    motionSettings = s,
+                    motionVisible = detailId == null,
+                    shootingStarTimer = vm.headerShootingStars,
                     minutes = minutes,
                     shownMinutes = shownTime.hour * 60 + shownTime.minute,
                     shownTime = shownTime,
@@ -510,7 +515,9 @@ private fun tileDescription(
 private fun PreviewCard(
     state: SkyState,
     options: RenderOptions,
-    liveSky: Boolean,
+    motionSettings: AppSettings,
+    motionVisible: Boolean,
+    shootingStarTimer: ShootingStarTimer,
     minutes: Double,
     shownMinutes: Int,
     shownTime: ZonedDateTime,
@@ -529,6 +536,8 @@ private fun PreviewCard(
 ) {
     val time = formatMinutes(shownMinutes)
     val name = skyName(state.dominant)
+    val sliderInteractions = remember { MutableInteractionSource() }
+    val sliderDragging by sliderInteractions.collectIsDraggedAsState()
     // The little phone is 112 dp wide (242 tall); in a window shorter than that card it is capped by height instead.
     val phoneRatio = 9f / 19.5f
     val phoneSize = if (short) Modifier.height(SHORT_PHONE_HEIGHT).width(SHORT_PHONE_HEIGHT * phoneRatio)
@@ -542,7 +551,10 @@ private fun PreviewCard(
                     phoneSize
                         .clip(RoundedCornerShape(20.dp))
                         .semantics { contentDescription = name },
-                    liveSky = liveSky,
+                    motionSettings = motionSettings,
+                    motionVisible = motionVisible,
+                    allowShootingStars = !sliderDragging && !demoRunning,
+                    shootingStarTimer = shootingStarTimer,
                 )
                 Column(Modifier.weight(1f)) {
                     Text(time, style = MaterialTheme.typography.displayMedium)
@@ -589,6 +601,7 @@ private fun PreviewCard(
             Slider(
                 value = minutes.toFloat().coerceIn(0f, 1439f),
                 onValueChange = onMinutes,
+                interactionSource = sliderInteractions,
                 valueRange = 0f..1439f,
                 modifier = Modifier.semantics {
                     contentDescription = slider

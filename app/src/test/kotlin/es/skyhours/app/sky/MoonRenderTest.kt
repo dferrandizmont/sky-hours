@@ -154,22 +154,13 @@ class MoonRenderTest {
         eclipsed.recycle()
     }
 
-    @Test fun meteorIsDeterministicAndLeavesTheBottomHalfUnchanged() {
+    @Test fun legacyMeteorSeedDoesNotDrawAnIdleTrail() {
         val look = midnight.moon
         val seed = midnight.copy(meteorSeed = 1234)
         val a = render(look, state = seed)
-        val b = render(look, state = seed)
         val still = render(look)
-        assertTrue(a.sameAs(b))
-        assertTrue(!a.sameAs(still))
-        for (y in h / 2 until h) for (x in 0 until w) {
-            assertEquals(still.getPixel(x, y), a.getPixel(x, y))
-        }
-        val starsOff = RenderOptions(stars = false, grain = false)
-        val disabled = render(look, options = starsOff, state = seed)
-        val disabledStill = render(look, options = starsOff)
-        assertTrue(disabled.sameAs(disabledStill))
-        listOf(a, b, still, disabled, disabledStill).forEach { it.recycle() }
+        assertTrue(a.sameAs(still))
+        listOf(a, still).forEach { it.recycle() }
     }
 
     @Test fun waxingIsLitOnTheRightWaningOnTheLeftAndTheSouthMirrors() {

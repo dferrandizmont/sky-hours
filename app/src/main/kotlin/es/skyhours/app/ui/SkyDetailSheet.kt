@@ -136,14 +136,16 @@ internal fun SkyDetailBody(
     var target by rememberSaveable { mutableStateOf(DEFAULT_IMAGE_TARGET) }
     var busy by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
-    var pendingPngSize by rememberSaveable { mutableStateOf<Pair<Int, Int>?>(null) }
+    val pngSaver = remember(vm.palette) { PngRequest.saver(vm.palette) }
+    var pendingPng by rememberSaveable(stateSaver = pngSaver) { mutableStateOf<PngRequest?>(null) }
     val applied by vm.applied.collectAsState()
     // The screen the user is about to replace the animated wallpaper on, until they confirm.
     var confirm by rememberSaveable { mutableStateOf<Target?>(null) }
     val clipboard = LocalClipboard.current
     val name = skyName(sky)
     val options = rememberRenderOptions(settings)
-    val previewState = preview?.state ?: remember(sky) { vm.fixedState(sky) }
+    val genericState = remember(sky) { vm.fixedState(sky) }
+    val previewState = preview?.state ?: genericState
 
     // A window held in landscape (the sheet is then at most 640 dp wide, still room for two panes): the sky and its
     // facts on the left, what to do with it on the right, so the buttons are in view without scrolling.
@@ -161,7 +163,7 @@ internal fun SkyDetailBody(
 
     fun applyImage(chosen: Target) {
         busy = true
-        val applying = vm.applyStillImage(context, vm.imageState(sky, preview), options, chosen)
+        val applying = vm.applyStillImage(context, genericState, options, chosen)
         scope.launch {
             val result = try {
                 applying.await()
@@ -183,13 +185,13 @@ internal fun SkyDetailBody(
 
     // The system file picker (no permission, nothing shared with other apps); no document chosen = nothing to say.
     val savePng = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
-        val size = pendingPngSize
-        pendingPngSize = null
-        if (uri == null) return@rememberLauncherForActivityResult
+        val request = pendingPng
+        pendingPng = null
+        if (uri == null || request == null) return@rememberLauncherForActivityResult
         saving = true
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             val saved = try {
-                WallpaperActions.savePng(context, vm.imageState(sky, preview, useToday = true), options, uri, size)
+                WallpaperActions.savePng(context, request.state, request.options, uri, request.size)
             } finally {
                 saving = false
             }
@@ -372,10 +374,12 @@ internal fun SkyDetailBody(
         val savingImage = stringResource(R.string.detail_saving)
         TextButton(
             onClick = {
-                val (width, height) = WallpaperActions.imageSize(context).also { pendingPngSize = it }
+                val size = WallpaperActions.imageSize(context)
+                pendingPng = PngRequest(sky.id, preview?.instant, previewState, options, size)
+                val (width, height) = size
                 savePng.launch(WallpaperActions.pngFileName(name, width, height))
             },
-            enabled = !busy && !saving,
+            enabled = !busy && !saving && pendingPng == null,
             modifier = Modifier.fillMaxWidth().semantics {
                 if (saving) {
                     contentDescription = saveAction

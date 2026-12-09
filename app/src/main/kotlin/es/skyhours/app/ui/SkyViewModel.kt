@@ -18,6 +18,7 @@ import es.skyhours.app.sky.RenderOptions
 import es.skyhours.app.sky.Sky
 import es.skyhours.app.sky.SkyEvents
 import es.skyhours.app.sky.SkySchedule
+import es.skyhours.app.sky.ShootingStarTimer
 import es.skyhours.app.sky.SkyState
 import es.skyhours.app.wallpaper.AppliedState
 import es.skyhours.app.wallpaper.LiveEngines
@@ -54,6 +55,7 @@ class SkyViewModel(
 
     val palette = app.palette
     val celestial = app.celestial
+    internal val headerShootingStars by lazy { ShootingStarTimer(celestial.live, app.skyEvents.appearance.meteor) }
     private val skyGridCache = SkyGridCache(palette, celestial, app::stateAt)
 
     /** Null until DataStore has answered (a few milliseconds): the UI shows nothing meanwhile. */
@@ -326,6 +328,14 @@ class SkyViewModel(
         viewModelScope.launch { app.settings.setLiveSky(enabled) }
     }
 
+    fun setShootingStars(enabled: Boolean) {
+        viewModelScope.launch { app.settings.setShootingStars(enabled) }
+    }
+
+    fun setClouds(enabled: Boolean) {
+        viewModelScope.launch { app.settings.setClouds(enabled) }
+    }
+
     /** What "Always keep this sky" replaced, and which pin it was, so that its Undo can tell it is still the latest. */
     class PinUndo internal constructor(internal val before: AppSettings, internal val epoch: Long)
 
@@ -353,8 +363,7 @@ class SkyViewModel(
         val sky = palette.fixedSky(skyId)
         viewModelScope.launch {
             val result = try {
-                val preview = skyGrid(s, ZonedDateTime.now()).tiles.getValue(sky.id)
-                applyStillImage(context, imageState(sky, preview), s.renderOptions(), Target.LOCK).await()
+                applyStillImage(context, fixedState(sky), s.renderOptions(), Target.LOCK).await()
             } finally {
                 _lockApplying.value = false
             }
@@ -395,13 +404,6 @@ class SkyViewModel(
     fun fixedState(sky: Sky): SkyState = SkySchedule.fixedState(celestial, sky)
 
     internal fun skyGrid(s: AppSettings, now: ZonedDateTime): SkyGrid = skyGridCache.get(s, now)
-
-    /**
-     * The sky an image is drawn from. A copy saved as PNG passes [useToday] to show what the card shows (today's moon);
-     * the still wallpapers stay generic because they stay on the screen for days.
-     */
-    internal fun imageState(sky: Sky, preview: SkyTilePreview?, useToday: Boolean = false): SkyState =
-        if (useToday && preview != null) preview.state else fixedState(sky)
 }
 
 /**

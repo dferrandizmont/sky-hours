@@ -34,11 +34,11 @@ Download the APK from the [latest release](https://github.com/dferrandizmont/sky
 ## Screenshots
 
 <p>
+  <a href="docs/readme/en/01-wallpaper.png"><img src="docs/readme/en/01-wallpaper.png" width="19%" alt="The live wallpaper on the Android home screen, with the sun high in a blue sky"></a>
+  <a href="docs/readme/en/13-clouds-meteors.png"><img src="docs/readme/en/13-clouds-meteors.png" width="19%" alt="Wallpaper preview at dawn: thin clouds, a pale crescent moon and a low sun in a pink and violet sky"></a>
+  <a href="docs/readme/en/12-today-skies.png"><img src="docs/readme/en/12-today-skies.png" width="19%" alt="The ten skies listed in Skies, each with the time you will see it"></a>
   <a href="docs/readme/en/04-home.png"><img src="docs/readme/en/04-home.png" width="19%" alt="Home screen with the live sky preview: the sun in the lower right of its arc"></a>
   <a href="docs/readme/en/09-sky-events.png"><img src="docs/readme/en/09-sky-events.png" width="19%" alt="Home mentions the Geminids meteor shower three days ahead"></a>
-  <a href="docs/readme/en/10-moon-night.png"><img src="docs/readme/en/10-moon-night.png" width="19%" alt="A full moon over a night sky on the Android home screen"></a>
-  <a href="docs/readme/en/11-settings-events.png"><img src="docs/readme/en/11-settings-events.png" width="19%" alt="Settings: Sky events and Living sky switches"></a>
-  <a href="docs/readme/en/01-wallpaper.png"><img src="docs/readme/en/01-wallpaper.png" width="19%" alt="The live wallpaper on the Android home screen, with the sun high in a blue sky"></a>
 </p>
 
 <details>
@@ -47,10 +47,12 @@ Download the APK from the [latest release](https://github.com/dferrandizmont/sky
 <p>
   <a href="docs/readme/en/02-sky-detail.png"><img src="docs/readme/en/02-sky-detail.png" width="19%" alt="Sky detail with colours, still image and Save as PNG"></a>
   <a href="docs/readme/en/03-real-sun.png"><img src="docs/readme/en/03-real-sun.png" width="19%" alt="Real sun for Madrid: sunrise, sunset and solar noon"></a>
-  <a href="docs/readme/en/05-settings.png"><img src="docs/readme/en/05-settings.png" width="19%" alt="Wallpaper settings: sun, moon, stars and OLED night"></a>
+  <a href="docs/readme/en/05-settings.png"><img src="docs/readme/en/05-settings.png" width="19%" alt="Settings: In the sky switches for sun, moon, stars, shooting stars and clouds"></a>
   <a href="docs/readme/en/06-custom.png"><img src="docs/readme/en/06-custom.png" width="19%" alt="Custom sky times"></a>
   <a href="docs/readme/en/07-mode.png"><img src="docs/readme/en/07-mode.png" width="19%" alt="Automatic and fixed modes"></a>
   <a href="docs/readme/en/08-home-dark.png"><img src="docs/readme/en/08-home-dark.png" width="19%" alt="Home screen in dark theme at night, with a full moon"></a>
+  <a href="docs/readme/en/10-moon-night.png"><img src="docs/readme/en/10-moon-night.png" width="19%" alt="A full moon over a night sky on the Android home screen"></a>
+  <a href="docs/readme/en/11-settings-events.png"><img src="docs/readme/en/11-settings-events.png" width="19%" alt="Settings: Clouds, Sky events, Living sky and Display switches"></a>
 </p>
 
 </details>
@@ -91,7 +93,7 @@ Sky Hours has no internet permission and does not send data off your device. App
 
 ## What's new
 
-Version 1.1.2 (December 2026): the ten skies on Home show today's sky in your city, each at its own time, with the real moon phase. A PNG copy saves today's sky. Distant cities use their own day, with today, tomorrow or yesterday labels. Home tells you when your phone also put Sky Hours on the lock screen. More natural text throughout. See [CHANGELOG.md](CHANGELOG.md) or the [releases](https://github.com/dferrandizmont/sky-hours/releases).
+Version 1.2.0 (December 2026): shooting stars on any night, with their own switch and bursts on a meteor shower's peak night. Thin clouds in each hour's color that drift with Living sky. A pale moon by day when it's up. Tidier Settings in three groups, two columns in landscape. The sky stops moving when you remove animations on your phone, and it only redraws when something moves, so it uses less battery. See [CHANGELOG.md](CHANGELOG.md) or the [releases](https://github.com/dferrandizmont/sky-hours/releases).
 
 ## Contributing
 

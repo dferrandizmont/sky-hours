@@ -167,7 +167,7 @@ class SkyRendererTest {
         for (sky in palette.skies) {
             val name = "%02d-%s-%s.png".format(sky.order, sky.time().replace(":", ""), sky.name.lowercase().replace(" ", "-"))
             val ref = ImageIO.read(File(dir, name))
-            val mine = render(SkySchedule.fixedState(celestial, sky), w, h)
+            val mine = render(SkySchedule.fixedState(celestial, sky), w, h, RenderOptions(clouds = false))
             if (sky.id in setOf("sky-1204", "sky-1822", "sky-2330")) save(mine, "fixed-$name")
             var sum = 0.0
             var signed = 0.0

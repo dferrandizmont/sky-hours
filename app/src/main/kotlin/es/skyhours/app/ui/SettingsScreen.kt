@@ -3,13 +3,31 @@ package es.skyhours.app.ui
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -39,13 +57,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import es.skyhours.app.BuildConfig
@@ -61,11 +87,17 @@ internal fun privacyUrl(locale: Locale): String =
 
 private const val SOURCE_URL = "https://github.com/dferrandizmont/sky-hours"
 private const val LICENSE_URL = "https://www.gnu.org/licenses/gpl-3.0.html"
+/** Width from which Settings uses two columns (each column stays at least ~360 dp). */
+private const val WIDE_SETTINGS_DP = 720
 private const val FEEDBACK_EMAIL = "skyhours@mainshai.com"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: SkyViewModel, onChooseCity: () -> Unit = {}, onBack: () -> Unit) {
+fun SettingsScreen(
+    vm: SkyViewModel,
+    onChooseCity: () -> Unit = {},
+    onBack: () -> Unit,
+) {
     val s = vm.settings.collectAsState().value ?: return
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -105,32 +137,37 @@ fun SettingsScreen(vm: SkyViewModel, onChooseCity: () -> Unit = {}, onBack: () -
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-            item { Header(R.string.settings_section_look) }
+        val window = LocalWindowInfo.current.containerSize
+        val wide = window.width > window.height &&
+            with(LocalDensity.current) { window.width.toDp() >= WIDE_SETTINGS_DP.dp }
+        // Grouped by what the person sees. A child sits indented under its parent and is hidden, not greyed
+        // out, while the parent is off (Reveal).
+        fun LazyListScope.skyItems() {
+            item { Header(R.string.settings_section_sky) }
             item {
                 SwitchRow(R.string.settings_sun_moon, R.string.settings_sun_moon_hint, s.sunMoon) { on ->
                     vm.update { it.copy(sunMoon = on) }
                 }
             }
-            // The two that depend on "Sun and moon" sit under it, indented, and go quiet while it is off.
             item {
-                SwitchRow(
-                    R.string.settings_sun_arc, R.string.settings_sun_arc_hint, s.sunArc,
-                    enabled = s.sunMoon, nested = true,
-                    disabledNote = R.string.settings_needs_sun_moon,
-                ) { on -> vm.update { it.copy(sunArc = on) } }
+                Reveal(s.sunMoon) {
+                    SwitchRow(R.string.settings_sun_arc, R.string.settings_sun_arc_hint, s.sunArc, nested = true) { on ->
+                        vm.update { it.copy(sunArc = on) }
+                    }
+                }
             }
             item {
-                SwitchRow(
-                    R.string.settings_moon_real, R.string.settings_moon_real_hint, s.moonReal,
-                    enabled = s.sunMoon, nested = true,
-                    disabledNote = R.string.settings_needs_sun_moon,
-                    // It needs coordinates: without a place the moon keeps its midnight path, and the row says why.
-                    activeNote = if (moonNeedsPlace) R.string.settings_moon_real_needs_place else null,
-                    noteAction = if (moonNeedsPlace) {
-                        { TextButton(onClick = onChooseCity) { Text(stringResource(R.string.settings_choose_city)) } }
-                    } else null,
-                ) { on -> vm.update { it.copy(moonReal = on) } }
+                Reveal(s.sunMoon) {
+                    SwitchRow(
+                        R.string.settings_moon_real, R.string.settings_moon_real_hint, s.moonReal,
+                        nested = true,
+                        // It needs coordinates: without a place the moon keeps its midnight path, and the row says why.
+                        activeNote = if (moonNeedsPlace) R.string.settings_moon_real_needs_place else null,
+                        noteAction = if (moonNeedsPlace) {
+                            { TextButton(onClick = onChooseCity) { Text(stringResource(R.string.settings_choose_city)) } }
+                        } else null,
+                    ) { on -> vm.update { it.copy(moonReal = on) } }
+                }
             }
             item {
                 SwitchRow(R.string.settings_stars, R.string.settings_stars_hint, s.stars) { on ->
@@ -138,8 +175,33 @@ fun SettingsScreen(vm: SkyViewModel, onChooseCity: () -> Unit = {}, onBack: () -
                 }
             }
             item {
-                SwitchRow(R.string.settings_oled, R.string.settings_oled_hint, s.oledNight) { on ->
-                    vm.update { it.copy(oledNight = on) }
+                Reveal(s.stars) {
+                    SwitchRow(
+                        R.string.settings_shooting_stars, R.string.settings_shooting_stars_hint, s.shootingStars,
+                        enabled = !s.fixed, nested = true,
+                        disabledNote = R.string.settings_live_sky_automatic, onChange = vm::setShootingStars,
+                    )
+                }
+            }
+            item {
+                SwitchRow(R.string.settings_clouds, R.string.settings_clouds_hint, s.clouds, onChange = vm::setClouds)
+            }
+            item {
+                SwitchRow(R.string.settings_events, R.string.settings_events_hint, s.skyEvents) { on ->
+                    vm.update { it.copy(skyEvents = on) }
+                }
+            }
+        }
+
+        fun LazyListScope.motionItems() {
+            item { Header(R.string.settings_section_motion) }
+            item {
+                SwitchRow(
+                    R.string.settings_live_sky, R.string.settings_live_sky_hint, s.liveSky,
+                    enabled = !s.fixed,
+                    disabledNote = R.string.settings_live_sky_automatic,
+                ) { on ->
+                    vm.update { it.copy(liveSky = on) }
                 }
             }
             item {
@@ -147,30 +209,20 @@ fun SettingsScreen(vm: SkyViewModel, onChooseCity: () -> Unit = {}, onBack: () -
                     vm.update { it.copy(unlockFade = on) }
                 }
             }
+        }
+
+        fun LazyListScope.displayItems() {
+            item { Header(R.string.settings_section_display) }
+            item {
+                SwitchRow(R.string.settings_oled, R.string.settings_oled_hint, s.oledNight) { on ->
+                    vm.update { it.copy(oledNight = on) }
+                }
+            }
             item {
                 SwitchRow(R.string.settings_grain, R.string.settings_grain_hint, s.grain) { on ->
                     vm.update { it.copy(grain = on) }
                 }
             }
-
-            item { Header(R.string.settings_section_events) }
-            item {
-                SwitchRow(R.string.settings_events, R.string.settings_events_hint, s.skyEvents) { on ->
-                    vm.update { it.copy(skyEvents = on) }
-                }
-            }
-            item {
-                SwitchRow(
-                    R.string.settings_live_sky, R.string.settings_live_sky_hint, s.liveSky,
-                    enabled = !s.fixed,
-                    disabledNote = R.string.settings_live_sky_automatic,
-                    activeNote = if (s.liveSky && (!s.stars || !s.skyEvents)) R.string.settings_live_sky_needs_stars else null,
-                ) { on ->
-                    vm.update { it.copy(liveSky = on) }
-                }
-            }
-
-            item { Header(R.string.settings_section_system) }
             item {
                 SwitchRow(R.string.settings_system_colors, R.string.settings_system_colors_hint, s.systemColorsFollow) { on ->
                     // Off: the colours stay on the sky the wallpaper has when it is really applied (the
@@ -178,7 +230,9 @@ fun SettingsScreen(vm: SkyViewModel, onChooseCity: () -> Unit = {}, onBack: () -
                     vm.update { it.copy(systemColorsFollow = on, frozenColorsSkyId = null) }
                 }
             }
+        }
 
+        fun LazyListScope.lockItems() {
             item { Header(R.string.settings_section_lock) }
             item {
                 LockRow(R.string.settings_lock_none, R.string.settings_lock_none_hint, s.lockMode == LockMode.NONE, enabled = !lockApplying) {
@@ -217,7 +271,9 @@ fun SettingsScreen(vm: SkyViewModel, onChooseCity: () -> Unit = {}, onBack: () -
                     ) { Text(stringResource(R.string.home_set_wallpaper)) }
                 }
             }
+        }
 
+        fun LazyListScope.aboutItems() {
             item { Header(R.string.settings_section_about) }
             item {
                 LinkRow(R.string.settings_feedback, R.string.settings_feedback_hint, mail = true) {
@@ -270,6 +326,19 @@ fun SettingsScreen(vm: SkyViewModel, onChooseCity: () -> Unit = {}, onBack: () -
                         }
                     },
                 )
+            }
+        }
+
+        if (wide) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+                Row(Modifier.fillMaxSize().widthIn(max = 1100.dp)) {
+                    LazyColumn(Modifier.weight(1f).fillMaxHeight()) { skyItems(); motionItems() }
+                    LazyColumn(Modifier.weight(1f).fillMaxHeight()) { displayItems(); lockItems(); aboutItems() }
+                }
+            }
+        } else {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+                skyItems(); motionItems(); displayItems(); lockItems(); aboutItems()
             }
         }
     }
@@ -331,12 +400,47 @@ private fun Header(@androidx.annotation.StringRes title: Int) {
         stringResource(title),
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp).semantics { heading() },
     )
 }
 
 /**
- * A row with a switch. [nested] indents it under the row it depends on; [enabled] false dims it and adds
+ * Shows [content] while [visible]; when it goes false the row folds away (brief fade and fold) and leaves
+ * the composition, so it also leaves the accessibility tree. With the system animations off it just
+ * appears and disappears.
+ */
+@Composable
+private fun Reveal(visible: Boolean, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val animate = remember(visible) { animationsEnabled(context) }
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (animate) fadeIn(tween(180)) + expandVertically(tween(220)) else EnterTransition.None,
+        exit = if (animate) fadeOut(tween(120)) + shrinkVertically(tween(180)) else ExitTransition.None,
+    ) {
+        Box(
+            Modifier
+                .then(
+                    if (visible) Modifier else Modifier
+                        .clearAndSetSemantics { }
+                        .focusProperties { canFocus = false }
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = true, pass = PointerEventPass.Initial).consume()
+                                do {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    event.changes.forEach { it.consume() }
+                                } while (event.changes.any { it.pressed })
+                            }
+                        },
+                ),
+        ) { content() }
+    }
+}
+
+/**
+ * A row with a switch. [nested] indents it under its parent row, with a thin guide line in the gutter that
+ * joins consecutive children; [enabled] false dims it and adds
  * [disabledNote] (why it is off), and [activeNote] is a warning that applies only while it is on.
  */
 @Composable
@@ -352,6 +456,7 @@ private fun SwitchRow(
     onChange: (Boolean) -> Unit,
 ) {
     val dim = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    val guide = MaterialTheme.colorScheme.outlineVariant
     val note = when {
         !enabled -> disabledNote
         else -> activeNote
@@ -359,7 +464,13 @@ private fun SwitchRow(
     ListItem(
         modifier = Modifier
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-            .padding(start = if (nested) 16.dp else 0.dp),
+            .then(
+                if (!nested) Modifier else Modifier.drawBehind {
+                    val x = 20.dp.toPx()
+                    drawLine(guide, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.5.dp.toPx())
+                },
+            )
+            .padding(start = if (nested) 24.dp else 0.dp),
         colors = if (enabled) ListItemDefaults.colors() else ListItemDefaults.colors(
             headlineColor = dim,
             supportingColor = dim,

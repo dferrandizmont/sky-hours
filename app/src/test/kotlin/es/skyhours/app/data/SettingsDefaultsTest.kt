@@ -1,6 +1,8 @@
 package es.skyhours.app.data
 
+import android.content.pm.PackageInfo
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -26,6 +28,85 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class SettingsDefaultsTest {
     @get:Rule val folder = TemporaryFolder()
+
+    @Test fun freshInstallationStartsWithCloudsAndWithoutShootingStars() = runBlocking {
+        withMotionSettings { repository ->
+            val settings = repository.flow.first()
+            assertTrue(settings.clouds)
+            assertTrue(settings.renderOptions().clouds)
+            assertFalse(settings.shootingStars)
+        }
+    }
+
+    @Test fun upgradeFromEnabledLiveSkyMigratesOnceAndPersistsTheNewSwitches() = runBlocking {
+        withMotionSettings(
+            booleanPreferencesKey("live_sky") to true,
+            booleanPreferencesKey("stars") to true,
+            booleanPreferencesKey("sky_events") to true,
+        ) { repository ->
+            val upgraded = repository.flow.first()
+            assertTrue(upgraded.shootingStars)
+            assertFalse(upgraded.clouds)
+            repository.setShootingStars(false)
+            repository.setClouds(true)
+        }
+        withMotionSettings { repository ->
+            val settings = repository.flow.first()
+            assertFalse(settings.shootingStars)
+            assertTrue(settings.clouds)
+            assertTrue(settings.liveSky)
+        }
+    }
+
+    @Test fun upgradeRecognizesSavedDefaultsAndLeavesBothNewSwitchesOff() = runBlocking {
+        withMotionSettings(
+            booleanPreferencesKey("onboarded") to false,
+            stringPreferencesKey("schedule") to "ORIGINAL",
+        ) { repository ->
+            val settings = repository.flow.first()
+            assertEquals(AppSettings(clouds = false), settings)
+        }
+    }
+
+    @Test fun upgradeWithEmptyStorePersistsBothSwitchesOff() = runBlocking {
+        withMotionSettings(packageLastUpdate = 200) { repository ->
+            assertEquals(AppSettings(clouds = false), repository.flow.first())
+        }
+        withMotionSettings { repository ->
+            assertEquals(AppSettings(clouds = false), repository.flow.first())
+        }
+    }
+
+    private suspend fun withMotionSettings(
+        vararg legacy: Preferences.Pair<*>,
+        packageLastUpdate: Long = 100,
+        check: suspend (SettingsRepository) -> Unit,
+    ) {
+        val file = File(folder.root, "motion.preferences_pb")
+        if (legacy.isNotEmpty()) {
+            val oldJob = SupervisorJob()
+            val oldStore = PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + oldJob)) { file }
+            try {
+                oldStore.edit { it.putAll(*legacy) }
+            } finally {
+                oldJob.cancelAndJoin()
+            }
+        }
+        val job = SupervisorJob()
+        val packageInfo = PackageInfo().apply {
+            firstInstallTime = 100
+            lastUpdateTime = packageLastUpdate
+        }
+        val store = PreferenceDataStoreFactory.create(
+            migrations = listOf(SettingsRepository.legacyScheduleMigration, SettingsRepository.motionPreferencesMigration { packageInfo }),
+            scope = CoroutineScope(Dispatchers.IO + job),
+        ) { file }
+        try {
+            check(SettingsRepository(store))
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
 
     @Test fun versionOnePreferencesGetNewDefaultsWithoutMigratingAndPersistEachToggle() = runBlocking {
         val file = File(folder.root, "settings.preferences_pb")

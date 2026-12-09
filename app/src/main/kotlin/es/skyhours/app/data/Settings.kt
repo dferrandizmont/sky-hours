@@ -1,6 +1,8 @@
 package es.skyhours.app.data
 
 import android.content.Context
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -82,9 +84,12 @@ data class AppSettings(
     val oledNight: Boolean = false,
     val skyEvents: Boolean = true,
     val liveSky: Boolean = false,
+    val shootingStars: Boolean = false,
+    val clouds: Boolean = true,
 ) {
     fun renderOptions() = RenderOptions(
         sunMoon = sunMoon, grain = grain, stars = stars, oledNight = oledNight, skyEvents = skyEvents,
+        clouds = clouds,
     )
 
     val hasPlace: Boolean get() = latitude != null && longitude != null
@@ -164,7 +169,11 @@ internal val settingsCorruptionHandler = ReplaceFileCorruptionHandler<Preference
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(
     name = "settings",
     corruptionHandler = settingsCorruptionHandler,
-    produceMigrations = { listOf(SettingsRepository.legacyScheduleMigration) },
+    produceMigrations = { context ->
+        listOf(SettingsRepository.legacyScheduleMigration, SettingsRepository.motionPreferencesMigration {
+            context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
+        })
+    },
 )
 
 class SettingsRepository internal constructor(private val store: DataStore<Preferences>) {
@@ -200,6 +209,10 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     suspend fun setSkyEvents(enabled: Boolean) = update { it.copy(skyEvents = enabled) }
 
     suspend fun setLiveSky(enabled: Boolean) = update { it.copy(liveSky = enabled) }
+
+    suspend fun setShootingStars(enabled: Boolean) = update { it.copy(shootingStars = enabled) }
+
+    suspend fun setClouds(enabled: Boolean) = update { it.copy(clouds = enabled) }
 
     internal suspend fun updateOrNull(transform: (AppSettings) -> AppSettings): AppSettings? = try {
         store.edit { prefs ->
@@ -281,6 +294,8 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         val oledNight = booleanPreferencesKey("oled_night")
         val skyEvents = booleanPreferencesKey("sky_events")
         val liveSky = booleanPreferencesKey("live_sky")
+        val shootingStars = booleanPreferencesKey("shooting_stars")
+        val clouds = booleanPreferencesKey("clouds")
         val pickerId = stringPreferencesKey("wallpaper_picker_id")
         val pickerBeforeLock = booleanPreferencesKey("wallpaper_picker_before_lock")
         val pickerBootCount = intPreferencesKey("wallpaper_picker_boot_count")
@@ -356,6 +371,8 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             oledNight = this[K.oledNight] ?: d.oledNight,
             skyEvents = this[K.skyEvents] ?: d.skyEvents,
             liveSky = this[K.liveSky] ?: d.liveSky,
+            shootingStars = this[K.shootingStars] ?: d.shootingStars,
+            clouds = this[K.clouds] ?: d.clouds,
         )
     }
 
@@ -388,9 +405,32 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         this[K.oledNight] = s.oledNight
         this[K.skyEvents] = s.skyEvents
         this[K.liveSky] = s.liveSky
+        this[K.shootingStars] = s.shootingStars
+        this[K.clouds] = s.clouds
     }
 
     internal companion object {
+        fun motionPreferencesMigration(packageInfo: () -> PackageInfo) = object : DataMigration<Preferences> {
+            override suspend fun shouldMigrate(currentData: Preferences): Boolean =
+                K.shootingStars !in currentData || K.clouds !in currentData
+
+            override suspend fun migrate(currentData: Preferences): Preferences =
+                currentData.toMutablePreferences().apply {
+                    if (K.clouds !in this) {
+                        // Older installs can have saved defaults or have never written their preferences.
+                        val upgrade = currentData.asMap().keys.any { it != K.shootingStars } ||
+                            packageInfo().let { it.firstInstallTime != it.lastUpdateTime }
+                        this[K.clouds] = !upgrade
+                    }
+                    if (K.shootingStars !in this) {
+                        this[K.shootingStars] =
+                            this[K.liveSky] == true && this[K.stars] != false && this[K.skyEvents] != false
+                    }
+                }
+
+            override suspend fun cleanUp() = Unit
+        }
+
         val legacyScheduleMigration = object : DataMigration<Preferences> {
             override suspend fun shouldMigrate(currentData: Preferences): Boolean {
                 val automatic = currentData[K.placeAuto] == true

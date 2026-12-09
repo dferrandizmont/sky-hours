@@ -675,12 +675,16 @@ class ScreenSemanticsTest {
             moon = MoonPhase.lookAt(Instant.parse("2026-12-04T22:00:00Z")),
             moonOpacity = 1f, moonX = 0.5f, moonY = 0.3f,
         )
-        val todayPreview = SkyTilePreview(today, DatedTime(sky.minutes, LocalDate.of(2026, 12, 5)))
+        val todayPreview = SkyTilePreview(today, DatedTime(sky.minutes, LocalDate.of(2026, 12, 5)),
+            instant = Instant.parse("2026-12-04T22:00:00Z"))
         val preview = mutableStateOf<SkyTilePreview?>(todayPreview)
+        val currentSettings = mutableStateOf(settings)
         val message = AtomicReference<String>()
-        show { vm -> SkyDetailBody(vm, sky, settings, sky.minutes, { message.set(it.message) }, preview = preview.value) }
+        show { vm ->
+            SkyDetailBody(vm, sky, currentSettings.value, sky.minutes, { message.set(it.message) }, preview = preview.value)
+        }
 
-        fun savePng(name: String): Bitmap {
+        fun savePng(name: String, whilePickerIsOpen: () -> Unit = {}): Bitmap {
             message.set(null)
             val uri = Uri.parse("content://es.skyhours.test/$name.png")
             val output = ByteArrayOutputStream()
@@ -689,6 +693,7 @@ class ScreenSemanticsTest {
             val document = shadowOf(rule.activity).nextStartedActivityForResult
             assertEquals(Intent.ACTION_CREATE_DOCUMENT, document.intent.action)
             assertEquals("image/png", document.intent.type)
+            whilePickerIsOpen()
             rule.runOnIdle {
                 rule.activity.activityResultRegistry.dispatchResult(document.requestCode, Activity.RESULT_OK, Intent().setData(uri))
             }
@@ -706,6 +711,19 @@ class ScreenSemanticsTest {
         val expectedStill = render(generic)
         assertFalse(expectedToday.sameAs(expectedStill))
         assertTrue("The document contains the tile's sky", savePng("today").sameAs(expectedToday))
+        val tomorrowTime = checkNotNull(todayPreview.instant).plusSeconds(86_400)
+        val tomorrow = today.copy(moon = MoonPhase.lookAt(tomorrowTime), moonX = 0.25f)
+        val openedToday = savePng("across-midnight") {
+            rule.runOnIdle {
+                preview.value = SkyTilePreview(tomorrow, DatedTime(sky.minutes, LocalDate.of(2026, 12, 6)),
+                    instant = tomorrowTime)
+                currentSettings.value = settings.copy(grain = true, oledNight = true)
+            }
+            rule.waitForIdle()
+        }
+        assertTrue("The document uses the preview and options captured when opening the picker",
+            openedToday.sameAs(expectedToday))
+        rule.runOnIdle { currentSettings.value = settings }
         rule.runOnIdle { preview.value = null }
         assertTrue("A missing preview saves the generic sky", savePng("no-preview").sameAs(expectedStill))
         rule.runOnIdle { preview.value = SkyTilePreview(generic, time = null) }

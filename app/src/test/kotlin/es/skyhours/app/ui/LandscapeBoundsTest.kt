@@ -8,11 +8,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -23,8 +26,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -162,5 +169,41 @@ class LandscapeBoundsTest {
             "portrait tablet must keep the single column",
             rule.onNodeWithText(rule.activity.getString(R.string.detail_pin)).getBoundsInRoot().width > 450.dp,
         )
+    }
+
+    @Test @Config(qualifiers = "w800dp-h1100dp-port-xhdpi")
+    fun settingsOnAn800DpPortraitTabletHaveOneColumn() {
+        start { SettingsScreen(it) {} }
+        rule.onAllNodes(hasScrollAction()).assertCountEquals(1)
+        rule.onNodeWithText(rule.activity.getString(R.string.settings_sun_moon)).assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "+en-rUS")
+    fun englishSettingsReachTheBottomOfBothLandscapeColumnsAtLargeFontSize() = checkLandscapeSettings()
+
+    @Test @Config(qualifiers = "+es-rES")
+    fun spanishSettingsReachTheBottomOfBothLandscapeColumnsAtLargeFontSize() = checkLandscapeSettings()
+
+    private fun checkLandscapeSettings() {
+        start { vm ->
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.3f)) {
+                SettingsScreen(vm) {}
+            }
+        }
+        val columns = rule.onAllNodes(hasScrollAction())
+        columns.assertCountEquals(2)
+        for ((column, control) in listOf(
+            0 to R.string.settings_unlock_fade,
+            1 to R.string.settings_license_link,
+        )) {
+            val label = rule.activity.getString(control)
+            columns[column].performScrollToNode(hasText(label))
+            val bounds = rule.onNodeWithText(label).performScrollTo().assertIsDisplayed().getBoundsInRoot()
+            val columnBounds = columns[column].getBoundsInRoot()
+            assertTrue("$label is clipped by $columnBounds: $bounds",
+                bounds.top >= columnBounds.top && bounds.bottom <= columnBounds.bottom &&
+                    bounds.left >= columnBounds.left && bounds.right <= columnBounds.right)
+        }
     }
 }
