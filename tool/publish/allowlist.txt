@@ -1,4 +1,5 @@
 # Exact paths; review additions individually.
+.github/workflows/ci.yml
 .gitattributes
 .gitignore
 CHANGELOG.md
