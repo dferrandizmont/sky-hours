@@ -9,7 +9,7 @@
 [![Code: GPL-3.0](https://img.shields.io/badge/Code-GPL--3.0-A63D55)](LICENSE)
 [![Version](https://img.shields.io/github/v/release/dferrandizmont/sky-hours?include_prereleases&label=version&color=A63D55)](https://github.com/dferrandizmont/sky-hours/releases)
 [![Downloads](https://img.shields.io/github/downloads/dferrandizmont/sky-hours/total?label=downloads&color=A63D55)](https://github.com/dferrandizmont/sky-hours/releases)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-Buy_me_a_coffee-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/danielmfdev)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy_me_a_coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/danielmf.dev)
 
 Sky Hours is a live wallpaper for Android that paints the sky for each hour: ten gradient skies, from dawn to midnight, blend into one another as the sun crosses your screen from one side to the other and the moon rises and sets. Sunrise and nightfall reach your phone in step with the real sun in the city you choose.
 

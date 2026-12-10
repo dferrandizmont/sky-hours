@@ -9,7 +9,7 @@
 [![Código: GPL-3.0](https://img.shields.io/badge/C%C3%B3digo-GPL--3.0-A63D55)](LICENSE)
 [![Versión](https://img.shields.io/github/v/release/dferrandizmont/sky-hours?include_prereleases&label=versi%C3%B3n&color=A63D55)](https://github.com/dferrandizmont/sky-hours/releases)
 [![Descargas](https://img.shields.io/github/downloads/dferrandizmont/sky-hours/total?label=descargas&color=A63D55)](https://github.com/dferrandizmont/sky-hours/releases)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-Inv%C3%ADtame_a_un_caf%C3%A9-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/danielmfdev)
+[![Buy Me a Coffee](https://img.shields.io/badge/Inv%C3%ADtame_a_un_caf%C3%A9-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/danielmf.dev)
 
 Sky Hours es un fondo de pantalla animado para Android que pinta el cielo de cada hora: diez cielos en degradado, del alba a la medianoche, se funden mientras el sol cruza la pantalla de un lado a otro y la luna sale y se pone. Amanece y anochece en tu móvil al ritmo del sol real de la ciudad que elijas.
 
