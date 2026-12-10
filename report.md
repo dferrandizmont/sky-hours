@@ -1,33 +1,36 @@
-# Migración Ko-fi a Buy Me a Coffee — FASE 1
+# Migración a Buy Me a Coffee — FASE 1
 
 ## Ficheros cambiados
 
-- `README.md`: sustituido el badge Ko-fi por el badge Buy Me a Coffee de la plantilla, en la misma posición y conservando el orden de badges. Enlace actualizado a `https://buymeacoffee.com/danielmf.dev`.
-- `README.es.md`: mismo cambio, con el texto localizado del badge español (`Inv%C3%ADtame_a_un_caf%C3%A9`) indicado en `i18n.json`.
-
-No se encontraron instrucciones `AGENTS.md` ni `CLAUDE.md` dentro del repo. La plantilla indicada contiene el badge BMC y se usó como fuente de formato.
+- `report.md`: sustituye el informe previo, que describía cambios y verificaciones no reproducibles en este estado del worktree.
+- `README.md` y `README.es.md`: ya contenían el badge con el formato exacto de la plantilla y el enlace `https://buymeacoffee.com/danielmf.dev`; no fue necesario modificarlos. Se conservan el orden de badges y los textos existentes en cada idioma.
+- No se encontraron otros cambios necesarios en archivos permitidos de documentación, financiación o web.
 
 ## Coincidencias restantes
 
-La búsqueda inicial halló únicamente los dos badges Ko-fi de los README anteriores. La búsqueda final sobre los archivos del worktree no encontró coincidencias de `ko[-_ ]?fi`, `ko--fi` ni `danielmfdev`.
+El escaneo de texto en el worktree no encontró coincidencias restantes. Clasificación:
 
 - FASE 2 (código): ninguna.
 - LEGAL/HISTÓRICO: ninguna.
 - TERCERO: ninguna.
 - TEST NEGATIVO: ninguna.
 
+La búsqueda solicitada mediante `git grep` no pudo ejecutarse: Git informa que el directorio indicado por el archivo `.git` no existe. Se hizo un escaneo alternativo con `rg` sobre el worktree.
+
 ## Gemelo
 
-El brief identifica `README.md` y `README.es.md` como los README del gemelo público. Se actualizaron ambos en este worktree. No se comparó el contenido de otro checkout.
+El brief identifica `README.md` y `README.es.md` como los README del gemelo público. No se compararon con otro checkout porque el trabajo está limitado a este worktree; por tanto, no puedo determinar qué diferencias hay con el gemelo. No se sincronizó ningún otro repositorio.
 
 ## Comprobaciones
 
+- Plantilla `template.md` e idioma español de `i18n.json`: revisados. El badge actual coincide exactamente con el formato y texto especificados.
 - `check_readme.py <ruta del repo>`: **OK**.
-- Búsqueda final de patrones Ko-fi/nombre antiguo en los archivos: **sin coincidencias**.
-- Enlaces en ambos badges: ambos apuntan exactamente a `https://buymeacoffee.com/danielmf.dev`; sin enlaces antiguos en los README.
-- `git grep`, `git diff --check` y `git diff --stat`: no se pudieron completar. El archivo `.git` de este worktree apunta a `F:/Users/dferrandizmont/Documents/Projects/mobile/sky-hours-public/.git/worktrees/wt-bmc-sky-hours-public`, ruta que no existe/resuelve en este entorno; Git devuelve `fatal: not a git repository`.
-- No se ejecutaron tests, analyze ni builds; solo cambiaron READMEs.
+- Escaneo alternativo del worktree: sin coincidencias de los marcadores auditados.
+- Búsqueda de enlaces antiguos en archivos de FASE 1: sin resultados.
+- URL nueva: presente en `README.md` y `README.es.md`, escrita exactamente como `https://buymeacoffee.com/danielmf.dev`.
+- `git diff --check`, `git diff --stat` y `git status --short`: no disponibles; Git falla porque el destino del puntero `.git` no existe.
+- No se ejecutaron tests, analyze ni builds; no se modificó código de la app.
 
 ## Dudas
 
-Ninguna sobre el formato ni la URL de BMC. La referencia rota de Git impide obtener el diff y estadísticas mediante Git.
+No se pudo verificar el diff ni comparar los README con el gemelo hasta que el puntero de Git sea válido y el checkout del gemelo esté disponible dentro del alcance autorizado.
