@@ -210,7 +210,7 @@ class AutoPlaceTest {
             stringPreferencesKey("schedule") to "SUN",
             automatic to true,
             zone to madrid.timezone,
-            stringPreferencesKey("place_name") to madrid.label,
+            stringPreferencesKey("place_name") to madrid.label(java.util.Locale.ENGLISH),
             doublePreferencesKey("lat") to madrid.latitude,
             doublePreferencesKey("lon") to madrid.longitude,
         )

@@ -13,8 +13,8 @@ android {
         applicationId = "es.skyhours.app"
         minSdk = 34
         targetSdk = 37
-        versionCode = 6
-        versionName = "1.2.0"
+        versionCode = 7
+        versionName = "1.2.1"
     }
 
     // The upload key stays outside the repository: `key.properties` in the repo root (ignored by git)
@@ -64,6 +64,11 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.testLogging.events("skipped")
+            // Reference PNGs are generated outside the app; their presence must invalidate a skipped test.
+            it.inputs.files(fileTree("../tools/wallpapers/output") { include("*.png") })
+        }
     }
 
     lint {

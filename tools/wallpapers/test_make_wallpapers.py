@@ -13,6 +13,12 @@ import make_wallpapers as wallpapers
 
 
 class GradientTest(unittest.TestCase):
+    def test_srgb_profile_normalizes_creation_time(self):
+        profile = wallpapers.srgb_profile()
+        self.assertEqual(profile[24:36], bytes.fromhex("07ea000c0004000000000000"))
+        wallpapers.ImageCms.ImageCmsProfile(io.BytesIO(profile))
+        self.assertEqual(profile, wallpapers.srgb_profile())
+
     def test_gradient_rejects_invalid_stop_positions(self):
         colors = ["#000000", "#777777", "#AAAAAA", "#FFFFFF"]
         for stops in ([0, 33, 100], [0, 33, 33, 100], [0, 67, 33, 100],

@@ -13,12 +13,14 @@ app/proguard-rules.pro
 app/src/main/AndroidManifest.xml
 app/src/main/assets/celestial.json
 app/src/main/assets/cities.tsv
+app/src/main/assets/regions.tsv
 app/src/main/assets/sky-hours.json
 app/src/main/kotlin/es/skyhours/app/MainActivity.kt
 app/src/main/kotlin/es/skyhours/app/SkyHoursApp.kt
 app/src/main/kotlin/es/skyhours/app/data/AutoPlace.kt
 app/src/main/kotlin/es/skyhours/app/data/Cities.kt
 app/src/main/kotlin/es/skyhours/app/data/Location.kt
+app/src/main/kotlin/es/skyhours/app/data/SavedCityLookup.kt
 app/src/main/kotlin/es/skyhours/app/data/Settings.kt
 app/src/main/kotlin/es/skyhours/app/sky/ColorMath.kt
 app/src/main/kotlin/es/skyhours/app/sky/MoonPhase.kt
@@ -78,6 +80,7 @@ app/src/test/kotlin/es/skyhours/app/sky/TransitionsTest.kt
 app/src/test/kotlin/es/skyhours/app/ui/AccessibilityShotsTest.kt
 app/src/test/kotlin/es/skyhours/app/ui/LandscapeBoundsTest.kt
 app/src/test/kotlin/es/skyhours/app/ui/LandscapeShotsTest.kt
+app/src/test/kotlin/es/skyhours/app/ui/PreviewActionsTest.kt
 app/src/test/kotlin/es/skyhours/app/ui/ScreenSemanticsTest.kt
 app/src/test/kotlin/es/skyhours/app/ui/ScreenshotsTest.kt
 app/src/test/kotlin/es/skyhours/app/ui/SunSearchTest.kt
@@ -125,6 +128,10 @@ tool/publish/allowlist.txt
 tool/publish/export_public.py
 tool/publish/test_export_public.py
 tools/cities/geonames_to_tsv.py
+tools/cities/changes.txt
+tools/cities/filter_altnames.py
+tools/cities/test_geonames_to_tsv.py
+tools/cities/test_chinese_names.py
 tools/thumbnail/make_thumbnail.py
 tools/wallpapers/.gitignore
 tools/wallpapers/README.md

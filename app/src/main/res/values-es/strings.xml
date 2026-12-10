@@ -23,7 +23,7 @@
     <string name="no_time">Sin hora</string>
     <string name="no_time_today">Sin hora hoy</string>
     <string name="sky_unknown">Cielo desconocido</string>
-    <string name="now">Volver a la hora actual</string>
+    <string name="now">Hora actual</string>
 
     <string name="onboarding_title">El cielo en tu pantalla</string>
     <string name="onboarding_body">A lo largo del día, un cielo da paso a otro hasta completar los diez. Vuelve a mirar dentro de una hora y verás cómo ha cambiado.</string>
@@ -220,7 +220,8 @@
     <string name="settings_lock_animated_hint">Cuando Android pregunte dónde poner el fondo, elige la pantalla de bloqueo o las dos.</string>
     <string name="settings_section_about">Acerca de</string>
     <string name="settings_attribution_title">Datos de ciudades</string>
-    <string name="settings_attribution_body">Los nombres, coordenadas y zonas horarias de las ciudades vienen de GeoNames (geonames.org), con licencia Creative Commons Atribución 4.0 Internacional (CC BY 4.0). Es un extracto adaptado: solo las ciudades de 15.000 habitantes o más, con algunas columnas eliminadas y las coordenadas redondeadas a tres decimales.</string>
+    <string name="app_text_language">es</string>
+    <string name="settings_attribution_body">Los nombres de ciudades y regiones, incluidas las traducciones al inglés y al español, así como las coordenadas y las zonas horarias de las ciudades, proceden de GeoNames (geonames.org), con licencia Creative Commons Atribución 4.0 Internacional (CC BY 4.0). Este extracto adaptado usa columnas seleccionadas del conjunto cities15000 y redondea las coordenadas a tres decimales.</string>
     <string name="settings_attribution_link">Abrir geonames.org</string>
     <string name="settings_license_link">Ver la licencia CC BY 4.0</string>
     <string name="settings_version">Versión %1$s</string>

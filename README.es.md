@@ -93,7 +93,7 @@ Sky Hours no tiene permiso de internet y no envía datos fuera del dispositivo. 
 
 ## Novedades
 
-Versión 1.2.0 (diciembre de 2026): estrellas fugaces cualquier noche, con su propio interruptor y ráfagas la noche del máximo de una lluvia. Nubes finas con el color de cada hora, que se mueven con Cielo vivo. De día, la luna pálida cuando está fuera. Ajustes más ordenado en tres grupos, en dos columnas en horizontal. El cielo deja de moverse si quitas las animaciones del móvil, y solo se redibuja cuando algo se mueve, así que gasta menos batería. Consulta [CHANGELOG.md](CHANGELOG.md) o las [versiones](https://github.com/dferrandizmont/sky-hours/releases).
+Versión 1.2.1 (diciembre de 2026): ciudades con su nombre en tu idioma y un buscador que las encuentra por su nombre en inglés, en español o local y muestra la región. La 1.2.0 trajo estrellas fugaces cualquier noche, con su propio interruptor y ráfagas la noche del máximo de una lluvia. Nubes finas con el color de cada hora, que se mueven con Cielo vivo. De día, la luna pálida cuando está fuera. Ajustes más ordenado en tres grupos, en dos columnas en horizontal. El cielo deja de moverse si quitas las animaciones del móvil, y solo se redibuja cuando algo se mueve, así que gasta menos batería. Consulta [CHANGELOG.md](CHANGELOG.md) o las [versiones](https://github.com/dferrandizmont/sky-hours/releases).
 
 ## Contribuir
 

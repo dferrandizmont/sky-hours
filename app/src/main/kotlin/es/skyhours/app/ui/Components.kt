@@ -53,15 +53,14 @@ data class Notice(
 /** "Using Madrid · Change": where the sun is taken from (deduced from the time zone, or chosen); one tap to pick another. */
 @Composable
 fun AutoPlaceLine(placeName: String, onChange: () -> Unit, modifier: Modifier = Modifier, auto: Boolean = true) {
-    val short = placeName.substringBefore(", ")
-    val description = stringResource(if (auto) R.string.place_auto_using_cd else R.string.place_using_cd, short)
+    val description = stringResource(if (auto) R.string.place_auto_using_cd else R.string.place_using_cd, placeName)
     TextButton(
         onClick = onChange,
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
         modifier = modifier.semantics { contentDescription = description },
     ) {
         val label = if (auto) R.string.place_auto_using else R.string.place_using
-        Text(stringResource(label, short), style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(label, placeName), style = MaterialTheme.typography.labelLarge)
     }
 }
 

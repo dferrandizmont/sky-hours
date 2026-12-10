@@ -10,6 +10,13 @@ spec.loader.exec_module(exporter)
 
 
 class ExportTests(unittest.TestCase):
+    def test_tracked_app_and_tools_files_are_accounted_for(self):
+        allowed = {line.strip() for line in exporter.ALLOWLIST.read_text(encoding='utf-8').splitlines()
+                   if line.strip() and not line.lstrip().startswith('#')}
+        excluded = set()  # Exact paths intentionally kept private belong here.
+        tracked = set(exporter.git('ls-files', '-z', '--', 'app/', 'tools/').decode().rstrip('\0').split('\0'))
+        self.assertEqual([], sorted(tracked - allowed - excluded))
+
     def test_scanner_rejects_personal_and_secrets(self):
         for data in (b'C:/' + b'Users/name/a', b'C:' + bytes([92]) + b'Users' + bytes([92]) + b'name', b'F:/' + b'Users/name', b'/Users/df' + b'err/x', b'dferrandizmont' + b'@example', b'~/.age' + b'nts/design', b'D:/cla' + b'ves/k.jks', b'-----BEGIN ' + b'PRIVATE KEY-----'):
             with self.subTest(data=data), self.assertRaises(ValueError):

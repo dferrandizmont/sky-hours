@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 — 2026-12-10
+
+- Las ciudades salen con su nombre en tu idioma (en español, París, Londres, Múnich o Nueva York). Las de España conservan su nombre oficial (Terrassa, A Coruña).
+- El buscador encuentra las ciudades por su nombre en inglés, en español o en el idioma local, y muestra la región para distinguir las que se llaman igual (Valencia, Carabobo, Venezuela).
+- En Inicio, al mover la hora de la vista previa, el botón «Hora actual» aparece en la misma fila que «Ver un día completo», sin saltar de línea ni mover la pantalla.
+
 ## 1.2.0 — 2026-12-09
 
 - Estrellas fugaces cualquier noche, con su propio interruptor en Ajustes: cruza una de vez en cuando y, la noche del máximo de una lluvia de estrellas, pueden verse hasta tres seguidas. Dependen de Estrellas.

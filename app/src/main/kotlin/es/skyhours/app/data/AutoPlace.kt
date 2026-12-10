@@ -56,17 +56,13 @@ object AutoPlace {
         var best: City? = null
         open().bufferedReader(Charsets.UTF_8).useLines { lines ->
             for (line in lines) {
-                if (line.isEmpty() || line[0] == '#') continue
-                val f = line.split('\t')
-                if (f.size < 8) continue
+                val f = cityFields(line) ?: continue
                 val tz = f[6]
                 val match = tz == zoneId || memo.getOrPut(tz) { canonical(tz) == wanted }
                 if (!match) continue
                 val pop = f[7].toIntOrNull() ?: 0
                 if (best == null || pop > best!!.population) {
-                    val lat = f[4].toDoubleOrNull() ?: continue
-                    val lon = f[5].toDoubleOrNull() ?: continue
-                    best = City(f[0], f[1].ifEmpty { f[0] }, f[2], f[3], lat, lon, tz, pop)
+                    best = parseCity(f) ?: continue
                 }
             }
         }

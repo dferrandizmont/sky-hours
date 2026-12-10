@@ -2,17 +2,24 @@ package es.skyhours.app.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import es.skyhours.app.R
+import es.skyhours.app.SkyHoursApp
 import es.skyhours.app.data.AppSettings
+import es.skyhours.app.data.SavedPlace
 import es.skyhours.app.data.localizeCityLabel
 import es.skyhours.app.sky.MoonPhase
 import es.skyhours.app.sky.Sky
 import es.skyhours.app.sky.SkyEvents
 import java.time.LocalDate
 import java.time.ZonedDateTime
+import java.util.Locale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @StringRes
 private fun nameRes(id: String): Int? = when (id) {
@@ -33,12 +40,37 @@ private fun nameRes(id: String): Int? = when (id) {
 @Composable
 fun skyName(sky: Sky): String = nameRes(sky.id)?.let { stringResource(it) } ?: sky.name
 
+/** Android resolves this resource with the same locale fallback as the surrounding text. */
+@Composable
+internal fun appTextLocale(): Locale = Locale.forLanguageTag(stringResource(R.string.app_text_language))
+
 /** Localizes the chosen place using the app's current language. */
 @Composable
-fun placeLabel(s: AppSettings): String? = when (val label = s.placeName) {
-    null -> null
-    AppSettings.PLACE_MINE -> stringResource(R.string.sun_place_mine)
-    else -> localizeCityLabel(label, LocalConfiguration.current.locales[0])
+fun placeLabel(s: AppSettings, cityOnly: Boolean = false): String? {
+    val label = s.placeName ?: return null
+    if (label == AppSettings.PLACE_MINE) return stringResource(R.string.sun_place_mine)
+    if (!label.startsWith("@city:")) return if (cityOnly) label.substringBeforeLast(", ") else label
+    val locale = appTextLocale()
+    val lat = s.latitude
+    val lon = s.longitude
+    val city = if (lat != null && lon != null) {
+        val lookup = (LocalContext.current.applicationContext as SkyHoursApp).savedCities
+        val place = SavedPlace(label, lat, lon)
+        key(lookup, place) {
+            val cached = lookup.cached(place)
+            val state = produceState((cached != null) to cached) {
+                val timer = launch { delay(250); value = true to value.second }
+                val resolved = lookup.resolve(place)
+                timer.cancel()
+                value = true to resolved
+            }.value
+            if (!state.first) return null
+            state.second
+        }
+    } else {
+        null
+    }
+    return localizeCityLabel(label, locale, city, cityOnly)
 }
 
 /** Localised line for the next event, using the device's clock format for eclipse maximum. */

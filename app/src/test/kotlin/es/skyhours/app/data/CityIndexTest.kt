@@ -1,13 +1,21 @@
 package es.skyhours.app.data
 
 import java.io.File
+import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CityIndexTest {
+    private val es = Locale.forLanguageTag("es")
+    private val en = Locale.ENGLISH
+    private fun sampleCities() = javaClass.getResourceAsStream("/cities_sample.tsv")!!
+
     private val sample: CityIndex by lazy {
-        CityIndex.parse(javaClass.getResourceAsStream("/cities_sample.tsv")!!)
+        CityIndex.parse(sampleCities(),
+            "ES.60\tValencia\nVE.07\tCarabobo\nFR.11\tÎle-de-France\n".byteInputStream())
     }
 
     private fun names(q: String, index: CityIndex = sample) = index.search(q).map { it.name }
@@ -32,6 +40,79 @@ class CityIndexTest {
         assertEquals("Madrid, Spain", localizeCityLabel(encoded, java.util.Locale.US))
         assertEquals("Madrid, España", localizeCityLabel(encoded, java.util.Locale.forLanguageTag("es-ES")))
         assertEquals("Madrid, España", localizeCityLabel("Madrid, España", java.util.Locale.US))
+    }
+
+    @Test fun translatedNamesSearchAndSavedLabels() {
+        val paris = sample.search("parís").first()
+        assertEquals("Paris", paris.name)
+        assertEquals("París", paris.displayName(es))
+        assertEquals("Paris", paris.displayName(en))
+        assertEquals(paris, sample.search("PARIS").first())
+        assertEquals("London", sample.search("londres").first().name)
+        val munich = sample.search("munich").first()
+        assertEquals("Múnich", munich.displayName(es))
+        assertEquals("Munich", munich.displayName(en))
+        assertEquals(munich, sample.search("múnich").first())
+        val newYork = sample.search("nueva york").first()
+        assertEquals("New York City", newYork.name)
+        assertEquals("New York", newYork.displayName(en))
+        assertEquals("Nueva York", newYork.displayName(es))
+        val oldLabel = "@city:FR:Paris"
+        assertEquals(oldLabel, paris.storageLabel)
+        val restored = findSavedCity(SavedPlace(oldLabel, paris.latitude, paris.longitude), ::sampleCities)
+        assertEquals("París, Francia", localizeCityLabel(oldLabel, es, restored))
+        assertEquals("Paris, France", localizeCityLabel(oldLabel, en, restored))
+        assertEquals("París, Francia", paris.label(es))
+        assertNull(findSavedCity(SavedPlace(oldLabel, 0.0, 0.0), ::sampleCities))
+    }
+
+    @Test fun savedLookupPrefersTheClosestSameNameInTheSavedCountry() {
+        val cities = """
+            York		GB	ENG	50.080	-1.000	Europe/London	40
+            York		US	NY	50.000	-1.000	America/New_York	30
+            New York		GB	ENG	50.000	-1.000	Europe/London	20
+            York		GB	WLS	50.030	-1.000	Europe/London	10		York Nuevo
+        """.trimIndent()
+        val place = SavedPlace("@city:GB:York", 50.0, -1.0)
+        val found = findSavedCity(place) { cities.byteInputStream() }
+        assertEquals(50.030, found!!.latitude, 0.0)
+        assertEquals("York Nuevo, Reino Unido", localizeCityLabel(place.label, es, found))
+        assertNull(findSavedCity(place.copy(latitude = 49.9)) { cities.byteInputStream() })
+    }
+
+    @Test fun savedLookupHandlesARenameAndLegacyTimeZones() {
+        val cities = """
+            Kyiv		UA	12	50.450	30.523	Europe/Kyiv	30		Kiev
+            Kiev		RU	01	50.451	30.524	Europe/Moscow	20
+        """.trimIndent()
+        val place = SavedPlace("@city:UA:Kiev", 50.451, 30.524)
+        val found = findSavedCity(place) { cities.byteInputStream() }
+        assertEquals("Kyiv, Ukraine", localizeCityLabel(place.label, en, found))
+        assertEquals("Kiev, Ucrania", localizeCityLabel(place.label, es, found))
+        assertEquals("Europe/Kyiv", found!!.timezone)
+        assertNull(findSavedCity(place.copy(latitude = 50.475)) { cities.byteInputStream() })
+        assertEquals("Europe/Kyiv", findSavedCity(SavedPlace("Kyiv, Ukraine", 50.450, 30.523)) {
+            cities.byteInputStream()
+        }?.timezone)
+        assertNull(findSavedCity(SavedPlace("Saved coordinates", 50.449, 30.523)) { cities.byteInputStream() })
+    }
+
+    @Test fun savedLookupUsesExactCoordinatesAsLastFallbackAndScalesLongitude() {
+        val cities = """
+            Other		US	01	70.000	10.000	America/New_York	50
+            Renamed		GB	01	70.000	10.050	Europe/London	40
+        """.trimIndent()
+        val place = SavedPlace("@city:GB:Old", 70.0, 10.0)
+        assertEquals("Renamed", findSavedCity(place) { cities.byteInputStream() }?.name)
+        assertEquals("Other", findSavedCity(place.copy(label = "@city:FR:Old")) { cities.byteInputStream() }?.name)
+        assertNull(findSavedCity(place.copy(label = "@city:FR:Old", latitude = 70.001)) { cities.byteInputStream() })
+    }
+
+    @Test fun regionsDistinguishCities() {
+        val cities = sample.search("valencia")
+        assertEquals("Valencia, España", cities.first { it.countryCode == "ES" }.regionAndCountry(java.util.Locale.forLanguageTag("es")))
+        assertEquals("Carabobo, Venezuela", cities.first { it.countryCode == "VE" }.regionAndCountry(java.util.Locale.forLanguageTag("es")))
+        assertEquals("Inglaterra", sample.search("london").first().regionName(java.util.Locale.forLanguageTag("es")))
     }
 
     @Test fun everyWordMustStartAWordOfTheCity() {
@@ -67,12 +148,32 @@ class CityIndexTest {
         assertEquals("Castelló de la Plana", names("castelló").first())
     }
 
+    @Test fun eightColumnCitiesAndMissingOrInvalidRegionsKeepTheUsFallback() {
+        val cities = "Springfield\t\tUS\tIL\t39.802\t-89.644\tAmerica/Chicago\t112000\n" +
+            "Chicago\t\tUS\tIL\t41.850\t-87.650\tAmerica/Chicago\t2650000\n"
+        val regions = "\n  # comment\tShould be ignored\nUS.IL\t \n\tUnknown\nUS.IL\tIllinois\t\t\textra\n"
+        for (stream in listOf(null, regions.byteInputStream())) {
+            val index = CityIndex.parse(cities.byteInputStream(), stream)
+            val springfield = index.search("springfield").single()
+            val chicago = index.search("chicago").single()
+            assertEquals("Springfield", springfield.displayName(es))
+            assertEquals("Illinois, Estados Unidos", springfield.regionAndCountry(es))
+            assertSame(springfield.countryCode, chicago.countryCode)
+            assertSame(springfield.admin1, chicago.admin1)
+            assertSame(springfield.timezone, chicago.timezone)
+        }
+    }
+
     @Test fun realBaseLoadsFastAndSearches() {
         val file = File("src/main/assets/cities.tsv")
+        val regions = File("src/main/assets/regions.tsv")
         assertTrue("cities.tsv missing", file.isFile)
+        assertTrue("regions.tsv missing", regions.isFile)
         assertTrue("file is ${file.length()} bytes", file.length() < 2_100_000)
         val t0 = System.nanoTime()
-        val index = file.inputStream().use { CityIndex.parse(it) }
+        val index = file.inputStream().use { cities ->
+            regions.inputStream().use { CityIndex.parse(cities, it) }
+        }
         val loadMs = (System.nanoTime() - t0) / 1e6
         assertTrue("only ${index.size} cities", index.size > 30_000)
         val t1 = System.nanoTime()
@@ -81,9 +182,24 @@ class CityIndexTest {
         println("cities.tsv: ${file.length() / 1000} kB, ${index.size} cities, load $loadMs ms, search $searchMs ms")
         assertTrue("load $loadMs ms", loadMs < 3000)
         assertTrue("search $searchMs ms", searchMs < 60)
-        val top = index.search("valencia").map { it.label }
-        assertTrue(top.any { it.startsWith("Valencia") })
         assertEquals("Madrid", index.search("madrid").first().name)
+        assertEquals("A Coruña", index.search("a coruna").first().displayName(es))
+        assertEquals("París", index.search("paris").first().displayName(es))
+        assertEquals("Múnich", index.search("munich").first().displayName(es))
+        assertEquals("Andalucía, España", index.search("malaga").first().regionAndCountry(es))
+        assertEquals("Cataluña, España", index.search("barcelona").first().regionAndCountry(es))
+        assertEquals("Inglaterra, Reino Unido", index.search("londres").first().regionAndCountry(es))
+        assertEquals("Lombardía, Italia", index.search("milan").first().regionAndCountry(es))
+        val valencias = index.search("valencia")
+        assertEquals("Valencia, España", valencias.first { it.countryCode == "ES" }.regionAndCountry(es))
+        assertEquals("Carabobo, Venezuela", valencias.first { it.countryCode == "VE" }.regionAndCountry(es))
+        val springfields = index.search("springfield")
+        assertEquals("Illinois, United States", springfields.first { it.admin1 == "IL" }.regionAndCountry(en))
+        assertEquals("Massachusetts, United States", springfields.first { it.admin1 == "MA" }.regionAndCountry(en))
+        val guadeloupe = index.search("pointe a pitre").first()
+        assertEquals("Guadeloupe", guadeloupe.regionAndCountry(en))
+        assertEquals("Guadalupe", guadeloupe.regionAndCountry(es))
+        assertTrue(index.search("frankenstein").none { it.name == "Ząbkowice Śląskie" })
     }
 
     @Test fun customMinutesRoundTrip() {

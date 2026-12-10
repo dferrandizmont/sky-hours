@@ -193,7 +193,7 @@ class ScreenshotsTest {
     }
 
     @Test fun citySearchFindsAnAccentedCity() {
-        val vm = open { SunScreen(it) {} }
+        val vm = open { SunScreen(it, chooseCity = true) {} }
         await(60_000) { vm.cities.value != null }
         val hits = vm.cities.value!!.search("malaga")
         assertTrue(hits.first().name.startsWith("M"))

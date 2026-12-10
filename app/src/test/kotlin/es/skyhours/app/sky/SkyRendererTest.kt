@@ -161,9 +161,11 @@ class SkyRendererTest {
     /** The ten skies, rendered at the Pixel 10 Pro size, against the PNGs of tools/wallpapers. */
     @Test fun matchesTheGeneratorPngs() {
         val dir = File("../tools/wallpapers/output") // python tools/wallpapers/make_wallpapers.py
+        if (!dir.isDirectory) println("Skipping PNG comparison: reference PNGs not on this machine ($dir)")
         assumeTrue("reference PNGs not on this machine", dir.isDirectory)
         val w = 1280
         val h = 2856
+        val failures = mutableListOf<String>()
         for (sky in palette.skies) {
             val name = "%02d-%s-%s.png".format(sky.order, sky.time().replace(":", ""), sky.name.lowercase().replace(" ", "-"))
             val ref = ImageIO.read(File(dir, name))
@@ -190,9 +192,10 @@ class SkyRendererTest {
             // Worst band of 100 rows (sun/moon are the likely culprits).
             for (y in 0 until h - 100 step 50) worstRegion = maxOf(worstRegion, rowDiff.slice(y until y + 100).average())
             println("png[$name]: mean abs diff = ${"%.2f".format(mean)} levels, signed = ${"%.2f".format(signed / (w.toDouble() * h))}, worst 100-row band = ${"%.2f".format(worstRegion)}")
-            assertTrue("$name mean diff $mean", mean < 2.0)
-            assertTrue("$name worst band $worstRegion", worstRegion < 3.5)
+            if (!(mean < 2.0)) failures += "$name mean diff $mean"
+            if (!(worstRegion < 3.5)) failures += "$name worst band $worstRegion"
         }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
     private fun Sky.time() = formatMinutes(minutes)

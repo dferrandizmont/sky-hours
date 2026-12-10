@@ -93,7 +93,7 @@ Sky Hours has no internet permission and does not send data off your device. App
 
 ## What's new
 
-Version 1.2.0 (December 2026): shooting stars on any night, with their own switch and bursts on a meteor shower's peak night. Thin clouds in each hour's color that drift with Living sky. A pale moon by day when it's up. Tidier Settings in three groups, two columns in landscape. The sky stops moving when you remove animations on your phone, and it only redraws when something moves, so it uses less battery. See [CHANGELOG.md](CHANGELOG.md) or the [releases](https://github.com/dferrandizmont/sky-hours/releases).
+Version 1.2.1 (December 2026): city names in your language, and search that finds them by English, Spanish or local name and shows the region. Version 1.2.0 brought shooting stars on any night, with their own switch and bursts on a meteor shower's peak night. Thin clouds in each hour's color that drift with Living sky. A pale moon by day when it's up. Tidier Settings in three groups, two columns in landscape. The sky stops moving when you remove animations on your phone, and it only redraws when something moves, so it uses less battery. See [CHANGELOG.md](CHANGELOG.md) or the [releases](https://github.com/dferrandizmont/sky-hours/releases).
 
 ## Contributing
 

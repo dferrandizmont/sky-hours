@@ -392,7 +392,9 @@ class SkySettingsUiTest {
         await(90_000) { vm.cities.value != null }
         search.performTextInput("Malaga")
         rule.onNodeWithTag(CITY_RESULTS_TAG).assertIsDisplayed()
-        rule.onNode(hasText("Málaga").and(hasText("Spain"))).performClick()
+        val malaga = hasText("Málaga").and(hasText("Andalusia, Spain"))
+        await { rule.onAllNodes(malaga).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(malaga).performClick()
         await { saved().placeName == "@city:ES:Málaga" }
         val chosen = saved()
         assertTrue(chosen.hasPlace)
@@ -726,10 +728,12 @@ class SkySettingsUiTest {
             configure()
             lateinit var vm: SkyViewModel
             show { vm = it; SunScreen(it) {} }
-            await(90_000) { vm.cities.value != null }
             rule.onNodeWithText(str(R.string.sun_search_hint)).performClick()
+            await(90_000) { vm.cities.value != null }
             rule.onNode(hasSetTextAction()).performTextInput("Honolulu")
-            rule.onNode(hasText("Honolulu").and(hasText("Hawaii, United States"))).performClick()
+            val honoluluResult = hasText("Honolulu").and(hasText("Hawaii, United States"))
+            await { rule.onAllNodes(honoluluResult).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNode(honoluluResult).performClick()
             await { saved().placeName == "@city:US:Honolulu" }
             rule.onNodeWithText("Honolulu, United States").assertIsDisplayed()
 

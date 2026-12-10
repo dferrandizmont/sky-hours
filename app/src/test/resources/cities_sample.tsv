@@ -1,67 +1,69 @@
-Madrid		ES	29	40.416	-3.703	Europe/Madrid	3255944
-Barcelona		ES	56	41.389	2.159	Europe/Madrid	1686208
-Valencia		ES	60	39.474	-0.380	Europe/Madrid	824340
-Sevilla		ES	51	37.383	-5.973	Europe/Madrid	686741
-Zaragoza		ES	52	41.656	-0.877	Europe/Madrid	686986
-Málaga	Malaga	ES	51	36.720	-4.420	Europe/Madrid	592346
-Murcia		ES	31	37.987	-1.130	Europe/Madrid	471982
-Palma		ES	07	39.569	2.650	Europe/Madrid	438234
-Las Palmas de Gran Canaria		ES	53	28.102	-15.416	Atlantic/Canary	383516
-Bilbao		ES	59	43.263	-2.925	Europe/Madrid	347342
-Alicante		ES	60	38.345	-0.481	Europe/Madrid	348901
-Córdoba	Cordoba	ES	51	37.892	-4.773	Europe/Madrid	325708
-Valladolid		ES	55	41.655	-4.724	Europe/Madrid	300618
-A Coruña	A Coruna	ES	58	43.371	-8.396	Europe/Madrid	250438
-Granada		ES	51	37.188	-3.607	Europe/Madrid	233532
-Oviedo		ES	34	43.360	-5.845	Europe/Madrid	220027
-Santa Cruz de Tenerife		ES	53	28.468	-16.255	Atlantic/Canary	211359
-Pamplona		ES	32	42.817	-1.643	Europe/Madrid	208243
-Almería	Almeria	ES	51	36.838	-2.460	Europe/Madrid	196851
-Burgos		ES	55	42.341	-3.702	Europe/Madrid	176418
-Albacete		ES	54	38.994	-1.856	Europe/Madrid	173050
-Santander		ES	39	43.466	-3.805	Europe/Madrid	173635
-Logroño	Logrono	ES	27	42.466	-2.451	Europe/Madrid	151164
-Badajoz		ES	57	38.878	-6.971	Europe/Madrid	150530
-Salamanca		ES	29	40.430	-3.680	Europe/Madrid	147707
-Huelva		ES	51	37.266	-6.940	Europe/Madrid	144258
-Lleida		ES	56	41.617	0.622	Europe/Madrid	140797
-Tarragona		ES	56	41.119	1.245	Europe/Madrid	141542
-León	Leon	ES	55	42.600	-5.570	Europe/Madrid	124772
-Jaén	Jaen	ES	51	37.769	-3.790	Europe/Madrid	113457
-Ourense		ES	58	42.337	-7.864	Europe/Madrid	105233
-Girona		ES	56	41.983	2.825	Europe/Madrid	100266
-Lugo		ES	58	43.010	-7.556	Europe/Madrid	98025
-Cáceres	Caceres	ES	57	39.476	-6.372	Europe/Madrid	96068
-Guadalajara		ES	54	40.629	-3.162	Europe/Madrid	93470
-Toledo		ES	54	39.858	-4.023	Europe/Madrid	86526
-Pontevedra		ES	58	42.431	-8.644	Europe/Madrid	82802
-Palencia		ES	55	42.010	-4.524	Europe/Madrid	78629
-Ciudad Real		ES	54	38.986	-3.929	Europe/Madrid	74743
-Zamora		ES	55	41.506	-5.745	Europe/Madrid	61827
-Ávila	Avila	ES	55	40.657	-4.700	Europe/Madrid	57657
-Cuenca		ES	54	40.067	-2.133	Europe/Madrid	54898
-Huesca		ES	52	42.136	-0.409	Europe/Madrid	53956
-Segovia		ES	55	40.948	-4.118	Europe/Madrid	51683
-Soria		ES	55	41.764	-2.469	Europe/Madrid	39112
-Teruel		ES	52	40.346	-1.106	Europe/Madrid	36240
-Castelló de la Plana	Castello de la Plana	ES	60	39.986	-0.049	Europe/Madrid	183711
-Tokyo		JP	40	35.690	139.692	Asia/Tokyo	9733276
-London		GB	ENG	51.509	-0.126	Europe/London	8961989
-New York City		US	NY	40.714	-74.006	America/New_York	8804190
-Paris		FR	11	48.853	2.349	Europe/Paris	2138551
-Mexico City		MX	09	19.428	-99.128	America/Mexico_City	12294193
-São Paulo	Sao Paulo	BR	27	-23.547	-46.636	America/Sao_Paulo	12400232
-Buenos Aires		AR	07	-34.613	-58.377	America/Argentina/Buenos_Aires	2891082
-Sydney		AU	02	-33.868	151.207	Australia/Sydney	5638830
-Cairo		EG	11	30.063	31.250	Africa/Cairo	9606916
-Mumbai		IN	16	19.073	72.883	Asia/Kolkata	12691836
-Tromsø	Tromso	NO	18	69.649	18.955	Europe/Oslo	41915
-Reykjavík	Reykjavik	IS	39	64.135	-21.895	Atlantic/Reykjavik	118918
-Quito		EC	18	-0.230	-78.525	America/Guayaquil	2781641
-Auckland		NZ	E7	-36.849	174.763	Pacific/Auckland	1547200
-Los Angeles		US	CA	34.052	-118.244	America/Los_Angeles	3820914
-Moscow		RU	48	55.752	37.618	Europe/Moscow	10381222
-Lagos		NG	05	6.454	3.395	Africa/Lagos	15388000
-Istanbul		TR	34	41.014	28.950	Europe/Istanbul	15701602
-Beijing		CN	22	39.907	116.397	Asia/Shanghai	18960744
-Honolulu		US	HI	21.307	-157.858	Pacific/Honolulu	350964
+Madrid		ES	29	40.416	-3.703	Europe/Madrid	3255944		
+Barcelona		ES	56	41.389	2.159	Europe/Madrid	1686208		
+Valencia		ES	60	39.474	-0.380	Europe/Madrid	824340		
+Sevilla		ES	51	37.383	-5.973	Europe/Madrid	686741	Seville	
+Zaragoza		ES	52	41.656	-0.877	Europe/Madrid	686986		
+Málaga	Malaga	ES	51	36.720	-4.420	Europe/Madrid	592346		
+Murcia		ES	31	37.987	-1.130	Europe/Madrid	471982		
+Palma		ES	07	39.569	2.650	Europe/Madrid	438234		Palma de Mallorca
+Las Palmas de Gran Canaria		ES	53	28.102	-15.416	Atlantic/Canary	383516		
+Bilbao		ES	59	43.263	-2.925	Europe/Madrid	347342		
+Alicante		ES	60	38.345	-0.481	Europe/Madrid	348901		
+Córdoba	Cordoba	ES	51	37.892	-4.773	Europe/Madrid	325708		
+Valladolid		ES	55	41.655	-4.724	Europe/Madrid	300618		
+A Coruña	A Coruna	ES	58	43.371	-8.396	Europe/Madrid	250438		
+Granada		ES	51	37.188	-3.607	Europe/Madrid	233532		
+Oviedo		ES	34	43.360	-5.845	Europe/Madrid	220027		
+Santa Cruz de Tenerife		ES	53	28.468	-16.255	Atlantic/Canary	211359		
+Pamplona		ES	32	42.817	-1.643	Europe/Madrid	208243		
+Almería	Almeria	ES	51	36.838	-2.460	Europe/Madrid	196851		
+Burgos		ES	55	42.341	-3.702	Europe/Madrid	176418		
+Albacete		ES	54	38.994	-1.856	Europe/Madrid	173050		
+Santander		ES	39	43.466	-3.805	Europe/Madrid	173635		
+Logroño	Logrono	ES	27	42.466	-2.451	Europe/Madrid	151164		
+Badajoz		ES	57	38.878	-6.971	Europe/Madrid	150530		
+Salamanca		ES	29	40.430	-3.680	Europe/Madrid	147707		
+Huelva		ES	51	37.266	-6.940	Europe/Madrid	144258		
+Lleida		ES	56	41.617	0.622	Europe/Madrid	140797		
+Tarragona		ES	56	41.119	1.245	Europe/Madrid	141542		
+León	Leon	ES	55	42.600	-5.570	Europe/Madrid	124772		
+Jaén	Jaen	ES	51	37.769	-3.790	Europe/Madrid	113457		
+Ourense		ES	58	42.337	-7.864	Europe/Madrid	105233		
+Girona		ES	56	41.983	2.825	Europe/Madrid	100266		
+Lugo		ES	58	43.010	-7.556	Europe/Madrid	98025		
+Cáceres	Caceres	ES	57	39.476	-6.372	Europe/Madrid	96068		
+Guadalajara		ES	54	40.629	-3.162	Europe/Madrid	93470		
+Toledo		ES	54	39.858	-4.023	Europe/Madrid	86526		
+Pontevedra		ES	58	42.431	-8.644	Europe/Madrid	82802		
+Palencia		ES	55	42.010	-4.524	Europe/Madrid	78629		
+Ciudad Real		ES	54	38.986	-3.929	Europe/Madrid	74743		
+Zamora		ES	55	41.506	-5.745	Europe/Madrid	61827		
+Ávila	Avila	ES	55	40.657	-4.700	Europe/Madrid	57657		
+Cuenca		ES	54	40.067	-2.133	Europe/Madrid	54898		
+Huesca		ES	52	42.136	-0.409	Europe/Madrid	53956		
+Segovia		ES	55	40.948	-4.118	Europe/Madrid	51683		
+Soria		ES	55	41.764	-2.469	Europe/Madrid	39112		
+Teruel		ES	52	40.346	-1.106	Europe/Madrid	36240		
+Castelló de la Plana	Castello de la Plana	ES	60	39.986	-0.049	Europe/Madrid	183711	Castellon	Castellón de la Plana
+Tokyo		JP	40	35.690	139.692	Asia/Tokyo	9733276		Tokio
+London		GB	ENG	51.509	-0.126	Europe/London	8961989		Londres
+New York City		US	NY	40.714	-74.006	America/New_York	8804190	New York	Nueva York
+Paris		FR	11	48.853	2.349	Europe/Paris	2138551		París
+Mexico City		MX	09	19.428	-99.128	America/Mexico_City	12294193		Ciudad de México
+São Paulo	Sao Paulo	BR	27	-23.547	-46.636	America/Sao_Paulo	12400232		
+Buenos Aires		AR	07	-34.613	-58.377	America/Argentina/Buenos_Aires	2891082		
+Sydney		AU	02	-33.868	151.207	Australia/Sydney	5638830		Sídney
+Cairo		EG	11	30.063	31.250	Africa/Cairo	9606916		El Cairo
+Mumbai		IN	16	19.073	72.883	Asia/Kolkata	12691836		
+Tromsø	Tromso	NO	18	69.649	18.955	Europe/Oslo	41915		
+Reykjavík	Reykjavik	IS	39	64.135	-21.895	Atlantic/Reykjavik	118918	Reykjavik	Reikiavik
+Quito		EC	18	-0.230	-78.525	America/Guayaquil	2781641		
+Auckland		NZ	E7	-36.849	174.763	Pacific/Auckland	1547200		
+Los Angeles		US	CA	34.052	-118.244	America/Los_Angeles	3820914		Los Ángeles
+Moscow		RU	48	55.752	37.618	Europe/Moscow	10381222		Moscú
+Lagos		NG	05	6.454	3.395	Africa/Lagos	15388000		
+Istanbul		TR	34	41.014	28.950	Europe/Istanbul	15701602		Estambul
+Beijing		CN	22	39.907	116.397	Asia/Shanghai	18960744		Pekín
+Honolulu		US	HI	21.307	-157.858	Pacific/Honolulu	350964		
+Munich		DE	02	48.137	11.575	Europe/Berlin	1505005		Múnich
+Valencia		VE	07	10.162	-68.000	America/Caracas	1619470		

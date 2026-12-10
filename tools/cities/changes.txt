@@ -1,0 +1,101 @@
+# GeoNames cities with population >= 1,000,000 and a localized name
+# population	country	original	en	es (empty = original)
+18960744	CN	Beijing		Pekín
+18676605	CN	Guangzhou		Cantón
+16000000	CD	Kinshasa		Kinsasa
+15701602	TR	Istanbul		Estambul
+14002598	VN	Ho Chi Minh City		Ciudad Ho Chi Minh
+12294193	MX	Mexico City		Ciudad de México
+10381222	RU	Moscow		Moscú
+10356500	BD	Dhaka		Daca
+9733276	JP	Tokyo		Tokio
+9418183	ZA	Johannesburg		Johannesburgo
+9314685	CN	Nanjing		Nankín
+8961989	GB	London		Londres
+8804190	US	New York City		Nueva York
+8540121	ID	Jakarta		Yakarta
+7216000	IQ	Baghdad		Bagdad
+7153309	IR	Tehran		Teherán
+6747815	BR	Rio de Janeiro		Río de Janeiro
+6321017	CI	Abidjan		Abiyán
+5638700	SG	Singapore		Singapur
+5383728	TZ	Dar es Salaam		Dar es-Salam
+5351935	RU	Saint Petersburg		San Petersburgo
+5263542	EG	Alexandria		Alejandría
+4772846	ZA	Cape Town		Ciudad del Cabo
+4631392	IN	Kolkata		Calcuta
+4477638	MM	Yangon		Rangún
+4367343	EG	Giza		Guiza
+4205961	SA	Riyadh		Riad
+4004367	TW	New Taipei City		Nueva Taipéi
+3860000	ET	Addis Ababa		Addis Abeba
+3820914	US	Los Angeles		Los Ángeles
+3790000	AE	Dubai		Dubái
+3649000	NG	Ibadan		Ibadán
+3426354	DE	Berlin		Berlín
+3285147	KR	Busan		Busán
+3222000	KP	Pyongyang		Pionyang
+3084270	PH	Quezon City		Ciudad Quezon
+2938292	TR	İzmir		Esmirna
+2587183	SO	Mogadishu		Mogadiscio
+2415266	BF	Ouagadougou		Uagadugú
+2364230	DZ	Algiers		Argel
+2351300	AZ	Baku		Bakú
+2318895	IT	Rome		Roma
+2219580	BR	Manaus		Manaos
+2163824	CU	Havana		La Habana
+2138551	FR	Paris		París
+2098210	SY	Aleppo		Alepo
+1978028	UZ	Tashkent		Taskent
+1974647	SD	Khartoum		Jartum
+1973896	DE	Hamburg		Hamburgo
+1937451	YE	Sanaa		Sanaá
+1877155	RO	Bucharest		Bucarest
+1849659	SD	Omdurman		Omdurmán
+1807000	AE	Abu Dhabi		Abu Dabi
+1800000	AE	Sharjah		Sarja
+1782000	NG	Benin City		Ciudad de Benín
+1702139	PL	Warsaw		Varsovia
+1691468	AT	Vienna		Viena
+1579803	MX	León de los Aldama	León	
+1578722	SA	Makkah		La Meca
+1573916	US	Philadelphia		Filadelfia
+1573544	KH	Phnom Penh		Nom Pen
+1569394	SY	Damascus		Damasco
+1547164	IR	Isfahan		Isfahán
+1544142	KZ	Astana		Astaná
+1515017	SE	Stockholm		Estocolmo
+1505005	DE	Munich		Múnich
+1495066	RU	Yekaterinburg		Ekaterimburgo
+1469163	AU	Adelaide		Adelaida
+1463723	JP	Kyoto		Kioto
+1442271	NP	Kathmandu		Katmandú
+1371498	IT	Milan		Milán
+1338082	CM	Douala		Duala
+1331485	GE	Tbilisi		Tiflis
+1326564	IQ	Basrah		Basora
+1302947	LY	Tripoli		Trípoli
+1300000	SA	Madinah	Medina	Medina
+1275857	JO	Amman		Ammán
+1273651	RS	Belgrade		Belgrado
+1259013	RU	Nizhniy Novgorod		Nizhni Nóvgorod
+1243500	RU	Kazan		Kazán
+1234742	HT	Port-au-Prince		Puerto Príncipe
+1226200	PE	Callao		El Callao
+1202371	RU	Chelyabinsk		Cheliábinsk
+1184530	MR	Nouakchott		Nuakchot
+1165581	CZ	Prague		Praga
+1164404	IN	Varanasi		Benarés
+1153615	DK	Copenhagen		Copenhague
+1152556	BG	Sofia		Sofía
+1144700	AM	Yerevan		Ereván
+1130305	RU	Rostov-on-Don		Rostov del Don
+1120547	RU	Ufa		Ufá
+1079670	YE	Aden		Adén
+1035141	MA	Tangier		Tánger
+1030063	TM	Ashgabat		Asjabad
+1024621	DE	Köln	Cologne	Colonia
+1024027	IE	Dublin		Dublín
+1019022	BE	Brussels		Bruselas
+1013533	RU	Volgograd		Volgogrado
+1012211	SD	Khartoum North		Jartum Norte

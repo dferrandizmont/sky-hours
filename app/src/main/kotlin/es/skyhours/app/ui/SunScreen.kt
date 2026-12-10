@@ -38,7 +38,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,7 +55,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -70,9 +71,11 @@ import es.skyhours.app.sky.ScheduleKind
 import es.skyhours.app.sky.SkySchedule
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Test tag of the results panel of the city search. */
 internal const val CITY_RESULTS_TAG = "city-search-results"
@@ -82,7 +85,7 @@ internal const val CITY_RESULTS_TAG = "city-search-results"
 @Composable
 fun SunScreen(vm: SkyViewModel, chooseCity: Boolean = false, onBack: () -> Unit) {
     val s = vm.settings.collectAsState().value ?: return
-    val index by vm.cities.collectAsState()
+    val index = vm.cities.collectAsState().value
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
@@ -90,10 +93,9 @@ fun SunScreen(vm: SkyViewModel, chooseCity: Boolean = false, onBack: () -> Unit)
     val searchFocus = remember { FocusRequester() }
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
+    val locale = appTextLocale()
     var locating by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<Int?>(null) }
-
-    LaunchedEffect(Unit) { vm.loadCities() }
 
     // The one pending device fix. It must never outlive what the user did after asking for it
     // (picked a city, left the screen), or it would overwrite that later choice.
@@ -127,7 +129,12 @@ fun SunScreen(vm: SkyViewModel, chooseCity: Boolean = false, onBack: () -> Unit)
     }
 
     // Whatever opens the search (the field, «Change»), the field gets focus so the keyboard is up at once.
-    LaunchedEffect(expanded) { if (expanded) searchFocus.requestFocus() }
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            vm.loadCities()
+            searchFocus.requestFocus()
+        }
+    }
 
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { cancelLocation() }
 
@@ -142,6 +149,7 @@ fun SunScreen(vm: SkyViewModel, chooseCity: Boolean = false, onBack: () -> Unit)
 
     fun choose(city: City) {
         cancelLocation()
+        vm.rememberCity(city)
         vm.update {
             it.withChosenPlace(city.latitude, city.longitude, city.storageLabel, keepSchedule = chooseCity, zoneId = city.timezone)
         }
@@ -194,7 +202,14 @@ fun SunScreen(vm: SkyViewModel, chooseCity: Boolean = false, onBack: () -> Unit)
                 }
             }
 
-            val results = remember(query, index) { index?.search(query).orEmpty() }
+            val searchQuery = query
+            val results = key(searchQuery, index, expanded) {
+                produceState<List<City>?>(null) {
+                    if (expanded && index != null) {
+                        value = withContext(Dispatchers.Default) { index.search(searchQuery) }
+                    }
+                }.value
+            }
             DockedSearchBar(
                 inputField = {
                     SearchBarDefaults.InputField(
@@ -214,7 +229,7 @@ fun SunScreen(vm: SkyViewModel, chooseCity: Boolean = false, onBack: () -> Unit)
             ) {
                 Box(Modifier.testTag(CITY_RESULTS_TAG)) {
                     when {
-                        index == null -> Text(
+                        results == null -> Text(
                             stringResource(R.string.sun_search_loading),
                             modifier = Modifier.padding(16.dp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -238,10 +253,9 @@ fun SunScreen(vm: SkyViewModel, chooseCity: Boolean = false, onBack: () -> Unit)
                         }
                         else -> LazyColumn {
                             items(results) { city ->
-                                val locale = LocalConfiguration.current.locales[0]
                                 ListItem(
                                     modifier = Modifier.clickable(role = Role.Button) { choose(city) },
-                                    headlineContent = { Text(city.name) },
+                                    headlineContent = { Text(city.displayName(locale)) },
                                     // The state or nation when the base has a readable one: two Springfields differ there.
                                     supportingContent = { Text(city.regionAndCountry(locale)) },
                                     leadingContent = { Icon(Icons.Filled.Place, contentDescription = null) },
@@ -255,7 +269,9 @@ fun SunScreen(vm: SkyViewModel, chooseCity: Boolean = false, onBack: () -> Unit)
 
             if (s.placeAuto) {
                 Column(Modifier.padding(horizontal = 16.dp)) {
-                    placeLabel(s)?.let { AutoPlaceLine(it, onChange = { expanded = true }, Modifier.offset(x = (-8).dp)) }
+                    placeLabel(s, cityOnly = true)?.let {
+                        AutoPlaceLine(it, onChange = { expanded = true }, Modifier.offset(x = (-8).dp))
+                    }
                     Text(
                         stringResource(R.string.place_auto_hint),
                         style = MaterialTheme.typography.bodySmall,
@@ -287,7 +303,7 @@ fun SunScreen(vm: SkyViewModel, chooseCity: Boolean = false, onBack: () -> Unit)
 @Composable
 private fun PlaceSummary(s: AppSettings) {
     val label = placeLabel(s)
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = appTextLocale()
     val shape = MaterialTheme.shapes.large
     val colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -296,7 +312,7 @@ private fun PlaceSummary(s: AppSettings) {
             colors = colors,
             leadingContent = { Icon(Icons.Filled.Place, contentDescription = null) },
             overlineContent = { Text(stringResource(R.string.sun_place)) },
-            headlineContent = { Text(label ?: stringResource(R.string.sun_place_none)) },
+            headlineContent = { if (label != null) Text(label) else if (s.placeName == null) Text(stringResource(R.string.sun_place_none)) },
             supportingContent = {
                 val lat = s.latitude
                 val lon = s.longitude

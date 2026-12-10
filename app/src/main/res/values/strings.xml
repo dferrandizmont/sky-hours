@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Sky Hours</string>
+    <!-- Language tag for localized GeoNames labels. -->
+    <string name="app_text_language">en</string>
     <string name="wallpaper_description">Ten skies blend from dawn to midnight, with the sun by day and the moon by night.</string>
 
     <!-- Sky names -->
@@ -26,7 +28,7 @@
     <string name="no_time">No set time</string>
     <string name="no_time_today">No set time today</string>
     <string name="sky_unknown">Unknown sky</string>
-    <string name="now">Show current time</string>
+    <string name="now">Current time</string>
 
     <!-- First run -->
     <string name="onboarding_title">The sky above you, on your screen</string>
@@ -231,7 +233,7 @@
     <string name="settings_lock_animated_hint">When Android asks where to set the wallpaper, choose the lock screen or both screens.</string>
     <string name="settings_section_about">About</string>
     <string name="settings_attribution_title">City data</string>
-    <string name="settings_attribution_body">City names, coordinates and time zones come from GeoNames (geonames.org), licensed under Creative Commons Attribution 4.0 International (CC BY 4.0). This is an adapted extract: only the cities of 15,000 or more inhabitants, with some columns dropped and the coordinates rounded to three decimals.</string>
+    <string name="settings_attribution_body">City and region names, including English and Spanish translations, and city coordinates and time zones come from GeoNames (geonames.org), licensed under Creative Commons Attribution 4.0 International (CC BY 4.0). This adapted extract uses the cities15000 dataset with selected columns and coordinates rounded to three decimals.</string>
     <string name="settings_attribution_link">Open geonames.org</string>
     <string name="settings_license_link">Read the CC BY 4.0 license</string>
     <string name="settings_version">Version %1$s</string>

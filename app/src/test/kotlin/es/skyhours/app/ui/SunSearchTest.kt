@@ -1,8 +1,16 @@
 package es.skyhours.app.ui
 
 import android.app.Application
+import android.content.res.Configuration
+import android.os.LocaleList
+import android.view.ContextThemeWrapper
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
@@ -23,6 +31,7 @@ import androidx.test.core.app.ApplicationProvider
 import es.skyhours.app.R
 import es.skyhours.app.SkyHoursApp
 import es.skyhours.app.data.AppSettings
+import es.skyhours.app.data.SavedPlace
 import es.skyhours.app.sky.ScheduleKind
 import es.skyhours.app.ui.theme.SkyHoursTheme
 import java.io.File
@@ -72,7 +81,6 @@ class SunSearchTest {
             SkyHoursTheme { SunScreen(vm) { backs.incrementAndGet() } }
         }
         await { vm.settings.value != null }
-        await(90_000) { vm.cities.value != null }
         rule.waitForIdle()
         return vm
     }
@@ -87,7 +95,7 @@ class SunSearchTest {
         }
     }
 
-    private fun malaga() = hasText("Málaga").and(hasText("Spain"))
+    private fun malaga() = hasText("Málaga").and(hasText("Andalusia, Spain"))
     private fun placeName() = runBlocking { app.settings.flow.first().placeName }
     private fun pressBack() {
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
@@ -97,6 +105,9 @@ class SunSearchTest {
     private fun typeInSearch(text: String) {
         rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput(text)
         rule.waitForIdle()
+        await(90_000) {
+            rule.onAllNodes(hasText(str(R.string.sun_search_loading))).fetchSemanticsNodes().isEmpty()
+        }
     }
 
     private fun savePng(name: String) {
@@ -188,6 +199,105 @@ class SunSearchTest {
         typeInSearch("Springfield")
         rule.onAllNodes(hasText("Illinois, United States")).onFirst().assertIsDisplayed()
         rule.onAllNodes(hasText("Massachusetts, United States")).onFirst().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "+es-rES")
+    fun spanishSearchShowsTranslatedCitiesAndRegionsFromTheAssets() {
+        show()
+        assertEquals("Buscar una ciudad", str(R.string.sun_search_hint))
+        rule.onNodeWithText(str(R.string.sun_search_hint)).performClick()
+        typeInSearch("london")
+        val result = hasText("Londres").and(hasText("Inglaterra, Reino Unido"))
+        rule.onAllNodes(result).onFirst().assertIsDisplayed().performClick()
+        rule.waitUntil(20_000) {
+            rule.onAllNodes(hasText("Londres, Reino Unido")).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals("@city:GB:London", placeName())
+    }
+
+    @Test fun homeModeAndSunUseTheLocaleOfTheAppResources() {
+        runBlocking {
+            app.settings.update {
+                AppSettings(
+                    onboarded = true, schedule = ScheduleKind.SUN, latitude = 51.509, longitude = -0.126,
+                    placeName = "@city:GB:London", placeAuto = true, placeZone = java.time.ZoneId.systemDefault().id,
+                    scheduleChosen = true,
+                )
+            }
+        }
+        fun configuration(tags: String) = Configuration().apply { setLocales(LocaleList.forLanguageTags(tags)) }
+        val english = configuration("de-DE")
+        val spanish = configuration("fr-FR,es-ES")
+        fun context(configuration: Configuration) = ContextThemeWrapper(rule.activity, 0).apply {
+            applyOverrideConfiguration(Configuration(configuration))
+        }
+        val englishContext = context(english)
+        // Model the resource locale Android resolves for the two system preferences above.
+        val spanishContext = context(configuration("es-ES"))
+        val useSpanish = mutableStateOf(false)
+        val screen = mutableStateOf(0)
+        lateinit var vm: SkyViewModel
+        rule.setContent {
+            vm = androidx.lifecycle.viewmodel.compose.viewModel()
+            val localized = if (useSpanish.value) spanishContext else englishContext
+            CompositionLocalProvider(
+                LocalContext provides localized,
+                LocalResources provides localized.resources,
+                LocalConfiguration provides if (useSpanish.value) spanish else english,
+            ) {
+                SkyHoursTheme {
+                    when (screen.value) {
+                        0 -> HomeScreen(vm, {}, {}, {})
+                        1 -> ModeScreen(vm, {}, {}, {})
+                        else -> SunScreen(vm) {}
+                    }
+                }
+            }
+        }
+        await { vm.settings.value != null }
+        fun description(locale: ContextThemeWrapper, city: String) =
+            locale.getString(R.string.place_auto_using_cd, city)
+        await { app.savedCities.cached(SavedPlace("@city:GB:London", 51.509, -0.126)) != null }
+        rule.onNodeWithContentDescription(description(englishContext, "London")).assertExists()
+        rule.runOnIdle { useSpanish.value = true }
+        val londonEs = "Londres. Ciudad elegida según tu zona horaria. Cambiar de lugar."
+        rule.onNodeWithContentDescription(londonEs).assertExists()
+        rule.runOnIdle { screen.value = 1 }
+        rule.onNodeWithText("Salida y puesta del sol en Londres, Reino Unido.").assertIsDisplayed()
+        rule.runOnIdle { useSpanish.value = false }
+        rule.onNodeWithText("Sunrise and sunset in London, United Kingdom.").assertIsDisplayed()
+        rule.runOnIdle {
+            useSpanish.value = true
+            screen.value = 2
+        }
+        rule.onNodeWithContentDescription(londonEs).assertIsDisplayed()
+        rule.onNodeWithText("Londres, Reino Unido").assertIsDisplayed()
+        rule.runOnIdle { useSpanish.value = false }
+        rule.onNodeWithText("London, United Kingdom").assertIsDisplayed()
+        assertEquals(null, vm.cities.value)
+    }
+
+    @Test fun theChangeLineKeepsCommasInsideTheCityName() {
+        val city = "Mianzhu, Deyang, Sichuan"
+        runBlocking {
+            app.settings.update {
+                AppSettings(
+                    onboarded = true, schedule = ScheduleKind.SUN, latitude = 31.338, longitude = 104.221,
+                    placeName = "@city:CN:$city", placeAuto = true, placeZone = java.time.ZoneId.systemDefault().id,
+                    scheduleChosen = true,
+                )
+            }
+        }
+        lateinit var vm: SkyViewModel
+        rule.setContent {
+            vm = androidx.lifecycle.viewmodel.compose.viewModel()
+            SkyHoursTheme { SunScreen(vm) {} }
+        }
+        await { vm.settings.value != null }
+        await { app.savedCities.cached(SavedPlace("@city:CN:$city", 31.338, 104.221)) != null }
+        rule.onNodeWithContentDescription(rule.activity.getString(R.string.place_auto_using_cd, city)).assertIsDisplayed()
+        rule.onNodeWithText("$city, China").assertIsDisplayed()
     }
 
     @Test fun forgettingThePlaceSaysTheScheduleChanged() {

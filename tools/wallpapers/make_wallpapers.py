@@ -10,6 +10,7 @@ as dither (fixed seed, reproducible).
 """
 import argparse
 import json
+import struct
 from pathlib import Path
 
 import numpy as np
@@ -21,6 +22,14 @@ PALETTE = ROOT / "app" / "src" / "main" / "assets" / "sky-hours.json"
 OUTPUT = HERE / "output"
 GRADIENT_SAMPLES = 64
 NEW_MOON_ILLUMINATION = 0.03
+
+
+def srgb_profile():
+    # LittleCMS stamps profiles with the current time; normalize the ICC creation date
+    # so identical pixels produce identical PNG files on repeated runs.
+    profile = bytearray(ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes())
+    profile[24:36] = struct.pack(">6H", 2026, 12, 4, 0, 0, 0)
+    return bytes(profile)
 
 
 def hex_rgb(h):
@@ -300,7 +309,7 @@ def main():
         ap.error(f"{a.palette}: {exc}")
     cel = json.loads(Path(a.celestial).read_text(encoding="utf-8"))
     out = Path(a.out)
-    icc = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    icc = srgb_profile()
     only = set(a.only.split(",")) if a.only else None
     moon = None
     if a.moon:

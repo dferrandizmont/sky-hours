@@ -11,6 +11,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import es.skyhours.app.SkyHoursApp
 import es.skyhours.app.data.AppSettings
+import es.skyhours.app.data.City
 import es.skyhours.app.data.CityIndex
 import es.skyhours.app.data.SampledPickerLock
 import es.skyhours.app.data.WallpaperPickerReconciliation
@@ -391,6 +392,8 @@ class SkyViewModel(
             _cities.value = app.loadCities()
         }
     }
+
+    internal fun rememberCity(city: City) = app.savedCities.remember(city)
 
     // ---- schedule helpers shared by the screens -----------------------------------------------
 

@@ -22,6 +22,15 @@ Para firmar una versión, copia `key.properties.example` al archivo ignorado `ke
 
 `app/src/main/kotlin/es/skyhours/app/sky/` contiene los cálculos y el dibujo del cielo; `wallpaper/`, el servicio y las acciones del fondo; `ui/`, las pantallas Compose. Los assets incluyen la paleta, los datos celestes y la base de ciudades sin conexión. Los tests están en `app/src/test/`.
 
-`tools/` contiene el conversor de ciudades y los generadores de PNG y de la miniatura del selector. Descarga y descomprime `cities15000.zip` de GeoNames y ejecuta `python tools/cities/geonames_to_tsv.py ruta/a/cities15000.txt` desde la raíz. Los datos proceden de [GeoNames](https://www.geonames.org/), bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); conserva su atribución.
+`tools/` contiene el conversor de ciudades y los generadores de PNG y de la miniatura del selector. Descarga `cities15000.zip`, `admin1CodesASCII.txt` y `alternateNamesV2.zip` del [directorio de descargas de GeoNames](https://download.geonames.org/export/dump/). Coloca los dos archivos de texto extraídos y `admin1CodesASCII.txt` en `tools/cities/src/`, que Git ignora.
+
+Ejecuta estos comandos desde la raíz del repositorio.
+
+```sh
+python tools/cities/filter_altnames.py tools/cities/src/alternateNamesV2.txt
+python tools/cities/geonames_to_tsv.py tools/cities/src/cities15000.txt
+```
+
+El filtro conserva las filas en inglés y español cuyo identificador de GeoNames figura en `cities15000.txt` (columna 1) o `admin1CodesASCII.txt` (columna 4). El conversor actualiza `cities.tsv`, `regions.tsv` y `tools/cities/changes.txt`, que recoge los nombres localizados de ciudades de al menos un millón de habitantes. Conserva la atribución de GeoNames bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 Para generar los PNG de fondos, instala Python, Pillow y NumPy y ejecuta `python tools/wallpapers/make_wallpapers.py`; consulta [su README](tools/wallpapers/README.md) para las opciones y la comprobación de bandas. Ejecuta `python tools/thumbnail/make_thumbnail.py` para regenerar la miniatura del selector. Estas herramientas no generan las capturas del README.

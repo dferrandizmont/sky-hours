@@ -5,6 +5,8 @@ import es.skyhours.app.data.AppSettings
 import es.skyhours.app.data.AutoPlace
 import es.skyhours.app.data.AutoPlaceResolver
 import es.skyhours.app.data.CityIndex
+import es.skyhours.app.data.SavedCityLookup
+import es.skyhours.app.data.SavedPlace
 import es.skyhours.app.data.SettingsRepository
 import es.skyhours.app.sky.Celestial
 import es.skyhours.app.sky.Sky
@@ -18,33 +20,33 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 /** Process-wide singletons: the palette and celestial data are tiny and read once from assets. */
 class SkyHoursApp : Application() {
     val settings: SettingsRepository by lazy { SettingsRepository(this) }
 
-    private val cityIndex by lazy {
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).async(start = CoroutineStart.LAZY) {
-            assets.open("cities.tsv").use { CityIndex.parse(it) }
+    internal suspend fun loadCities(): CityIndex = withContext(Dispatchers.IO) {
+        assets.open("cities.tsv").use { cities ->
+            assets.open("regions.tsv").use { regions -> CityIndex.parse(cities, regions) }
         }
     }
 
-    internal suspend fun loadCities(): CityIndex = cityIndex.await()
+    internal val savedCities by lazy { SavedCityLookup { assets.open("cities.tsv") } }
 
     // Older versions saved the chosen city's coordinates without its time zone.
     internal val settingsWithCityZone
         get() = settings.flow.map { saved ->
             val lat = saved.latitude
             val lon = saved.longitude
-            if (saved.placeZone == null && !saved.placeAuto && saved.placeName != null &&
-                saved.placeName != AppSettings.PLACE_MINE && lat != null && lon != null
+            val label = saved.placeName
+            if (saved.placeZone == null && !saved.placeAuto && label != null &&
+                label != AppSettings.PLACE_MINE && lat != null && lon != null
             ) {
-                saved.copy(placeZone = loadCities().timeZoneAt(lat, lon))
+                saved.copy(placeZone = savedCities.resolve(SavedPlace(label, lat, lon))?.timezone)
             } else {
                 saved
             }
@@ -100,7 +102,7 @@ class SkyHoursApp : Application() {
             lookup = { zone ->
                 AutoPlace.cityFor(zone, canonical = { android.icu.util.TimeZone.getCanonicalID(it) ?: it }) {
                     assets.open("cities.tsv")
-                }
+                }?.also(savedCities::remember)
             },
             update = settings::update,
         )

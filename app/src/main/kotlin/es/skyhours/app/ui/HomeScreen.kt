@@ -5,7 +5,9 @@ import android.content.Intent
 import android.content.res.Resources
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -43,6 +45,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -78,6 +81,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -313,7 +317,7 @@ fun HomeScreen(
                     short = short,
                     moonEvent = moonEvent,
                     skyEvent = skyEvent?.let { skyEventLabel(it, date) },
-                    autoPlace = if (s.schedule == ScheduleKind.SUN && !s.fixed) placeLabel(s) else null,
+                    autoPlace = if (s.schedule == ScheduleKind.SUN && !s.fixed) placeLabel(s, cityOnly = true) else null,
                     placeIsAuto = s.placeAuto,
                     onChangePlace = onOpenSun,
                     isNow = isNow,
@@ -613,22 +617,61 @@ private fun PreviewCard(
                     Text(sliderTimeMark(mark), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Not shown with the system animations off: there would be nothing to see.
-                if (canDemo) {
-                    TextButton(onClick = onDemo) {
-                        Icon(Icons.Filled.Replay, contentDescription = null)
-                        Text(stringResource(R.string.home_watch_day), modifier = Modifier.padding(start = 8.dp))
-                    }
-                }
-                // Hidden until the slider moves: nothing to go back to before that.
-                AnimatedVisibility(visible = !isNow) {
-                    FilledTonalButton(onClick = onNow) {
-                        Icon(Icons.Filled.Schedule, contentDescription = null)
-                        Text(stringResource(R.string.now), modifier = Modifier.padding(start = 8.dp))
-                    }
-                }
+            PreviewActions(isNow = isNow, canDemo = canDemo, onDemo = onDemo, onNow = onNow)
+        }
+    }
+}
+
+/**
+ * The buttons under the preview slider. «Current time» is always laid out and only fades in and out
+ * (a little scale with it): the row never changes height or width, so the day button does not move and
+ * nothing below shifts, whether the two fit on one line or wrap on a narrow screen or a big font. Hidden, it
+ * is also gone for touch, focus and TalkBack.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun PreviewActions(
+    isNow: Boolean,
+    canDemo: Boolean,
+    onDemo: () -> Unit,
+    onNow: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // With the system animations off (canDemo false) it just switches.
+    val shown by animateFloatAsState(
+        targetValue = if (isNow) 0f else 1f,
+        animationSpec = if (canDemo) tween(180) else snap(),
+        label = "nowButton",
+    )
+    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Not shown with the system animations off: there would be nothing to see.
+        if (canDemo) {
+            TextButton(onClick = onDemo) {
+                Icon(Icons.Filled.Replay, contentDescription = null)
+                Text(stringResource(R.string.home_watch_day), modifier = Modifier.padding(start = 8.dp))
             }
+        }
+        // Nothing to go back to until the slider moves. Disabled (so it takes no touch and no focus) and cleared
+        // from the semantics (so TalkBack does not announce it) while hidden; the disabled colours are the
+        // enabled ones, so the fade is the only thing that changes.
+        FilledTonalButton(
+            onClick = onNow,
+            enabled = !isNow,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                disabledContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                disabledContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ),
+            modifier = Modifier
+                .graphicsLayer {
+                    alpha = shown
+                    val scale = 0.92f + 0.08f * shown
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .then(if (isNow) Modifier.clearAndSetSemantics { } else Modifier),
+        ) {
+            Icon(Icons.Filled.Schedule, contentDescription = null)
+            Text(stringResource(R.string.now), modifier = Modifier.padding(start = 8.dp))
         }
     }
 }

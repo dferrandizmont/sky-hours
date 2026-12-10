@@ -5,7 +5,7 @@ import java.text.Normalizer
 import java.util.Locale
 
 /** One row of cities.tsv (GeoNames cities15000, see tools/cities). */
-class City(
+class City internal constructor(
     val name: String,
     val asciiName: String,
     val countryCode: String,
@@ -14,39 +14,71 @@ class City(
     val longitude: Double,
     val timezone: String,
     val population: Int,
+    val nameEn: String = "",
+    val nameEs: String = "",
+    private val region: RegionNames? = null,
 ) {
     fun countryName(locale: Locale): String = displayCountry(countryCode, locale).orEmpty()
 
-    /**
-     * State or nation, to tell apart cities with the same name ("Springfield · Illinois"). The base only keeps
-     * GeoNames' admin1 codes, which are readable for the United States and Great Britain; elsewhere they are
-     * numbers (Spain "29"), so nothing is shown rather than a code that means nothing.
-     */
-    fun regionName(locale: Locale): String? = when (countryCode) {
-        "US" -> US_STATES[admin1]
-        "GB" -> GB_NATIONS[admin1]?.let { (en, es) -> if (locale.language == "es") es else en }
-        else -> null
-    }
+    fun displayName(locale: Locale): String = when (locale.language) {
+        "en" -> nameEn
+        "es" -> nameEs
+        else -> ""
+    }.ifEmpty { name }
+
+    /** GeoNames admin1 name, with the older US and GB tables as fallbacks. */
+    fun regionName(locale: Locale): String? =
+        region?.displayName(locale) ?: when (countryCode) {
+            "GB" -> GB_NATIONS[admin1]?.displayName(locale)
+            "US" -> US_STATES[admin1]
+            else -> null
+        }
 
     /** "Illinois, United States": what goes under the city's name in a result. */
-    fun regionAndCountry(locale: Locale): String =
-        listOfNotNull(regionName(locale), countryName(locale).ifEmpty { null }).joinToString(", ")
+    fun regionAndCountry(locale: Locale): String {
+        val country = countryName(locale)
+        val region = regionName(locale)?.takeUnless { it.equals(country, ignoreCase = true) }
+        return listOfNotNull(region, country.ifEmpty { null }).joinToString(", ")
+    }
 
-    /** Language-independent city name and region, for saving a place. */
+    /** Language-independent country code and city name, for saving a place. */
     val storageLabel: String get() = "@city:$countryCode:$name"
 
-    internal val label: String get() = localizeCityLabel(storageLabel, Locale.getDefault())
+    internal fun label(locale: Locale): String = localizeCityLabel(storageLabel, locale, this)
 }
 
-internal fun localizeCityLabel(label: String, locale: Locale): String {
-    val parts = label.split(':', limit = 3)
-    if (parts.size != 3 || parts[0] != "@city") return label
-    val country = displayCountry(parts[1], locale)
-    return if (country == null) parts[2] else "${parts[2]}, $country"
+internal data class RegionNames(val name: String, val en: String = "", val es: String = "") {
+    fun displayName(locale: Locale): String = when (locale.language) {
+        "en" -> en
+        "es" -> es
+        else -> ""
+    }.ifEmpty { name }
 }
+
+internal data class SavedCityName(val countryCode: String, val name: String) {
+    companion object {
+        fun parse(label: String): SavedCityName? {
+            if (!label.startsWith("@city:") || label.getOrNull(8) != ':') return null
+            val country = label.substring(6, 8)
+            val name = label.substring(9)
+            if (!isCountryCode(country) || name.isBlank()) return null
+            return SavedCityName(country, name)
+        }
+    }
+}
+
+internal fun localizeCityLabel(label: String, locale: Locale, city: City? = null, cityOnly: Boolean = false): String {
+    val saved = SavedCityName.parse(label)
+        ?: return if (cityOnly) label.substringBeforeLast(", ") else label
+    val name = city?.displayName(locale) ?: saved.name
+    val country = if (cityOnly) null else displayCountry(saved.countryCode, locale)
+    return if (country == null) name else "$name, $country"
+}
+
+private fun isCountryCode(code: String): Boolean = code.length == 2 && code.all { it in 'A'..'Z' }
 
 private fun displayCountry(code: String, locale: Locale): String? =
-    code.takeIf { it.length == 2 && it.all { c -> c in 'A'..'Z' } }
+    code.takeIf(::isCountryCode)
         ?.let { Locale.Builder().setRegion(it).build().getDisplayCountry(locale) }
         ?.takeIf { it.isNotBlank() }
 
@@ -58,15 +90,11 @@ class CityIndex(cities: List<City>) {
     private val sorted = cities.sortedByDescending { it.population }
     private val keys = Array(sorted.size) { i ->
         val c = sorted[i]
-        val a = normalize(c.name)
-        val b = normalize(c.asciiName)
-        " " + (if (a == b) a else "$a $b")
+        " " + listOf(c.name, c.asciiName, c.nameEn, c.nameEs)
+            .filter { it.isNotEmpty() }.distinct().map(::normalize).distinct().joinToString(" ")
     }
 
     internal val size: Int get() = sorted.size
-
-    internal fun timeZoneAt(latitude: Double, longitude: Double): String? =
-        sorted.firstOrNull { it.latitude == latitude && it.longitude == longitude }?.timezone
 
     fun search(query: String, limit: Int = 30): List<City> {
         val tokens = normalize(query).split(' ').filter { it.isNotEmpty() }.map { " $it" }
@@ -84,7 +112,7 @@ class CityIndex(cities: List<City>) {
 
     companion object {
         private val marks = Regex("\\p{M}+")
-        private val separators = Regex("[\\s\\-'’.,/]+")
+        private val separators = Regex("[\\s\\-'’.,/()]+")
 
         /** Lower-case, no accents, words separated by single spaces. */
         fun normalize(s: String): String {
@@ -107,26 +135,29 @@ class CityIndex(cities: List<City>) {
             return marks.replace(decomposed, "").lowercase(Locale.ROOT).replace(separators, " ").trim()
         }
 
-        /** Columns: name, ascii_name (empty = same), country_code, admin1, lat, lon, timezone, population. */
-        fun parse(stream: InputStream): CityIndex {
+        /**
+         * Cities: name, ascii_name, country_code, admin1, lat, lon, timezone, population, name_en, name_es.
+         * Regions: CC.admin1, name, name_en, name_es. An empty translation means the original name.
+         */
+        fun parse(stream: InputStream, regionsStream: InputStream? = null): CityIndex {
+            val regions = regionsStream?.bufferedReader(Charsets.UTF_8)?.useLines { lines ->
+                lines.mapNotNull { line ->
+                    if (line.isBlank() || line.trimStart().startsWith('#')) return@mapNotNull null
+                    val fields = line.split('\t')
+                    if (fields.size !in 2..4) return@mapNotNull null
+                    val code = fields[0].trim()
+                    val name = fields[1].trim()
+                    if (code.isEmpty() || name.isEmpty()) return@mapNotNull null
+                    code to RegionNames(name, fields.getOrElse(2) { "" }.trim(), fields.getOrElse(3) { "" }.trim())
+                }.toMap()
+            }.orEmpty()
+            val shared = HashMap<String, String>()
             val list = ArrayList<City>(36000)
             stream.bufferedReader(Charsets.UTF_8).useLines { lines ->
                 for (line in lines) {
-                    if (line.isEmpty() || line[0] == '#') continue
-                    val f = line.split('\t')
-                    if (f.size < 8) continue
-                    val lat = f[4].toDoubleOrNull() ?: continue
-                    val lon = f[5].toDoubleOrNull() ?: continue
-                    list += City(
-                        name = f[0],
-                        asciiName = f[1].ifEmpty { f[0] },
-                        countryCode = f[2],
-                        admin1 = f[3],
-                        latitude = lat,
-                        longitude = lon,
-                        timezone = f[6],
-                        population = f[7].toIntOrNull() ?: 0,
-                    )
+                    val fields = cityFields(line) ?: continue
+                    val region = regions["${fields[2]}.${fields[3]}"]
+                    parseCity(fields, region) { shared.getOrPut(it) { it } }?.let(list::add)
                 }
             }
             return CityIndex(list)
@@ -134,11 +165,36 @@ class CityIndex(cities: List<City>) {
     }
 }
 
+internal fun cityFields(line: String): List<String>? =
+    if (line.isEmpty() || line[0] == '#') null else line.split('\t').takeIf { it.size >= 8 }
+
+internal inline fun parseCity(
+    fields: List<String>,
+    region: RegionNames? = null,
+    share: (String) -> String = { it },
+): City? {
+    val lat = fields[4].toDoubleOrNull() ?: return null
+    val lon = fields[5].toDoubleOrNull() ?: return null
+    return City(
+        name = fields[0],
+        asciiName = fields[1].ifEmpty { fields[0] },
+        countryCode = share(fields[2]),
+        admin1 = share(fields[3]),
+        latitude = lat,
+        longitude = lon,
+        timezone = share(fields[6]),
+        population = fields[7].toIntOrNull() ?: 0,
+        nameEn = fields.getOrElse(8) { "" },
+        nameEs = fields.getOrElse(9) { "" },
+        region = region,
+    )
+}
+
 private val GB_NATIONS = mapOf(
-    "ENG" to ("England" to "Inglaterra"),
-    "SCT" to ("Scotland" to "Escocia"),
-    "WLS" to ("Wales" to "Gales"),
-    "NIR" to ("Northern Ireland" to "Irlanda del Norte"),
+    "ENG" to RegionNames("England", es = "Inglaterra"),
+    "SCT" to RegionNames("Scotland", es = "Escocia"),
+    "WLS" to RegionNames("Wales", es = "Gales"),
+    "NIR" to RegionNames("Northern Ireland", es = "Irlanda del Norte"),
 )
 
 private val US_STATES = mapOf(
