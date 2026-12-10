@@ -68,6 +68,20 @@ android {
             it.testLogging.events("skipped")
             // Reference PNGs are generated outside the app; their presence must invalidate a skipped test.
             it.inputs.files(fileTree("../tools/wallpapers/output") { include("*.png") })
+            // CI splits the unit tests across machines with -PtestShard. The five shards cover every
+            // test class exactly once; without the property every test runs.
+            val pkg = "es/skyhours/app"
+            val live = "$pkg/sky/LiveSkyRenderTest*"
+            val shots = listOf("$pkg/ui/*ShotsTest*", "$pkg/ui/ScreenshotsTest*")
+            when (val shard = providers.gradleProperty("testShard").orNull) {
+                null -> Unit
+                "live" -> it.include(live)
+                "sky" -> { it.include("$pkg/sky/**"); it.exclude(live) }
+                "shots" -> it.include(shots)
+                "ui" -> { it.include("$pkg/ui/**"); it.exclude(shots) }
+                "rest" -> it.exclude("$pkg/sky/**", "$pkg/ui/**")
+                else -> throw GradleException("Unknown testShard '$shard': use live, sky, shots, ui or rest.")
+            }
         }
     }
 

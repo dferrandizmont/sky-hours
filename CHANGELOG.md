@@ -1,75 +1,77 @@
 # Changelog
 
+*[Versión en español](CHANGELOG.es.md)*
+
 ## 1.2.1 — 2026-12-10
 
-- Las ciudades salen con su nombre en tu idioma (en español, París, Londres, Múnich o Nueva York). Las de España conservan su nombre oficial (Terrassa, A Coruña).
-- El buscador encuentra las ciudades por su nombre en inglés, en español o en el idioma local, y muestra la región para distinguir las que se llaman igual (Valencia, Carabobo, Venezuela).
-- En Inicio, al mover la hora de la vista previa, el botón «Hora actual» aparece en la misma fila que «Ver un día completo», sin saltar de línea ni mover la pantalla.
+- Cities show their name in your language (in Spanish: París, Londres, Múnich or Nueva York). Cities in Spain keep their official name (Terrassa, A Coruña).
+- Search finds cities by their English, Spanish or local name, and shows the region to tell apart places with the same name (Valencia, Carabobo, Venezuela).
+- On Home, when you move the preview time, the "Current time" button appears on the same row as "Preview a full day", without wrapping or moving the screen.
 
 ## 1.2.0 — 2026-12-09
 
-- Estrellas fugaces cualquier noche, con su propio interruptor en Ajustes: cruza una de vez en cuando y, la noche del máximo de una lluvia de estrellas, pueden verse hasta tres seguidas. Dependen de Estrellas.
-- Nubes finas que toman el color de cada hora. Con Cielo vivo se mueven despacio.
-- De día, la luna se ve pálida en el cielo cuando está fuera, con Luna real y una ciudad elegida.
-- Ajustes más ordenado: En el cielo, Movimiento y Pantalla, con las opciones que dependen de otra debajo de ella. En horizontal, en dos columnas.
-- Si quitas las animaciones en los ajustes del móvil, el cielo deja de moverse.
-- Menos batería: el fondo solo se vuelve a dibujar cuando algo se mueve.
+- Shooting stars on any night, with their own switch in Settings: one crosses now and then and, on the peak night of a meteor shower, up to three can appear in a row. They depend on Stars.
+- Thin clouds that take on the color of each hour. With Living sky they drift slowly.
+- By day, the moon shows pale in the sky when it's up, with Real moon and a chosen city.
+- Tidier Settings: In the sky, Motion and Display, with options that depend on another one placed under it. In landscape, in two columns.
+- If you turn off animations in the phone's settings, the sky stops moving.
+- Less battery: the wallpaper only redraws when something moves.
 
 ## 1.1.2 — 2026-12-06
 
-- Los diez cielos de Inicio muestran el cielo de hoy en tu ciudad, cada uno a su hora: con la fase real de la luna, el sol en su arco y sin luna las noches en que no sale. El detalle de cada cielo enseña la misma imagen.
-- Guardar una copia PNG guarda el cielo de hoy. La imagen fija para inicio o bloqueo sigue siendo la de siempre, para que no se quede anticuada.
-- Con una ciudad lejana, Sol real y los cielos usan el día de esa ciudad y te dicen si cada hora es de hoy, de mañana o de ayer según tu móvil.
-- Si tu móvil pone Sky Hours también en la pantalla de bloqueo aunque eligieras solo la de inicio, Inicio te lo avisa y te deja elegir otra imagen para el bloqueo.
-- Textos más naturales en toda la app y en la ficha, en español y en inglés.
+- The ten skies on Home show today's sky in your city, each at its time: with the real moon phase, the sun on its arc, and no moon on nights when it doesn't rise. Each sky's detail view shows the same image.
+- Saving a PNG copy saves today's sky. The still image for the home or lock screen stays the usual one, so it doesn't go out of date.
+- With a faraway city, Real sun and the skies use that city's day and tell you whether each time is today, tomorrow or yesterday on your phone.
+- If your phone also puts Sky Hours on the lock screen even though you chose only the home screen, Home tells you and lets you choose another image for the lock screen.
+- More natural text throughout the app and the store listing, in English and Spanish.
 
 ## 1.1.1 — 2026-12-05
 
-- Elegir un cielo para la pantalla de bloqueo ya no cambia el fondo al momento: lo eliges y después confirmas con «Usar esta imagen en la pantalla de bloqueo».
-- Los eclipses dicen lo que de verdad verás desde tu ciudad: si solo se ve la fase parcial, te lo avisa, y la hora indicada es la del máximo.
-- Las horas de la luna y del sol dicen si son de mañana, y Sol real indica la zona horaria del móvil cuando consultas una ciudad lejana.
-- La primera ciudad se presenta como «por tu zona horaria», para que no parezca que la app sabe dónde estás.
-- «Luna real» sin ciudad te lleva directo a elegir una, sin pedir tu ubicación ni quitar el cielo que tengas fijado.
-- Cielo vivo explica cuándo funciona: solo en modo automático, se pausa en ahorro de batería y las estrellas fugaces necesitan Estrellas y Fenómenos del cielo.
-- Guardar una copia PNG queda aparte de poner el fondo, y la cuadrícula de Cielos explica que puedes tocar un cielo para fijarlo o guardar su imagen.
-- Con Noche OLED, los colores que copias de Medianoche son los que ves.
-- La política de privacidad se abre en tu idioma.
+- Choosing a sky for the lock screen no longer changes the wallpaper right away: you choose it and then confirm with "Set this image on the lock screen".
+- Eclipses say what you will really see from your city: if only the partial phase is visible, it tells you, and the time shown is the time of the maximum.
+- Moon and sun times say when they are tomorrow, and Real sun shows the phone's time zone when you look up a faraway city.
+- The first city is introduced as "from your time zone", so it doesn't look like the app knows where you are.
+- Real moon without a city takes you straight to choosing one, without asking for your location or removing the sky you have fixed.
+- Living sky explains when it works: only in automatic mode, it pauses in battery saver, and shooting stars need Stars and Sky events.
+- Saving a PNG copy is now separate from setting the wallpaper, and the Skies grid explains that you can tap a sky to fix it or save its image.
+- With OLED night, the colors you copy from Midnight are the ones you see.
+- The privacy policy opens in your language.
 
 ## 1.1.0 — 2026-12-05
 
-- El sol cruza el cielo de este a oeste: sale por un lado, pasa alto a mediodía y se pone por el otro, al ritmo del sol real de tu ciudad.
-- La luna sale y se pone a su hora real en tu lugar, y cruza el cielo como el sol. Algunas noches no hay luna, como fuera.
-- Fenómenos del cielo: Inicio avisa unos días antes de solsticios, equinoccios, lluvias de estrellas y eclipses de luna visibles desde tu ciudad. En un eclipse la luna se tiñe de cobre y, la noche del máximo de una lluvia, aparecen estrellas fugaces.
-- Cielo vivo (opcional): las estrellas laten, el sol y la luna brillan despacio y de vez en cuando cruza una estrella fugaz. Se para con la pantalla apagada y en ahorro de batería.
-- Noche OLED (opcional): la medianoche en negro puro, para pantallas OLED.
-- Guarda cualquier cielo como imagen PNG desde su detalle.
-- Todo se calcula en el móvil, sin internet y sin permisos nuevos.
+- The sun crosses the sky from east to west: it rises on one side, passes high at midday and sets on the other, following the real sun in your city.
+- The moon rises and sets at its real time where you are, and crosses the sky like the sun. Some nights there is no moon, just like outside.
+- Sky events: Home lets you know a few days ahead about solstices, equinoxes, meteor showers and lunar eclipses visible from your city. During an eclipse the moon turns copper and, on the peak night of a meteor shower, shooting stars appear.
+- Living sky (optional): stars twinkle, the sun and moon glow slowly and now and then a shooting star crosses. It stops with the screen off and in battery saver.
+- OLED night (optional): midnight in pure black, for OLED screens.
+- Save any sky as a PNG image from its detail view.
+- Everything is calculated on the phone, with no internet and no new permissions.
 
 ## 1.0.1 — 2026-12-04
 
-- La bienvenida enseña un día entero en diez segundos y explica la pantalla de fondos de Android. Al volver, te dice si el fondo quedó puesto y, si no, te deja intentarlo otra vez.
-- Si el fondo aún no está puesto, Inicio lo dice lo primero, con el mismo botón «Establecer como fondo».
-- «Ver el día» en la vista previa de Inicio repite el recorrido de las 24 horas.
-- Dejar un cielo fijo se puede deshacer, e Inicio avisa cuando el cielo no cambia, con un botón para volver a automático.
-- «Poner como imagen» propone la pantalla de bloqueo y pide confirmación antes de sustituir el fondo animado.
-- Las horas siguen el formato de 12 o 24 horas del móvil.
-- El buscador de ciudades enseña la región y, si no encuentra nada, sugiere qué probar.
-- Degradados más suaves, sin líneas al pasar de un tono a otro, y nuevos colores para «Oro de la tarde» y «Mediodía».
-- La luna se ve entera casi toda la noche, y la barra de estado se lee mejor al amanecer.
-- Arreglados un cierre al abrir la pantalla de fondos en algunos móviles, una pantalla en blanco al pulsar Atrás dos veces y un fallo si los ajustes guardados se dañaban.
-- Textos más claros en toda la app.
+- The welcome screens show a whole day in ten seconds and explain Android's wallpaper screen. When you come back, they tell you whether the wallpaper was set and, if not, let you try again.
+- If the wallpaper isn't set yet, Home says so first, with the same "Set as wallpaper" button.
+- "Watch the day" in the Home preview replays the 24 hours.
+- Keeping a fixed sky can be undone, and Home tells you when the sky isn't changing, with a button to go back to automatic.
+- "Set as image" suggests the lock screen and asks for confirmation before replacing the live wallpaper.
+- Times follow the phone's 12- or 24-hour format.
+- City search shows the region and, when nothing is found, suggests what to try.
+- Smoother gradients with no lines between tones, and new colors for "Afternoon Gold" and "High Noon".
+- The moon is fully visible for most of the night, and the status bar is easier to read at dawn.
+- Fixed a crash when opening the wallpaper screen on some phones, a blank screen after pressing Back twice, and a failure when saved settings were damaged.
+- Clearer text throughout the app.
 
 ## 1.0.0 — 2026-12-04
 
-Primera versión.
+First release.
 
-Sky Hours es un fondo de pantalla animado para Android que dibuja el cielo según la hora del día.
+Sky Hours is a live wallpaper for Android that paints the sky for the time of day.
 
-- Diez cielos, desde la primera luz del amanecer hasta la medianoche, que se funden suavemente entre sí a lo largo del día, con el sol y la luna en su camino.
-- Tres horarios: el original, el sol real de tu lugar (con tu ubicación una sola vez o buscando una ciudad, sin conexión a internet) y uno personalizado donde eliges la hora de cada cielo.
-- Cielo fijo: deja un solo cielo siempre, sin que la pantalla se redibuje.
-- Elige dónde aplicarlo: inicio, bloqueo o ambos. Para el bloqueo también puedes usar una imagen fija del cielo que elijas.
-- Los colores del sistema pueden seguir al cielo (o quedarse como están), y el grano fino evita las bandas en el degradado.
-- Cuida la batería: solo dibuja mientras se ve, como mucho cada tres minutos, y nada con la pantalla apagada.
-- Sin cuenta, sin anuncios y sin permiso de internet. La ubicación es opcional y solo se lee cuando la pides.
-- Disponible en español e inglés, con el idioma por app en los ajustes de Android.
+- Ten skies, from first light at dawn to midnight, that blend smoothly into each other through the day, with the sun and moon on their way.
+- Three schedules: the standard one, the real sun where you are (with your location just once or by searching for a city, no internet needed), and a custom one where you choose the time of each sky.
+- Fixed sky: keep one sky all the time, without the screen redrawing.
+- Choose where to use it: home screen, lock screen or both. For the lock screen you can also use a still image of the current sky.
+- System colors can follow the sky (or stay as they are), and fine grain prevents banding in the gradient.
+- Easy on the battery: it only draws while visible, at most every three minutes, and nothing with the screen off.
+- No account, no ads and no internet permission. Location is optional and only read when you ask for it.
+- Available in English and Spanish, with per-app language in Android settings.

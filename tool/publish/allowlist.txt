@@ -124,7 +124,6 @@ gradlew
 gradlew.bat
 key.properties.example
 settings.gradle.kts
-tool/publish/LEEME.md
 tool/publish/allowlist.txt
 tool/publish/export_public.py
 tool/publish/test_export_public.py
@@ -203,3 +202,6 @@ docs/readme/en/12-today-skies.png
 docs/readme/en/13-clouds-meteors.png
 docs/readme/es/12-today-skies.png
 docs/readme/es/13-clouds-meteors.png
+tool/publish/README.md
+tool/publish/README.es.md
+CHANGELOG.es.md
