@@ -111,6 +111,11 @@
     <string name="detail_image_lock_choice_unsaved">La imagen ya está puesta. No se ha podido guardar el ajuste de la pantalla de bloqueo.</string>
     <string name="detail_image_hint">Esta imagen sustituye el fondo de la pantalla que elijas. La luna de la imagen no sigue la fase actual.</string>
     <string name="detail_image_hint_today">Si la luna se ve en la vista previa, aparece con la fase de hoy. La imagen de fondo usa una fase predeterminada y sustituye el fondo de la pantalla que elijas.</string>
+    <string name="detail_preview_today">Cielo de hoy</string>
+    <string name="detail_preview_still">Cómo quedará</string>
+    <string name="detail_preview_group_cd">Vista previa</string>
+    <string name="detail_preview_cd_today">%1$s, cielo de hoy</string>
+    <string name="detail_preview_cd_still">%1$s, imagen estática tal como se aplicará</string>
     <string name="detail_save_png">Guardar como PNG</string>
     <string name="detail_saving">Guardando imagen…</string>
     <string name="detail_save_png_hint">Elige dónde guardar la imagen. Tu fondo seguirá igual.</string>
@@ -240,6 +245,10 @@
 
     <string name="settings_events">Fenómenos del cielo</string>
     <string name="settings_events_hint">En Cielos verás el próximo fenómeno con hasta tres días de antelación, sin notificaciones. El fondo también puede cambiar durante los eclipses lunares y las lluvias de estrellas.</string>
+    <string name="event_visible_window">Visible de %1$s a %2$s</string>
+    <string name="event_dark_window">Cielo más oscuro sin luna: de %1$s a %2$s</string>
+    <string name="event_moon_up_all_night">La luna está toda la noche</string>
+    <string name="event_moon_down_all_night">Sin luna en toda la noche</string>
     <string name="event_today">Hoy: %1$s</string>
     <string name="event_tonight">Esta noche: %1$s</string>
     <string name="event_tomorrow">Mañana: %1$s</string>

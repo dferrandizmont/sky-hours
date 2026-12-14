@@ -76,9 +76,20 @@ internal object UnlockFade {
 
     /**
      * Fade if movement is allowed, the last frame is old and the two skies look different.
+     * Skip a drop over 0.25 in mean sRGB luminance: noon to midnight jumps, while
+     * nearby dusk and night palettes still fade. A blend uses its visible weighted brightness.
      */
     fun worthFading(allowed: Boolean, lastFrameAgeMs: Long, previous: WallpaperFrame, current: WallpaperFrame.Still): Boolean =
-        allowed && lastFrameAgeMs > MIN_AGE_MS && !previous.looksLike(current)
+        allowed && lastFrameAgeMs > MIN_AGE_MS && !previous.looksLike(current) &&
+            brightness(previous) - brightness(current) <= 0.25f
+
+    internal fun brightness(frame: WallpaperFrame): Float = when (frame) {
+        is WallpaperFrame.Still -> {
+            val stops = frame.state.stops(frame.options.oledNight)
+            stops.asList().chunked(3).map { (r, g, b) -> 0.2126f * r + 0.7152f * g + 0.0722f * b }.average().toFloat()
+        }
+        is WallpaperFrame.Blend -> brightness(frame.from) * (1f - frame.progress) + brightness(frame.to) * frame.progress
+    }
 
     /** Eased progress 0..1 after [elapsedMs]. */
     fun progress(elapsedMs: Long): Float {

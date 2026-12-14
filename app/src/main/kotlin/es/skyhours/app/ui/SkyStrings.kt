@@ -97,6 +97,27 @@ fun skyEventLabel(event: SkyEvents.Upcoming, today: LocalDate): String {
     }
 }
 
+/** Localised observing window for the selected event, when a place is known. */
+@Composable
+fun skyEventDetail(event: SkyEvents.Upcoming): String? {
+    if (event.type == SkyEvents.Type.METEOR_SHOWER) {
+        if (event.moonUpAllNight) return stringResource(R.string.event_moon_up_all_night)
+        if (event.moonDownAllNight) return stringResource(R.string.event_moon_down_all_night)
+    }
+    val start = when (event.type) {
+        SkyEvents.Type.LUNAR_ECLIPSE -> event.visibleStart
+        SkyEvents.Type.METEOR_SHOWER -> event.darkStart
+        else -> null
+    } ?: return null
+    val end = when (event.type) {
+        SkyEvents.Type.LUNAR_ECLIPSE -> event.visibleEnd
+        SkyEvents.Type.METEOR_SHOWER -> event.darkEnd
+        else -> null
+    } ?: return null
+    val label = if (event.type == SkyEvents.Type.LUNAR_ECLIPSE) R.string.event_visible_window else R.string.event_dark_window
+    return stringResource(label, formatMinutes(start.hour * 60 + start.minute), formatMinutes(end.hour * 60 + end.minute))
+}
+
 @Composable
 internal fun moonEventLabel(event: MoonPhase.Event, reference: ZonedDateTime): String {
     val local = event.at.atZone(reference.zone)

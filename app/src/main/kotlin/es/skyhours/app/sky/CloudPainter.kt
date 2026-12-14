@@ -47,7 +47,7 @@ class CloudPainter {
     private var nextTint = 0
     internal var tintFilterBuilds = 0
         private set
-    private val shapes = LruCache<Int, FloatArray>(3)
+    private val shapes = LruCache<Int, FloatArray>(6)
 
     private val unitPuff: Shader = RadialGradient(
         0f, 0f, 1f,
@@ -65,21 +65,28 @@ class CloudPainter {
      * version of the horizon colour), and [drift] a horizontal offset in canvas widths. The cloud wraps around:
      * it leaves one side while fully out of view and comes back on the other, with no pop.
      */
-    fun draw(canvas: Canvas, w: Float, h: Float, cloud: Cloud, alpha: Float, tint: Int, drift: Float = 0f) {
+    fun draw(canvas: Canvas, w: Float, h: Float, cloud: Cloud, alpha: Float, tint: Int, drift: Float = 0f) =
+        draw(canvas, w, h, cloud.x, cloud.y, cloud.widthW, cloud.aspect, cloud.seed, alpha, tint, drift)
+
+    /** Same as above with the cloud's numbers loose, so a renderer can draw a varying layout without allocating. */
+    fun draw(
+        canvas: Canvas, w: Float, h: Float, x: Float, y: Float, widthW: Float, aspect: Float, seed: Int,
+        alpha: Float, tint: Int, drift: Float = 0f,
+    ) {
         val layerAlpha = cloudLayerAlpha(alpha)
         if (layerAlpha == 0 || w <= 0f || h <= 0f) return
-        val length = cloud.widthW * w
-        val thick = length * cloud.aspect
+        val length = widthW * w
+        val thick = length * aspect
         val halfLen = length * 0.5f
         // The wrap span is the canvas plus the layer on both sides, so the jump happens fully out of view.
         val reach = halfLen * 1.3f
         val span = w + 2f * reach
-        val raw = (cloud.x + drift) * w + reach
+        val raw = (x + drift) * w + reach
         val cx = raw - floor(raw / span) * span - reach
-        val cy = cloud.y * h
+        val cy = y * h
         bounds.set(cx - reach, cy - thick * 2.4f, cx + reach, cy + thick * 2.4f)
         if (bounds.right < 0f || bounds.left > w || bounds.bottom < 0f || bounds.top > h) return
-        val puffs = shapes[cloud.seed] ?: shape(cloud.seed).also { shapes.put(cloud.seed, it) }
+        val puffs = shapes[seed] ?: shape(seed).also { shapes.put(seed, it) }
 
         paint.colorFilter = filterForTint(tint or OPAQUE)
         paint.shader = unitPuff

@@ -33,6 +33,15 @@ class UnlockFadeTest {
         assertTrue(worth(age = 60_001, prev = noon, cur = noonLater))
     }
 
+    @Test fun brightToDarkJumpsButDuskAndDarkToBrightFade() {
+        val dusk = SkySchedule.fixedState(TestData.celestial, palette.require("sky-1848"))
+        assertFalse(worth(prev = noon, cur = night, age = 3_600_000))
+        assertTrue(worth(prev = dusk, cur = night, age = 3_600_000))
+        assertTrue(worth(prev = night, cur = noon))
+        val blend = WallpaperFrame.blend(still(noon), still(night), 0.9f)
+        assertTrue(UnlockFade.worthFading(true, 120_000, blend, still(night)))
+    }
+
     @Test fun neverWithinTheFirstMinute() {
         assertFalse(worth(age = 59_000))
         assertFalse(worth(age = 60_000))
@@ -122,7 +131,7 @@ class UnlockFadeTest {
 
     @Test fun aPartialBlendCanStillDifferFromItsOriginalSky() {
         val previous = WallpaperFrame.blend(still(night), still(noon), 0.8f)
-        assertTrue(UnlockFade.worthFading(true, 120_000, previous, still(night)))
+        assertFalse(UnlockFade.worthFading(true, 120_000, previous, still(night)))
     }
 
     @Test fun aRecentlyPublishedLockBlendMatchesItsDestinationOnHome() {

@@ -125,7 +125,7 @@ class MoonPath(
 /** Cloud ellipses, in fractions of canvas width and height. */
 data class CloudShape(val x: Float, val y: Float, val width: Float, val height: Float, val dayAlpha: Float, val edgeAlpha: Float, val twilightOnly: Boolean)
 
-class Clouds(val shapes: List<CloudShape>, val driftPerMinute: Float, val fps: Int, val fadeFrom: Float, val fadeTo: Float, val edgeTo: Float) {
+class Clouds(val shapes: List<CloudShape>, val driftPerMinute: Float, val fps: Int, val fadeFrom: Float, val fadeTo: Float, val edgeTo: Float, val variation: CloudVariation = CloudVariation.parse(null)) {
     companion object {
         fun parse(o: JSONObject?): Clouds {
             val data = o ?: JSONObject(DEFAULT_CLOUDS)
@@ -133,7 +133,7 @@ class Clouds(val shapes: List<CloudShape>, val driftPerMinute: Float, val fps: I
             return Clouds((0 until list.length()).map { i ->
                 val s = list.getJSONObject(i)
                 CloudShape(s.getDouble("x").toFloat(), s.getDouble("y").toFloat(), s.getDouble("width").toFloat(), s.getDouble("height").toFloat(), s.getDouble("day_alpha").toFloat(), s.getDouble("edge_alpha").toFloat(), s.optBoolean("twilight_only", false))
-            }, data.getDouble("drift_per_minute").toFloat(), data.getInt("fps"), data.getDouble("fade_from").toFloat(), data.getDouble("fade_to").toFloat(), data.getDouble("edge_to").toFloat())
+            }, data.getDouble("drift_per_minute").toFloat(), data.getInt("fps"), data.getDouble("fade_from").toFloat(), data.getDouble("fade_to").toFloat(), data.getDouble("edge_to").toFloat(), CloudVariation.parse(data.optJSONObject("variation")))
         }
         private const val DEFAULT_CLOUDS = """{"drift_per_minute":0.04,"fps":4,"fade_from":-6,"fade_to":0,"edge_to":30,"shapes":[{"x":0.25,"y":0.32,"width":0.42,"height":0.055,"day_alpha":0.10,"edge_alpha":0.18},{"x":0.72,"y":0.53,"width":0.36,"height":0.045,"day_alpha":0.13,"edge_alpha":0.22},{"x":0.48,"y":0.7,"width":0.48,"height":0.05,"day_alpha":0,"edge_alpha":0.20,"twilight_only":true}]}"""
     }
@@ -142,6 +142,158 @@ class Clouds(val shapes: List<CloudShape>, val driftPerMinute: Float, val fps: I
 class DayMoon(val maxAlpha: Float, val fadeTo: Float) {
     companion object {
         fun parse(o: JSONObject?) = DayMoon(o?.optDouble("max_alpha", 0.18)?.toFloat() ?: 0.18f, o?.optDouble("fade_to", 3.0)?.toFloat() ?: 3f)
+    }
+}
+
+/**
+ * Real-sun height. In the first stretch above the horizon the disc climbs [perDegree] of the height per
+ * degree (the golden-hour look); higher up the climb is squeezed (a p-norm soft minimum) so the disc
+ * approaches [top] but never leaves the picture, not even at the zenith of the tropics.
+ */
+class SeasonalSun(val perDegree: Float, val top: Float, val sharpness: Float) {
+    /** Climb above the horizon line [y0], as a fraction of the height, for an elevation above 0. */
+    fun lift(elevation: Float, y0: Float): Float {
+        val cap = y0 - top
+        val linear = perDegree * elevation
+        if (linear <= 0f) return 0f
+        val norm = Math.pow(
+            (Math.pow(linear.toDouble(), sharpness.toDouble()) + Math.pow(cap.toDouble(), sharpness.toDouble())),
+            1.0 / sharpness,
+        ).toFloat()
+        return linear * cap / norm
+    }
+
+    companion object {
+        fun parse(o: JSONObject?) = SeasonalSun(
+            o?.optDouble("per_degree", 0.0150)?.toFloat() ?: 0.0150f,
+            o?.optDouble("top", 0.066)?.toFloat() ?: 0.066f,
+            o?.optDouble("sharpness", 6.0)?.toFloat() ?: 6f,
+        )
+    }
+}
+
+/**
+ * Moonlight washes out the faint stars. [maxDim] is the share a faint star loses at full moonlight
+ * right next to the moon; far away it loses [farShare] of that. Stars with a base opacity of [brightFrom]
+ * or less are faint, and at [brightTo] or more they are untouched.
+ */
+class Moonlight(
+    val maxDim: Float,
+    val brightFrom: Float,
+    val brightTo: Float,
+    val farShare: Float,
+    /** Distances (in canvas widths) where the dimming starts to ease and where it reaches the far share. */
+    val nearRadius: Float,
+    val farRadius: Float,
+    /** Moon illumination below which it adds no light, and where it counts in full. */
+    val illuminationFrom: Float,
+    val illuminationTo: Float,
+    /** Altitude (degrees) where the moon's light is complete. */
+    val altitudeFull: Float,
+) {
+    /** 0 (no moonlight) to 1, from the lit fraction, the altitude and an eclipse. */
+    fun strength(illumination: Float, altitude: Float, eclipse: Float): Float =
+        ColorMath.smoothstep(illuminationFrom, illuminationTo, illumination) *
+            ColorMath.smoothstep(0f, altitudeFull, altitude) * (1f - eclipse.coerceIn(0f, 1f))
+
+    /** What is left of a star of base opacity [starAlpha], [distance] canvas widths from the moon. */
+    fun survival(moonlight: Float, starAlpha: Float, distance: Float): Float {
+        if (moonlight <= 0f) return 1f
+        val faint = 1f - ColorMath.smoothstep(brightFrom, brightTo, starAlpha)
+        val near = 1f - ColorMath.smoothstep(nearRadius, farRadius, distance)
+        return 1f - moonlight * maxDim * faint * (farShare + (1f - farShare) * near)
+    }
+
+    companion object {
+        fun parse(o: JSONObject?) = Moonlight(
+            maxDim = o?.optDouble("max_dim", 0.7)?.toFloat() ?: 0.7f,
+            brightFrom = o?.optDouble("bright_from", 0.72)?.toFloat() ?: 0.72f,
+            brightTo = o?.optDouble("bright_to", 0.92)?.toFloat() ?: 0.92f,
+            farShare = o?.optDouble("far_share", 0.55)?.toFloat() ?: 0.55f,
+            nearRadius = o?.optDouble("near_radius", 0.12)?.toFloat() ?: 0.12f,
+            farRadius = o?.optDouble("far_radius", 0.65)?.toFloat() ?: 0.65f,
+            illuminationFrom = o?.optDouble("illumination_from", 0.08)?.toFloat() ?: 0.08f,
+            illuminationTo = o?.optDouble("illumination_to", 0.85)?.toFloat() ?: 0.85f,
+            altitudeFull = o?.optDouble("altitude_full", 12.0)?.toFloat() ?: 12f,
+        )
+    }
+}
+
+/**
+ * A soft warm glow at the horizon, centred under the sun, while it is in twilight: it grows in from
+ * [inFrom] to [inTo] degrees of (palette) sun elevation and is gone again between [outFrom] and [outTo].
+ * Size is in canvas widths (radius) and heights (vertical radius); [centerY] is a fraction of the height.
+ */
+class HorizonGlow(
+    val color: Int,
+    val maxAlpha: Float,
+    val inFrom: Float,
+    val inTo: Float,
+    val outFrom: Float,
+    val outTo: Float,
+    val centerY: Float,
+    val radiusW: Float,
+    val radiusH: Float,
+) {
+    fun intensity(sunElevation: Float): Float =
+        ColorMath.smoothstep(inFrom, inTo, sunElevation) * (1f - ColorMath.smoothstep(outFrom, outTo, sunElevation))
+
+    companion object {
+        fun parse(o: JSONObject?) = HorizonGlow(
+            color = parseHex(o?.optString("color", "#FFA66B") ?: "#FFA66B"),
+            maxAlpha = o?.optDouble("max_alpha", 0.2)?.toFloat() ?: 0.2f,
+            inFrom = o?.optDouble("in_from", -10.0)?.toFloat() ?: -10f,
+            inTo = o?.optDouble("in_to", -3.0)?.toFloat() ?: -3f,
+            outFrom = o?.optDouble("out_from", 3.0)?.toFloat() ?: 3f,
+            outTo = o?.optDouble("out_to", 14.0)?.toFloat() ?: 14f,
+            centerY = o?.optDouble("center_y", 0.95)?.toFloat() ?: 0.95f,
+            radiusW = o?.optDouble("radius_w", 0.8)?.toFloat() ?: 0.8f,
+            radiusH = o?.optDouble("radius_h", 0.24)?.toFloat() ?: 0.24f,
+        )
+    }
+}
+
+/**
+ * Cloud layout that changes with the date. [variants] distinct shapes per cloud keep the painter's cache
+ * and memory flat; each day picks one of them and shifts the position and length within the given spans
+ * (fractions of the canvas). Seed 0 is the layout of celestial.json, untouched.
+ */
+class CloudVariation(
+    val variants: Int,
+    val shiftX: Float,
+    val shiftY: Float,
+    val widthScale: Float,
+) {
+    private fun hash(seed: Int, index: Int, salt: Int): Int {
+        var h = seed * -0x61c88647 + index * 0x2545F491 + salt * 0x27d4eb2f
+        h = h xor (h ushr 15)
+        h *= -0x7a143595
+        h = h xor (h ushr 13)
+        h *= -0x3d4d51cb
+        return h xor (h ushr 16)
+    }
+
+    /** Uniform in -1..1, fixed by (seed, cloud, salt). */
+    private fun unit(seed: Int, index: Int, salt: Int): Float = (hash(seed, index, salt) ushr 8) / 8388608f - 1f
+
+    fun active(seed: Int) = seed != 0
+
+    /** Which of the [variants] shapes cloud [index] takes (the painter's seed is variants * (index + 1) + variant; the reference layout keeps seed = index). */
+    fun variant(seed: Int, index: Int): Int = if (seed == 0) 0 else (hash(seed, index, 0) ushr 1) % variants
+
+    fun painterSeed(seed: Int, index: Int): Int = if (seed == 0) index else variants * (index + 1) + variant(seed, index)
+
+    fun dx(seed: Int, index: Int) = if (seed == 0) 0f else unit(seed, index, 1) * shiftX
+    fun dy(seed: Int, index: Int) = if (seed == 0) 0f else unit(seed, index, 2) * shiftY
+    fun widthFactor(seed: Int, index: Int) = if (seed == 0) 1f else 1f + unit(seed, index, 3) * widthScale
+
+    companion object {
+        fun parse(o: JSONObject?) = CloudVariation(
+            variants = o?.optInt("variants", 6)?.coerceAtLeast(1) ?: 6,
+            shiftX = o?.optDouble("shift_x", 0.14)?.toFloat() ?: 0.14f,
+            shiftY = o?.optDouble("shift_y", 0.035)?.toFloat() ?: 0.035f,
+            widthScale = o?.optDouble("width_scale", 0.18)?.toFloat() ?: 0.18f,
+        )
     }
 }
 
@@ -172,10 +324,17 @@ class Celestial(
     val live: LiveSky,
     val clouds: Clouds = Clouds.parse(null),
     val dayMoon: DayMoon = DayMoon.parse(null),
+    val seasonalSun: SeasonalSun = SeasonalSun.parse(null),
+    val moonlight: Moonlight = Moonlight.parse(null),
+    val glow: HorizonGlow = HorizonGlow.parse(null),
 ) {
     /** Vertical position (fraction of height) of the sun at [elevation] degrees. */
     fun sunY(elevation: Float): Float =
         sunY0 - (if (elevation >= 0f) sunPerDegree else sunBelowPerDegree) * elevation
+
+    /** Vertical position of the sun at its real [elevation]: higher in summer, lower in winter (see [SeasonalSun]). */
+    fun seasonalSunY(elevation: Float): Float =
+        if (elevation <= 0f) sunY(elevation) else sunY0 - seasonalSun.lift(elevation, sunY0)
 
     companion object {
         fun parse(json: String): Celestial {
@@ -230,6 +389,9 @@ class Celestial(
                 live = LiveSky.parse(root.getJSONObject("live")),
                 clouds = Clouds.parse(root.optJSONObject("clouds")),
                 dayMoon = DayMoon.parse(root.optJSONObject("day_moon")),
+                seasonalSun = SeasonalSun.parse(path.optJSONObject("seasonal")),
+                moonlight = Moonlight.parse(root.optJSONObject("moonlight")),
+                glow = HorizonGlow.parse(root.optJSONObject("horizon_glow")),
             )
         }
     }

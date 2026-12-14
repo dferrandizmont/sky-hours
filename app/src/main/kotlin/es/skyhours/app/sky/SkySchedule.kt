@@ -61,6 +61,14 @@ data class SkyState(
     val meteorSeed: Int? = null,
     val showerSeed: Int? = null,
     val dayMoon: DayMoonState? = null,
+    /** Height of the sun disc (fraction of the canvas); null: the nominal height of [sunElevation]. Real-sun mode sets it from the real elevation. */
+    val sunY: Float? = null,
+    /** 0..1: how much moonlight washes out the faint stars (real moon only; 0 is the full field). */
+    val moonlight: Float = 0f,
+    /** 0..1: strength of the warm horizon glow under the sun (automatic schedules only). */
+    val horizonGlow: Float = 0f,
+    /** The local date's number for the cloud layout; 0 is the layout of celestial.json. */
+    val cloudSeed: Int = 0,
 ) {
     fun withMoon(look: MoonLook) = copy(moon = look)
 
@@ -96,10 +104,10 @@ data class SkyState(
             val (r, g, b) = ColorMath.mixOklch(a.colors.last(), b.colors.last(), mix)
             cloudTint(celestial, ColorMath.toArgb(r, g, b))
         }
-        clouds(celestial, enabled, oled, driftSeconds) { _, shape, alpha, drift ->
-            val halfWidth = shape.width / 2f
-            val x = (shape.x + drift + halfWidth).mod(1f + shape.width) - halfWidth
-            add(VisibleCloud(x, shape.y, shape.width, shape.height, alpha, color))
+        clouds(celestial, enabled, oled, driftSeconds) { _, cx, cy, width, height, _, alpha, drift ->
+            val halfWidth = width / 2f
+            val x = (cx + drift + halfWidth).mod(1f + width) - halfWidth
+            add(VisibleCloud(x, cy, width, height, alpha, color))
         }
     }
 
@@ -109,10 +117,14 @@ data class SkyState(
         return ColorMath.mixRgb(horizonColor, sunlight, 0.6f)
     }
 
-    /** The renderer reuses the geometry and lets the painter wrap at the edge of its soft bounds. */
+    /**
+     * The renderer reuses the geometry and lets the painter wrap at the edge of its soft bounds.
+     * [draw] gets the cloud's centre, length and height (fractions of the canvas, for this day's layout),
+     * its painter seed (a bounded set: cloud index times variants plus variant), alpha and drift.
+     */
     internal inline fun clouds(
         celestial: Celestial, enabled: Boolean, oled: Boolean, driftSeconds: Double,
-        draw: (index: Int, shape: CloudShape, alpha: Float, drift: Float) -> Unit,
+        draw: (index: Int, x: Float, y: Float, width: Float, height: Float, seed: Int, alpha: Float, drift: Float) -> Unit,
     ) {
         if (!enabled || oled) return
         val data = celestial.clouds
@@ -123,7 +135,14 @@ data class SkyState(
         for (index in data.shapes.indices) {
             val shape = data.shapes[index]
             val alpha = light * if (shape.twilightOnly) shape.edgeAlpha * edge else shape.dayAlpha + (shape.edgeAlpha - shape.dayAlpha) * edge
-            if (alpha > 0f) draw(index, shape, alpha, drift)
+            if (alpha <= 0f) continue
+            val variation = data.variation
+            val width = shape.width * variation.widthFactor(cloudSeed, index)
+            draw(
+                index, (shape.x + variation.dx(cloudSeed, index)),
+                (shape.y + variation.dy(cloudSeed, index)).coerceIn(0.05f, 0.9f),
+                width, shape.height * width / shape.width, variation.painterSeed(cloudSeed, index), alpha, drift,
+            )
         }
     }
 }
@@ -386,7 +405,9 @@ object SkySchedule {
         pureSky: Sky? = null,
     ): SkyState {
         val day = events.takeIf { config.skyEvents && config.mode is SkyMode.Auto }
-        val state = withRealMoon(resolveSky(palette, celestial, config, instant, zone, pureSky), celestial, config, instant, day)
+        var state = withRealMoon(resolveSky(palette, celestial, config, instant, zone, pureSky), celestial, config, instant, day)
+        state = state.copy(cloudSeed = cloudSeed(celestial, config, instant, zone))
+        if (config.mode is SkyMode.Auto) state = state.copy(horizonGlow = celestial.glow.intensity(state.sunElevation))
         return if (day == null) state else state.copy(
             meteorSeed = day.meteorSeed(instant, state.starsOpacity),
             showerSeed = day.showerSeed(instant),
@@ -396,6 +417,37 @@ object SkySchedule {
     internal fun isShootingStarNight(
         palette: SkyPalette, celestial: Celestial, config: ScheduleConfig, instant: Instant, zone: ZoneId,
     ): Boolean = resolveSky(palette, celestial, config, instant, zone, pureSky = null).isShootingStarNight
+
+    /**
+     * The layout seed of the clouds for the local date of [instant] (never 0, which is the reference layout).
+     * Where the sun is still up around local midnight (polar day, white nights) the layout would change in
+     * plain view, so the date's seed does not apply there: the reference layout stays until a dark midnight.
+     */
+    internal fun cloudSeed(celestial: Celestial, config: ScheduleConfig, instant: Instant, zone: ZoneId): Int {
+        val lat = config.latitude
+        val lon = config.longitude
+        val located = lat != null && lon != null && lat in -90.0..90.0 && lon in -180.0..180.0
+        // The real-sun schedule lives on its city's solar day; everything else on the phone's calendar.
+        val day = if (located && (config.mode as? SkyMode.Auto)?.kind == ScheduleKind.SUN) {
+            selectSunDay(config, instant.atZone(zone)).let { it.date to it.zone }
+        } else {
+            instant.atZone(zone).toLocalDate() to zone
+        }
+        if (located) {
+            val elevation = Solar.elevation(day.first.atStartOfDay(day.second).toInstant(), lat!!, lon!!)
+            if (elevation > celestial.clouds.fadeFrom) return 0
+        }
+        return cloudSeedOf(day.first)
+    }
+
+    /** Stable, never 0, and the same for every surface that shows [date]. */
+    internal fun cloudSeedOf(date: LocalDate): Int {
+        var h = date.toEpochDay().toInt() * -0x61c88647 + 0x1234567
+        h = h xor (h ushr 16)
+        h *= 0x45d9f3b
+        h = h xor (h ushr 16)
+        return if (h == 0) 1 else h
+    }
 
     private fun withRealMoon(
         state: SkyState,
@@ -421,6 +473,7 @@ object SkySchedule {
                 ColorMath.smoothstep(MoonPhase.HORIZON.toFloat(), celestial.dayMoon.fadeTo, altitude) *
                 ColorMath.smoothstep(0f, NEW_MOON_ILLUMINATION, look.illumination)
             return state.copy(
+                moonlight = celestial.moonlight.strength(look.illumination, altitude, eclipse),
                 moon = actualLook,
                 moonX = x,
                 moonY = y,
@@ -454,8 +507,10 @@ object SkySchedule {
                     }
                 }
                 val angles = Solar.hourAngleAndDeclination(instant, lon)
+                val realElevation = Solar.elevation(lat, angles).toFloat()
                 return state.copy(
-                    starsOpacity = celestial.stars.strength(Solar.elevation(lat, angles).toFloat()),
+                    sunY = celestial.seasonalSunY((realElevation - Solar.HORIZON).toFloat()), // sunrise sits on the reference horizon line
+                    starsOpacity = celestial.stars.strength(realElevation),
                     sunX = if (config.sunArc) SkyPath.xAt(angles.first, angles.second, lat, Solar.HORIZON, celestial.sunArc)
                     else celestial.sunX,
                 )

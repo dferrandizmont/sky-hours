@@ -123,7 +123,7 @@ class SkyEventsTest {
         val before = Instant.parse("2028-12-31T12:00:00Z")
         val lookup = events.upcomingForDay(before.atZone(madrid).toLocalDate(), zone = madrid, lat = latitude, lon = longitude)
         val eclipse = lookup(before)
-        assertEquals(SkyEvents.Upcoming(SkyEvents.Type.LUNAR_ECLIPSE, "event_lunar_total", 0, null, false), eclipse)
+        assertEquals(SkyEvents.Upcoming(SkyEvents.Type.LUNAR_ECLIPSE, "event_lunar_total", 0, null, false), eclipse?.copy(visibleStart = null, visibleEnd = null))
         assertEquals(LocalTime.of(17, 52),
             events.upcoming(before, zone = ZoneId.of("Europe/Rome"), lat = 41.90, lon = 12.49)?.time)
         val after = Instant.parse("2028-12-31T22:00:00Z")
@@ -132,7 +132,7 @@ class SkyEventsTest {
         assertEquals(SkyEvents.Upcoming(
             SkyEvents.Type.LUNAR_ECLIPSE, "event_lunar_total", 0, LocalTime.of(5, 23), true, LocalDate.parse("2029-06-26"),
         ),
-            events.upcoming(evening, days = 0, zone = madrid, lat = latitude, lon = longitude))
+            events.upcoming(evening, days = 0, zone = madrid, lat = latitude, lon = longitude)?.copy(visibleStart = null, visibleEnd = null))
     }
 
     @Test fun theSameEclipseMovesFromTonightToTodayAfterLocalMidnight() {
@@ -140,7 +140,7 @@ class SkyEventsTest {
         val before = upcoming("2029-06-25T21:59:00Z")!!
         assertEquals(SkyEvents.Upcoming(
             SkyEvents.Type.LUNAR_ECLIPSE, "event_lunar_total", 0, LocalTime.of(5, 23), true, LocalDate.parse("2029-06-26"),
-        ), before)
+        ), before.copy(visibleStart = null, visibleEnd = null))
         assertEquals(before.copy(tonight = false, peakDate = null), upcoming("2029-06-25T23:00:00Z"))
     }
 
@@ -167,6 +167,45 @@ class SkyEventsTest {
         assertEquals(LocalTime.of(5, 23), upcoming(visible.end.minusSeconds(1))?.time)
         assertNull(upcoming(visible.end))
         assertNull(upcoming(Instant.parse("2029-06-26T05:10:00Z")))
+    }
+
+    @Test fun eclipseWindowMatchesTheSelectedVisibleInterval() {
+        val at = Instant.parse("2029-06-25T18:00:00Z")
+        val eclipse = events.eclipses.single { it.maximum == Instant.parse("2029-06-26T03:23:00Z") }
+        val visible = eclipse.visibleIntervals(latitude, longitude).single()
+        val upcoming = events.upcoming(at, days = 0, zone = madrid, lat = latitude, lon = longitude)!!
+        assertEquals(visible.start.atZone(madrid).toLocalTime(), upcoming.visibleStart)
+        assertEquals(visible.end.atZone(madrid).toLocalTime(), upcoming.visibleEnd)
+    }
+
+    @Test fun darkWindowsHandlePolarMoonAndMidnightCrossing() {
+        val base = LocalDate.parse("2027-01-01")
+        val windows = (0L..30L).map { day ->
+            val start = base.plusDays(day).atTime(18, 0).toInstant(utc)
+            events.darkWindow(SkyEvents.Night(base.plusDays(day), start, start.plusSeconds(12 * 3600)), 90.0, 0.0)
+        }
+        assertTrue(windows.any { it.upAllNight && it.interval == null })
+        assertTrue(windows.any { it.downAllNight && it.interval != null })
+        val crossing = (0L..30L).any { day ->
+            val date = base.plusDays(day)
+            val start = date.atTime(18, 0).toInstant(utc)
+            val night = SkyEvents.Night(date, start, start.plusSeconds(12 * 3600))
+            val window = events.darkWindow(night, latitude, longitude)
+            val midnight = date.plusDays(1).atStartOfDay().toInstant(utc)
+            window.interval?.let { !window.downAllNight && it.start < midnight && it.end > midnight } == true
+        }
+        assertTrue(crossing)
+    }
+
+    @Test fun showerDetailsRequireAPlace() {
+        val from = Instant.parse("2027-08-11T00:00:00Z")
+        val unknown = events.upcoming(from, zone = madrid)!!
+        assertNull(unknown.darkStart)
+        assertNull(unknown.darkEnd)
+        assertFalse(unknown.moonUpAllNight)
+        val known = events.upcoming(from, zone = madrid, lat = latitude, lon = longitude)!!
+        assertTrue(known.darkStart != null || known.moonUpAllNight)
+        assertEquals(known.darkStart == null, known.darkEnd == null)
     }
 
     @Test fun meteorIsStableInEachThreeMinuteBucketAndOnlyDuringTheNearestNight() {

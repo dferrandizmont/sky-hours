@@ -110,6 +110,7 @@ class ScreenSemanticsTest {
 
     private val app get() = ApplicationProvider.getApplicationContext<Application>() as SkyHoursApp
     private fun str(id: Int) = rule.activity.getString(id)
+    private fun str(id: Int, vararg args: Any) = rule.activity.getString(id, *args)
 
     private fun configure(lock: LockMode = LockMode.NONE, onboarded: Boolean = true) = runBlocking {
         app.settings.update {
@@ -744,6 +745,96 @@ class ScreenSemanticsTest {
             assertEquals(str(done), message.get())
             assertTrue("The still wallpaper uses the generic sky", wallpaper.getBitmap(flag)?.sameAs(expectedStill) == true)
         }
+    }
+
+    @Test fun theSheetOffersTheStillImageOnlyWhenItLooksDifferentFromTodaysSky() {
+        configure()
+        val sky = app.palette.require("sky-2330")
+        val generic = SkySchedule.fixedState(app.celestial, sky)
+        val today = generic.copy(moon = MoonPhase.lookAt(Instant.parse("2026-12-04T22:00:00Z")),
+            moonOpacity = 1f, moonX = 0.5f, moonY = 0.3f)
+        assertTrue(previewDiffers(today, generic.copy(moonOpacity = 0f)))
+        assertFalse(previewDiffers(generic, generic))
+        // A moon that is not in either image does not matter.
+        assertFalse(previewDiffers(generic.copy(moonOpacity = 0f, moonX = 0.1f), generic.copy(moonOpacity = 0f, moonX = 0.9f)))
+        val preview = mutableStateOf<SkyTilePreview?>(null)
+        show { vm -> SkyDetailBody(vm, sky, AppSettings(), sky.minutes, {}, preview = preview.value) }
+        val label = str(R.string.detail_preview_today)
+        rule.onAllNodes(hasText(label)).assertCountEquals(0)
+        rule.runOnIdle { preview.value = SkyTilePreview(generic, DatedTime(sky.minutes, LocalDate.of(2026, 12, 5))) }
+        rule.onAllNodes(hasText(label)).assertCountEquals(0)
+        rule.runOnIdle { preview.value = SkyTilePreview(today, DatedTime(sky.minutes, LocalDate.of(2026, 12, 5))) }
+        rule.onAllNodes(hasText(label)).assertCountEquals(1)
+    }
+
+    @Test @Config(qualifiers = "w412dp-h915dp-port-mdpi", shadows = [CopyingWallpaperManager::class])
+    fun theStillImagePreviewShowsExactlyWhatIsSavedAndNeedsNoExtraRoom() {
+        configure()
+        val settings = AppSettings(grain = false)
+        val sky = app.palette.require("sky-2330")
+        val generic = SkySchedule.fixedState(app.celestial, sky)
+        val today = generic.copy(moon = MoonPhase.lookAt(Instant.parse("2026-12-04T22:00:00Z")),
+            moonOpacity = 1f, moonX = 0.5f, moonY = 0.3f)
+        val preview = SkyTilePreview(today, DatedTime(sky.minutes, LocalDate.of(2026, 12, 5)),
+            instant = Instant.parse("2026-12-04T22:00:00Z"))
+        val message = AtomicReference<String>()
+        show { vm -> SkyDetailBody(vm, sky, settings, sky.minutes, { message.set(it.message) }, preview = preview) }
+
+        val name = str(R.string.sky_2330)
+        val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton)
+        val todayChip = rule.onNode(radio.and(hasText(str(R.string.detail_preview_today))))
+        val stillChip = rule.onNode(radio.and(hasText(str(R.string.detail_preview_still))))
+        // The two choices are one group of radio-like options; today's sky is the one shown first.
+        todayChip.assertIsSelected()
+        stillChip.assertIsNotSelected()
+        rule.onNodeWithContentDescription(str(R.string.detail_preview_group_cd)).assertExists()
+        rule.onNodeWithContentDescription(str(R.string.detail_preview_cd_today, name)).assertExists()
+        rule.onNodeWithText(str(R.string.detail_image_hint_today)).assertExists()
+        val heightBefore = rule.onNodeWithContentDescription(str(R.string.detail_preview_cd_today, name))
+            .fetchSemanticsNode().size
+        val buttonTop = rule.onNodeWithText(str(R.string.detail_as_image)).fetchSemanticsNode().boundsInRoot.top
+
+        stillChip.performClick()
+        stillChip.assertIsSelected()
+        todayChip.assertIsNotSelected()
+        val still = rule.onNodeWithContentDescription(str(R.string.detail_preview_cd_still, name))
+        assertEquals(heightBefore, still.fetchSemanticsNode().size)
+        assertEquals(buttonTop, rule.onNodeWithText(str(R.string.detail_as_image)).fetchSemanticsNode().boundsInRoot.top, 0.5f)
+        rule.onNodeWithText(str(R.string.detail_image_hint)).assertExists()
+        rule.onNodeWithText(str(R.string.detail_save_png_hint)).assertExists()
+        rule.onNodeWithText(str(R.string.detail_save_png_hint_today)).assertDoesNotExist()
+
+        val (width, height) = WallpaperActions.imageSize(rule.activity)
+        fun render(state: SkyState) = createBitmap(width, height).also {
+            app.renderer.draw(Canvas(it), width.toFloat(), height.toFloat(), state, settings.renderOptions())
+        }
+        fun savePng(name: String): Bitmap {
+            message.set(null)
+            val uri = Uri.parse("content://es.skyhours.test/$name.png")
+            val output = ByteArrayOutputStream()
+            shadowOf(rule.activity.contentResolver).registerOutputStream(uri, output)
+            rule.onNodeWithText(str(R.string.detail_save_png)).performScrollTo().performClick()
+            val document = shadowOf(rule.activity).nextStartedActivityForResult
+            rule.runOnIdle {
+                rule.activity.activityResultRegistry.dispatchResult(document.requestCode, Activity.RESULT_OK, Intent().setData(uri))
+            }
+            rule.waitUntil(15_000) { message.get() != null }
+            val bytes = output.toByteArray()
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        }
+        assertTrue("With the still image shown, the copy is the still image", savePng("still").sameAs(render(generic)))
+
+        // The image applied as wallpaper is the one that was on screen.
+        rule.onNodeWithText(str(R.string.detail_target_home)).performScrollTo().performClick()
+        rule.onNodeWithText(str(R.string.detail_as_image)).performScrollTo().performClick()
+        awaitOnMainLooper { message.get() == str(R.string.detail_image_done_home) }
+        val wallpaper = shadowOf(rule.activity.getSystemService(WallpaperManager::class.java))
+        assertTrue(wallpaper.getBitmap(WallpaperManager.FLAG_SYSTEM)?.sameAs(render(generic)) == true)
+
+        todayChip.performClick()
+        todayChip.assertIsSelected()
+        rule.onNodeWithText(str(R.string.detail_image_hint_today)).assertExists()
+        assertTrue("With today's sky shown, the copy is today's sky", savePng("today").sameAs(render(today)))
     }
 
     @Implements(WallpaperManager::class)

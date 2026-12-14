@@ -2,6 +2,16 @@
 
 *[Versión en español](CHANGELOG.es.md)*
 
+## 1.3.0 — 2026-12-14
+
+- With Real sun, the sun follows the seasons: high at noon in summer, lower in winter, as it is in your city.
+- Moonlight hides the faintest stars, more so near the moon; on moonless nights the whole star field is back.
+- At sunrise and sunset a soft warm glow sits on the horizon on the sun's side.
+- The clouds change a little every day and stay the same through the day.
+- Unlocking at night after looking at a bright sky shows the dark sky at once, without fading from bright.
+- In a sky's details you can switch the preview between today's sky and the still image exactly as it will be applied.
+- For a lunar eclipse, Home shows the hours it can be seen from your city; for a meteor shower, the darkest stretch of the night without the moon.
+
 ## 1.2.2 — 2026-12-14
 
 - Search also finds a city by the name people use there: München, Wien, Praha or København.

@@ -206,3 +206,6 @@ docs/readme/es/13-clouds-meteors.png
 tool/publish/README.md
 tool/publish/README.es.md
 CHANGELOG.es.md
+app/src/test/kotlin/es/skyhours/app/sky/CompareRenderTest.kt
+app/src/test/kotlin/es/skyhours/app/sky/Render130LogicTest.kt
+app/src/test/kotlin/es/skyhours/app/ui/SkyStringsTest.kt

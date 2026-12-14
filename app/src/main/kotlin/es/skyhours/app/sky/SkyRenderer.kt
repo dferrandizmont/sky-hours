@@ -78,9 +78,19 @@ class SkyRenderer internal constructor(
     private val moonHalo by lazy { moonHaloProfile.sprite(1f + live.moonAlpha) }
     private val starPeriods = DoubleArray(celestial.stars.size)
     private val starPhases = DoubleArray(celestial.stars.size)
-    private val cloudShapes = celestial.clouds.shapes.mapIndexed { index, shape ->
-        CloudPainter.Cloud(shape.x, shape.y, shape.width, aspect = shape.height / shape.width, seed = index)
-    }.toTypedArray()
+    // One unit glow shared by every surface; the canvas scales and moves it (nothing is built per frame).
+    private val glowShader: Shader = RadialGradient(
+        0f, 0f, 1f,
+        intArrayOf(
+            0xFF000000.toInt() or (celestial.glow.color and 0xFFFFFF),
+            (0xB8 shl 24) or (celestial.glow.color and 0xFFFFFF),
+            (0x5C shl 24) or (celestial.glow.color and 0xFFFFFF),
+            (0x1E shl 24) or (celestial.glow.color and 0xFFFFFF),
+            (celestial.glow.color and 0xFFFFFF),
+        ),
+        floatArrayOf(0f, 0.22f, 0.5f, 0.78f, 1f),
+        Shader.TileMode.CLAMP,
+    )
 
     init {
         val random = Random(20261204L)
@@ -137,6 +147,7 @@ class SkyRenderer internal constructor(
         private var recent: PreparedSky? = null
         private var previous: PreparedSky? = null
         private val starPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val glowPaint = Paint().apply { shader = glowShader }
         private val spritePaint = Paint(Paint.FILTER_BITMAP_FLAG)
         private val spriteBounds = RectF()
         private val cloudPainter by lazy(LazyThreadSafetyMode.NONE) { CloudPainter() }
@@ -169,6 +180,7 @@ class SkyRenderer internal constructor(
             } else {
                 canvas.drawRect(0f, 0f, width, height, sky.paint)
             }
+            if (sky.glowAlpha > 0) drawGlow(canvas, width, height, state.sunX, sky.glowAlpha, glowPaint)
             sky.starAlphas?.let { drawStars(canvas, width, height, it, animT, starPaint) }
             if (sky.cloudTint != 0) drawClouds(canvas, width, height, state, cloudT ?: 0.0, sky.cloudTint, cloudPainter)
             if (options.stars && shootingStars.isNotEmpty()) {
@@ -240,13 +252,14 @@ class SkyRenderer internal constructor(
             val paint = skyPaint(height, state, amp, oled)
             private val ungrained by lazy(LazyThreadSafetyMode.NONE) { strip(state, 0f, oled) }
             val starAlphas = if (options.stars && state.starsOpacity > MIN_LAYER_OPACITY) {
-                FloatArray(celestial.stars.size) { starBaseAlpha(state, ungrained.luminance, it) }
+                FloatArray(celestial.stars.size) { starBaseAlpha(state, ungrained.luminance, it) * moonSurvival(state, it, width, height) }
             } else null
+            val glowAlpha = if (oled) 0 else (state.horizonGlow.coerceIn(0f, 1f) * celestial.glow.maxAlpha * 255f + 0.5f).toInt()
             val cloudTint = if (options.clouds && hasVisibleClouds(state, options.oledNight)) {
                 state.cloudTint(celestial, ungrained.colorAt(1f))
             } else 0
             val dayMoonTint = state.dayMoon?.takeIf { options.sunMoon }?.let { ungrained.colorAt(it.y) } ?: 0
-            val sunY = celestial.sunY(state.sunElevation)
+            val sunY = state.sunY ?: celestial.sunY(state.sunElevation)
             val stillBodies: Picture? by lazy(LazyThreadSafetyMode.NONE) {
                 if (state.sunOpacity <= MIN_LAYER_OPACITY && state.moonOpacity <= MIN_LAYER_OPACITY) return@lazy null
                 bodyBuilds++
@@ -304,7 +317,7 @@ class SkyRenderer internal constructor(
         sunLayerAlpha(state.sunOpacity) > 0 || moonHaloAlpha(state, wave = 1f) > 0
 
     internal fun hasVisibleClouds(state: SkyState, oledNight: Boolean): Boolean {
-        state.clouds(celestial, enabled = true, oled = state.usesOledColors(oledNight), driftSeconds = 0.0) { _, _, alpha, _ ->
+        state.clouds(celestial, enabled = true, oled = state.usesOledColors(oledNight), driftSeconds = 0.0) { _, _, _, _, _, _, alpha, _ ->
             if (cloudLayerAlpha(alpha) > 0) return true
         }
         return false
@@ -542,11 +555,35 @@ class SkyRenderer internal constructor(
         }
     }
 
+    /** Faint stars fade in moonlight, most close to the moon. Computed once per prepared sky, not per frame. */
+    private fun moonSurvival(state: SkyState, i: Int, w: Float, h: Float): Float {
+        if (state.moonlight <= 0f) return 1f
+        val st = celestial.stars
+        val dx = (st.x[i] - state.moonX) * w
+        val dy = (st.y[i] - state.moonY) * h
+        return celestial.moonlight.survival(state.moonlight, st.alpha[i], hypot(dx, dy) / w)
+    }
+
+    /** The horizon glow: the unit radial gradient stretched to an ellipse under the sun's x. */
+    private fun drawGlow(canvas: Canvas, w: Float, h: Float, sunX: Float, alpha: Int, paint: Paint) {
+        val g = celestial.glow
+        val rx = g.radiusW * w
+        val ry = g.radiusH * h
+        val cx = sunX * w
+        val cy = g.centerY * h
+        paint.alpha = alpha
+        canvas.save()
+        canvas.translate(cx, cy)
+        canvas.scale(rx, ry)
+        canvas.drawRect(-1f, -1f, 1f, 1f, paint)
+        canvas.restore()
+    }
+
     private fun drawClouds(
         canvas: Canvas, w: Float, h: Float, state: SkyState, seconds: Double, tint: Int, painter: CloudPainter,
     ) {
-        state.clouds(celestial, enabled = true, oled = false, driftSeconds = seconds) { index, _, alpha, drift ->
-            painter.draw(canvas, w, h, cloudShapes[index], alpha, tint, drift)
+        state.clouds(celestial, enabled = true, oled = false, driftSeconds = seconds) { _, x, y, width, height, seed, alpha, drift ->
+            painter.draw(canvas, w, h, x, y, width, height / width, seed, alpha, tint, drift)
         }
     }
 

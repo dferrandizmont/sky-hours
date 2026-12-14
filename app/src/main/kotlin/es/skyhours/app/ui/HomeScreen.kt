@@ -322,6 +322,7 @@ fun HomeScreen(
                     short = short,
                     moonEvent = moonEvent,
                     skyEvent = skyEvent?.let { skyEventLabel(it, date) },
+                    skyEventDetail = skyEvent?.let { skyEventDetail(it) },
                     autoPlace = if (s.schedule == ScheduleKind.SUN && !s.fixed) placeLabel(s, cityOnly = true) else null,
                     placeIsAuto = s.placeAuto,
                     onChangePlace = onOpenSun,
@@ -444,7 +445,7 @@ internal fun rememberRenderOptions(s: AppSettings): RenderOptions = remember(s) 
 
 /** "Tomorrow: winter solstice": a quiet line under the moon, with a small mark so it reads as news, not as a moon fact. */
 @Composable
-private fun SkyEventLine(text: String) {
+private fun SkyEventLine(text: String, detail: String? = null) {
     Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(
             Icons.Filled.AutoAwesome,
@@ -452,7 +453,10 @@ private fun SkyEventLine(text: String) {
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(top = 2.dp).size(16.dp),
         )
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column {
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -533,6 +537,7 @@ private fun PreviewCard(
     short: Boolean,
     moonEvent: MoonPhase.Event?,
     skyEvent: String?,
+    skyEventDetail: String? = null,
     autoPlace: String?,
     placeIsAuto: Boolean,
     onChangePlace: () -> Unit,
@@ -596,7 +601,7 @@ private fun PreviewCard(
                             )
                         }
                     }
-                    if (skyEvent != null) SkyEventLine(skyEvent)
+                    if (skyEvent != null) SkyEventLine(skyEvent, skyEventDetail)
                     if (autoPlace != null) AutoPlaceLine(autoPlace, onChangePlace, Modifier.offset(x = (-8).dp), auto = placeIsAuto)
                     PreviewHint(time, shown = !isNow && !demoRunning)
                 }

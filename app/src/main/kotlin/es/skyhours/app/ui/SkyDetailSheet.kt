@@ -69,6 +69,7 @@ import es.skyhours.app.R
 import es.skyhours.app.data.AppSettings
 import es.skyhours.app.sky.ScheduleKind
 import es.skyhours.app.sky.Sky
+import es.skyhours.app.sky.SkyState
 import es.skyhours.app.wallpaper.StaticImageResult
 import es.skyhours.app.wallpaper.AppliedState
 import es.skyhours.app.wallpaper.Target
@@ -145,7 +146,13 @@ internal fun SkyDetailBody(
     val name = skyName(sky)
     val options = rememberRenderOptions(settings)
     val genericState = remember(sky) { vm.fixedState(sky) }
-    val previewState = preview?.state ?: genericState
+    val todayState = preview?.state ?: genericState
+    // Today's sky and the still image only get a switch when they look different: the image that will be applied is
+    // then one tap away from being seen. The choice is kept across rotation.
+    val canSwitchPreview = remember(todayState, genericState) { previewDiffers(todayState, genericState) }
+    var showStill by rememberSaveable { mutableStateOf(false) }
+    val stillShown = canSwitchPreview && showStill
+    val previewState = if (stillShown) genericState else todayState
 
     // A window held in landscape (the sheet is then at most 640 dp wide, still room for two panes): the sky and its
     // facts on the left, what to do with it on the right, so the buttons are in view without scrolling.
@@ -200,12 +207,19 @@ internal fun SkyDetailBody(
     }
 
     val header = @Composable {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(if (landscape) 16.dp else 20.dp)) {
             SkyCanvas(
                 previewState, options,
                 (if (landscape) Modifier.height(180.dp).width(180.dp * phoneRatio) else Modifier.width(132.dp).aspectRatio(phoneRatio))
                     .clip(RoundedCornerShape(24.dp))
-                    .semantics { contentDescription = name },
+                    .semantics {
+                        contentDescription = when {
+                            !canSwitchPreview -> name
+                            stillShown -> resources.getString(R.string.detail_preview_cd_still, name)
+                            else -> resources.getString(R.string.detail_preview_cd_today, name)
+                        }
+                    },
             )
             // The sky's name, schedule and four colours fill the column.
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -286,6 +300,22 @@ internal fun SkyDetailBody(
                 )
             }
         }
+        if (canSwitchPreview) {
+            // What is shown above is what "Set as still wallpaper" applies when "Still image" is chosen.
+            val previews = listOf(false to R.string.detail_preview_today, true to R.string.detail_preview_still)
+            val group = stringResource(R.string.detail_preview_group_cd)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = group }) {
+                previews.forEachIndexed { index, (still, label) ->
+                    SegmentedButton(
+                        selected = showStill == still,
+                        onClick = { showStill = still },
+                        shape = SegmentedButtonDefaults.itemShape(index, previews.size),
+                        label = { Text(stringResource(label)) },
+                    )
+                }
+            }
+        }
+        }
     }
 
     val actions = @Composable {
@@ -322,7 +352,7 @@ internal fun SkyDetailBody(
 
         Text(stringResource(R.string.detail_image_title), style = MaterialTheme.typography.titleMedium)
         Text(
-            stringResource(if (preview?.time != null) R.string.detail_image_hint_today else R.string.detail_image_hint),
+            stringResource(if (preview?.time != null && !stillShown) R.string.detail_image_hint_today else R.string.detail_image_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -375,7 +405,7 @@ internal fun SkyDetailBody(
         TextButton(
             onClick = {
                 val size = WallpaperActions.imageSize(context)
-                pendingPng = PngRequest(sky.id, preview?.instant, previewState, options, size)
+                pendingPng = PngRequest(sky.id, if (stillShown) null else preview?.instant, previewState, options, size)
                 val (width, height) = size
                 savePng.launch(WallpaperActions.pngFileName(name, width, height))
             },
@@ -391,7 +421,7 @@ internal fun SkyDetailBody(
             else Text(saveAction)
         }
         Text(
-            stringResource(if (preview?.time != null) R.string.detail_save_png_hint_today else R.string.detail_save_png_hint),
+            stringResource(if (preview?.time != null && !stillShown) R.string.detail_save_png_hint_today else R.string.detail_save_png_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth(),
@@ -447,6 +477,19 @@ internal fun SkyDetailBody(
             dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
+}
+
+/** True when the sky of today and the still image differ in something visible (moon, sun, stars or colours). */
+internal fun previewDiffers(today: SkyState, still: SkyState): Boolean {
+    fun far(a: Float, b: Float) = kotlin.math.abs(a - b) > 0.02f
+    val colours = today.a.id != still.a.id || today.b.id != still.b.id || far(today.mix, still.mix) ||
+        far(today.starsOpacity, still.starsOpacity)
+    val sun = (today.sunOpacity > 0f || still.sunOpacity > 0f) &&
+        (far(today.sunOpacity, still.sunOpacity) || far(today.sunX, still.sunX) || far(today.sunElevation, still.sunElevation))
+    val moon = (today.moonOpacity > 0f || still.moonOpacity > 0f) &&
+        (far(today.moonOpacity, still.moonOpacity) || far(today.moonX, still.moonX) || far(today.moonY, still.moonY) ||
+            today.moon != still.moon || today.dayMoon != still.dayMoon)
+    return colours || sun || moon
 }
 
 /** The screen a still image goes to when the sheet opens. */

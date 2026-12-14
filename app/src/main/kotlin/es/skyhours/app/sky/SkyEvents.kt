@@ -27,6 +27,9 @@ class SkyEvents private constructor(
      * [nameKey] is a string resource name. For a shower, it names the shower itself.
      * [days] is the number of local calendar days until the event or the evening it belongs to.
      * [time] is the local time of eclipse maximum, when visible. [tonight] selects the night wording when days is zero.
+     * [visibleStart] and [visibleEnd] bound the visible eclipse interval. [darkStart] and [darkEnd]
+     * bound the longest moon-free interval of the shower night. These times require a known place;
+     * [moonUpAllNight] and [moonDownAllNight] describe the two whole-night cases.
      */
     data class Upcoming(
         val type: Type,
@@ -36,6 +39,12 @@ class SkyEvents private constructor(
         val tonight: Boolean,
         /** Date of maximum, when different from the calendar day or evening used in the heading. */
         val peakDate: LocalDate? = null,
+        val visibleStart: LocalTime? = null,
+        val visibleEnd: LocalTime? = null,
+        val darkStart: LocalTime? = null,
+        val darkEnd: LocalTime? = null,
+        val moonUpAllNight: Boolean = false,
+        val moonDownAllNight: Boolean = false,
     )
 
     internal data class Shower(val id: String, val longitude: Double, val zhr: Int, val radiantDec: Double, val around: MonthDay) {
@@ -139,6 +148,7 @@ class SkyEvents private constructor(
         val ends: Instant = at,
         val night: Night? = null,
         val peak: Instant? = null,
+        val visible: Visibility? = null,
     )
 
     internal enum class Season(val around: MonthDay, val longitude: Double, val type: Type, val month: String) {
@@ -224,7 +234,7 @@ class SkyEvents private constructor(
                         val at = eclipse.maximum.coerceIn(visible.start, visible.end.minusNanos(1))
                         val night = nearestNight(at, place, zone)?.takeIf { at in it }
                         val peak = eclipse.maximum.takeIf { it in visible }
-                        add(Candidate(Type.LUNAR_ECLIPSE, key, at, visible.end, night, peak))
+                        add(Candidate(Type.LUNAR_ECLIPSE, key, at, visible.end, night, peak, visible))
                     }
                 }
             }
@@ -235,12 +245,37 @@ class SkyEvents private constructor(
             .map { (event, date) ->
                 val remaining = ChronoUnit.DAYS.between(today, date).toInt()
                 val peak = event.peak?.atZone(zone)
-                event.ends to Upcoming(
-                    event.type, event.nameKey, remaining, peak?.toLocalTime(),
-                    event.night?.evening == today, peak?.toLocalDate()?.takeIf { it != date },
-                )
+                event.ends to lazy {
+                    val dark = if (event.type == Type.METEOR_SHOWER && place != null && event.night != null)
+                        darkWindow(event.night, place.lat, place.lon) else null
+                    Upcoming(
+                        event.type, event.nameKey, remaining, peak?.toLocalTime(),
+                        event.night?.evening == today, peak?.toLocalDate()?.takeIf { it != date },
+                        event.visible?.start?.atZone(zone)?.toLocalTime(), event.visible?.end?.atZone(zone)?.toLocalTime(),
+                        dark?.interval?.start?.atZone(zone)?.toLocalTime(), dark?.interval?.end?.atZone(zone)?.toLocalTime(),
+                        dark?.upAllNight == true, dark?.downAllNight == true,
+                    )
+                }
             }
-        return { from -> inWindow.firstOrNull { (ends, _) -> from < ends }?.second }
+        return { from -> inWindow.firstOrNull { (ends, _) -> from < ends }?.second?.value }
+    }
+
+    internal data class DarkWindow(val interval: Visibility?, val upAllNight: Boolean, val downAllNight: Boolean)
+
+    internal fun darkWindow(night: Night, lat: Double, lon: Double): DarkWindow {
+        var cursor = night.start
+        var start: Instant? = cursor.takeIf { MoonPhase.altitude(it, lat, lon) < 0.0 }
+        val intervals = mutableListOf<Visibility>()
+        while (cursor < night.end) {
+            val crossing = MoonPhase.nextHorizonCrossing(cursor, night.end, lat, lon, 0.0)
+            val end = crossing?.at ?: night.end
+            start?.takeIf { it < end }?.let { intervals.add(Visibility(it, end)) }
+            if (crossing == null) break
+            start = end.takeIf { !crossing.rising }
+            cursor = end
+        }
+        val longest = intervals.maxByOrNull { Duration.between(it.start, it.end) }
+        return DarkWindow(longest, longest == null, longest?.start == night.start && longest.end == night.end)
     }
 
     private fun showerCandidates(first: LocalDate, last: LocalDate, place: Place?, zone: ZoneId): List<Candidate> =

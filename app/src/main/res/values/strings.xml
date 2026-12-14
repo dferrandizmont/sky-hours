@@ -119,6 +119,11 @@
     <string name="detail_image_lock_choice_unsaved">Wallpaper set, but your lock screen preference couldn’t be saved.</string>
     <string name="detail_image_hint">This image replaces the wallpaper on the screen you choose. The moon in the image doesn’t follow the current phase.</string>
     <string name="detail_image_hint_today">When visible in the preview, the moon is in today’s phase. The wallpaper image uses a preset phase and replaces the wallpaper on the screen you choose.</string>
+    <string name="detail_preview_today">Today’s sky</string>
+    <string name="detail_preview_still">As it will look</string>
+    <string name="detail_preview_group_cd">Preview</string>
+    <string name="detail_preview_cd_today">%1$s, today’s sky</string>
+    <string name="detail_preview_cd_still">%1$s, still image as it will be applied</string>
     <string name="detail_save_png">Save as PNG</string>
     <string name="detail_saving">Saving image…</string>
     <string name="detail_save_png_hint">Choose where to save the image. Your wallpaper stays the same.</string>
@@ -252,6 +257,10 @@
 
     <string name="settings_events">Sky events</string>
     <string name="settings_events_hint">See the next event in Skies up to three days in advance, without notifications. Lunar eclipses and meteor showers can also change the wallpaper.</string>
+    <string name="event_visible_window">Visible from %1$s to %2$s</string>
+    <string name="event_dark_window">Darkest sky without the moon: %1$s to %2$s</string>
+    <string name="event_moon_up_all_night">The moon is up all night</string>
+    <string name="event_moon_down_all_night">No moon all night</string>
     <string name="event_today">Today: %1$s</string>
     <string name="event_tonight">Tonight: %1$s</string>
     <string name="event_tomorrow">Tomorrow: %1$s</string>

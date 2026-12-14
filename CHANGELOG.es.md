@@ -2,6 +2,16 @@
 
 *[English version](CHANGELOG.md)*
 
+## 1.3.0 — 2026-12-14
+
+- Con Sol real, el sol sigue las estaciones: alto a mediodía en verano y más bajo en invierno, como en tu ciudad.
+- La luz de la luna oculta las estrellas más débiles, sobre todo cerca de ella; en las noches sin luna vuelve el cielo completo.
+- Al amanecer y al atardecer, un resplandor cálido y suave aparece en el horizonte, del lado del sol.
+- Las nubes cambian un poco cada día y se mantienen iguales durante ese día.
+- Al desbloquear de noche después de haber visto un cielo claro, sale directamente el cielo oscuro, sin fundido desde el claro.
+- En los detalles de un cielo puedes cambiar la vista previa entre el cielo de hoy y la imagen fija tal como se aplicará.
+- En un eclipse lunar, Inicio muestra las horas en que se ve desde tu ciudad; en una lluvia de estrellas, el tramo más oscuro de la noche sin luna.
+
 ## 1.2.2 — 2026-12-14
 
 - El buscador también encuentra la ciudad por el nombre que usan allí: München, Wien, Praha o København.
