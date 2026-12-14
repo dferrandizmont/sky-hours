@@ -31,6 +31,6 @@ python tools/cities/filter_altnames.py tools/cities/src/alternateNamesV2.txt
 python tools/cities/geonames_to_tsv.py tools/cities/src/cities15000.txt
 ```
 
-El filtro conserva las filas en inglés y español cuyo identificador de GeoNames figura en `cities15000.txt` (columna 1) o `admin1CodesASCII.txt` (columna 4). El conversor actualiza `cities.tsv`, `regions.tsv` y `tools/cities/changes.txt`, que recoge los nombres localizados de ciudades de al menos un millón de habitantes. Conserva la atribución de GeoNames bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+El filtro escribe `tools/cities/src/altnames_filtered.txt` con las filas en inglés, en español y en los idiomas locales que define el conversor (las lenguas cooficiales, solo en su comunidad), cuyo identificador de GeoNames figura en `cities15000.txt` (columna 1) o `admin1CodesASCII.txt` (columna 4). El conversor actualiza `cities.tsv`, `regions.tsv` y `tools/cities/changes.txt`, que recoge los nombres en inglés y español de ciudades de al menos un millón de habitantes. El nombre local solo sirve para buscar; nunca se muestra. Conserva la atribución de GeoNames bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 Para generar los PNG de fondos, instala Python, Pillow y NumPy y ejecuta `python tools/wallpapers/make_wallpapers.py`; consulta [su README](tools/wallpapers/README.md) para las opciones y la comprobación de bandas. Ejecuta `python tools/thumbnail/make_thumbnail.py` para regenerar la miniatura del selector. Estas herramientas no generan las capturas del README.

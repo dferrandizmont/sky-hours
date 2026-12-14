@@ -2,6 +2,12 @@
 
 *[English version](CHANGELOG.md)*
 
+## 1.2.2 — 2026-12-14
+
+- El buscador también encuentra la ciudad por el nombre que usan allí: München, Wien, Praha o København.
+- En español, Geneva y Zürich ya salen como Ginebra y Zúrich.
+- Con letra grande, al mover la hora de la vista previa en Inicio el deslizador y los botones ya no se desplazan bajo el dedo.
+
 ## 1.2.1 — 2026-12-10
 
 - Las ciudades salen con su nombre en tu idioma (en español, París, Londres, Múnich o Nueva York). Las de España conservan su nombre oficial (Terrassa, A Coruña).

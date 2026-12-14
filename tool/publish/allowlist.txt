@@ -82,6 +82,7 @@ app/src/test/kotlin/es/skyhours/app/ui/AccessibilityShotsTest.kt
 app/src/test/kotlin/es/skyhours/app/ui/LandscapeBoundsTest.kt
 app/src/test/kotlin/es/skyhours/app/ui/LandscapeShotsTest.kt
 app/src/test/kotlin/es/skyhours/app/ui/PreviewActionsTest.kt
+app/src/test/kotlin/es/skyhours/app/ui/PreviewDragStabilityTest.kt
 app/src/test/kotlin/es/skyhours/app/ui/ScreenSemanticsTest.kt
 app/src/test/kotlin/es/skyhours/app/ui/ScreenshotsTest.kt
 app/src/test/kotlin/es/skyhours/app/ui/SunSearchTest.kt

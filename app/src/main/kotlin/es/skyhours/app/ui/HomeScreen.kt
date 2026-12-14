@@ -80,9 +80,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
@@ -128,6 +130,9 @@ private val SKY_TILE_MIN_WIDTH = 150.dp
 private const val WIDE_TILE_RATIO = 1.25f
 private const val SHORT_TILE_RATIO = 1.6f
 private val SHORT_PHONE_HEIGHT = 168.dp
+
+/** 10:08 and 22:08: two-digit hours, morning and afternoon (AM and PM differ in width on a 12-hour clock). */
+private val HINT_SIZING_MINUTES = intArrayOf(10 * 60 + 8, 22 * 60 + 8)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -549,7 +554,11 @@ private fun PreviewCard(
     Card(Modifier.fillMaxWidth()) {
         // The facts beside the little phone grow with the font size; the slider sits under both, full width.
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // While the preview is off «now», the row never gets shorter: other lines of the facts column come and go
+            // as the hour moves (the next moonrise is searched again for each new hour, a sky name or its blend may
+            // wrap), and with a big font the column sets the row's height, so the slider would follow them.
+            val rowFloor = remember(LocalDensity.current) { HeightFloor() }
+            Row(Modifier.keepHeight(rowFloor, !isNow), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 SkyCanvas(
                     state, options,
                     phoneSize
@@ -589,14 +598,7 @@ private fun PreviewCard(
                     }
                     if (skyEvent != null) SkyEventLine(skyEvent)
                     if (autoPlace != null) AutoPlaceLine(autoPlace, onChangePlace, Modifier.offset(x = (-8).dp), auto = placeIsAuto)
-                    if (!isNow && !demoRunning) {
-                        Text(
-                            stringResource(R.string.home_preview_hint, time),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
+                    PreviewHint(time, shown = !isNow && !demoRunning)
                 }
             }
             val slider = stringResource(R.string.home_preview_slider)
@@ -618,6 +620,59 @@ private fun PreviewCard(
                 }
             }
             PreviewActions(isNow = isNow, canDemo = canDemo, onDemo = onDemo, onNow = onNow)
+        }
+    }
+}
+
+/** What [keepHeight] remembers: the row's last height and the width it was measured at. */
+private class HeightFloor {
+    var width = -1
+    var height = 0
+}
+
+/**
+ * Lays the content out at its own height, but while [active] never shorter than it already was, so what is placed
+ * below it stays where it is. Inactive, it just follows the content (and remembers its height for the next time).
+ * Not state: the layout pass reads and writes it, and nothing needs to recompose.
+ */
+private fun Modifier.keepHeight(floor: HeightFloor, active: Boolean): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    if (floor.width != constraints.maxWidth) floor.height = 0
+    floor.width = constraints.maxWidth
+    val height = if (active) maxOf(floor.height, placeable.height).coerceAtMost(constraints.maxHeight) else placeable.height
+    floor.height = height
+    layout(placeable.width, height) { placeable.placeRelative(0, 0) }
+}
+
+/**
+ * «Preview for 05:17. Your phone's clock stays the same.» beside the little phone. Its room is always kept, shown or
+ * not: the facts column sets the height of the card whenever it is taller than the phone (big fonts, a small
+ * window), so a hint that came and went would push the slider, the hour marks and the buttons down under the
+ * finger that is dragging. A hidden hint is not composed at all, so TalkBack never reads it. The room is the
+ * tallest of the hint written with each digit in every place (00:00 … 99:99, morning and afternoon): some system
+ * fonts ignore tabular figures, so «16:28» can be wider than «10:08» and wrap to one more line.
+ */
+@Composable
+private fun PreviewHint(time: String, shown: Boolean) {
+    // Tabular figures where the font has them: every hour is then as wide as the next.
+    val style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
+    val sizing = HINT_SIZING_MINUTES.map { formatMinutes(it) }
+    Box(Modifier.padding(top = 4.dp)) {
+        for (base in sizing) {
+            for (digit in '0'..'9') {
+                Text(
+                    stringResource(R.string.home_preview_hint, base.map { if (it.isDigit()) digit else it }.joinToString("")),
+                    style = style,
+                    modifier = Modifier.alpha(0f).clearAndSetSemantics { },
+                )
+            }
+        }
+        if (shown) {
+            Text(
+                stringResource(R.string.home_preview_hint, time),
+                style = style,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

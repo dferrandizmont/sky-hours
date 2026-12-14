@@ -33,12 +33,12 @@ name: toggles-1.1
 - takeScreenshot: 1.1-living-sky-fixed
 - assertVisible: '(?s).*(Available in Automatic mode|Disponible en el modo Automático).*'
 - back
-- tapOn: '.*(Fixed|Fijo) · .*'
+- tapOn: '^(Fixed|Fijo) · .*'
 - tapOn: '^(Automatic|Automático)$'
 - back
 - tapOn: "(Settings|Ajustes)"
 - extendedWaitUntil:
-    visible: "(Appearance|Aspecto)"
+    visible: "^(In the sky|En el cielo)$"
     timeout: 10000
 - takeScreenshot: 1.1-toggles-look
 - scrollUntilVisible:
@@ -56,9 +56,9 @@ name: toggles-1.1
 - tapOn: ".*(OLED night|Noche OLED).*"
 - takeScreenshot: 1.1-oled-night-off
 - scrollUntilVisible:
-    element: "(Events and motion|Fenómenos y movimiento)"
-    direction: DOWN
-- assertVisible: "(Events and motion|Fenómenos y movimiento)"
+    element: "^(Motion|Movimiento)$"
+    direction: UP
+- assertVisible: "^(Motion|Movimiento)$"
 - takeScreenshot: 1.1-toggles-events
 - scrollUntilVisible:
     element: "(?s).*(Living sky|Cielo vivo).*"

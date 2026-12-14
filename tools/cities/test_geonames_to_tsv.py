@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from filter_altnames import filter_altnames
-from geonames_to_tsv import localized_name, main, read_alternates
+from geonames_to_tsv import local_name, localized_name, main, read_alternates
 
 
 def alternate(name, *, ident="42", lang="es", preferred="", short="", colloquial="", historic="",
@@ -75,6 +75,54 @@ class AlternateNamesTest(unittest.TestCase):
         self.assertEqual("", self.choose([alternate("Hyderābād", lang="en", preferred="1")],
                                          "Hyderabad", lang="en"))
 
+    def test_local_names_are_distinct_latin_current_and_unqualified(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "alternates"
+            path.write_text("\n".join([
+                alternate("Stadt München", lang="de", preferred="1"),
+                alternate("Landeshauptstadt München", lang="de", preferred="1"),
+                alternate("Мюнхен", lang="de", preferred="1"),
+                alternate("München Alt", lang="de", preferred="1", start="1900"),
+                alternate("München", lang="de", preferred="1"),
+                alternate("Minga", lang="de"),
+            ]), encoding="utf-8")
+            names = read_alternates(path)
+            self.assertEqual("München", local_name(names, "42", "DE", "Munich", "Munich", "", "Múnich"))
+            self.assertEqual("", local_name(names, "42", "XX", "Munich"))
+            self.assertEqual("", local_name(names, "42", "DE", "München", "Minga", "München Alt"))
+
+    def test_local_names_skip_abbreviations_longer_forms_and_other_regions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "alternates"
+            path.write_text("\n".join([
+                alternate("TPHCM", ident="1", lang="vi", preferred="1"),
+                alternate("B.H.", ident="1", lang="vi", preferred="1"),
+                alternate("Eixample de Barcelona", ident="2", lang="ca", preferred="1"),
+                alternate("Bartzelona", ident="3", lang="eu", preferred="1"),
+                alternate("Barcelona", ident="3", lang="ca", preferred="1"),
+                alternate("Bilbo", ident="4", lang="eu", preferred="1"),
+                alternate("IJmuiden", ident="5", lang="nl", preferred="1"),
+            ]), encoding="utf-8")
+            names = read_alternates(path)
+            self.assertEqual("", local_name(names, "1", "VN", "Ho Chi Minh City"))
+            self.assertEqual("", local_name(names, "2", "ES", "Eixample", admin1="56"))
+            self.assertEqual("", local_name(names, "3", "ES", "Barcelona", admin1="56"))
+            self.assertEqual("", local_name(names, "4", "ES", "Bilbao", admin1="29"))
+            self.assertEqual("Bilbo", local_name(names, "4", "ES", "Bilbao", admin1="59"))
+            self.assertEqual("IJmuiden", local_name(names, "5", "NL", "Ijmuiden City"))
+
+    def test_known_swiss_exonyms(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "alternates"
+            path.write_text("\n".join([alternate("Zúrich", ident="2657896"),
+                                       alternate("Ginebra", ident="2660646"),
+                                       alternate("Makkah", ident="104515", lang="en"),
+                                       alternate("Mecca", ident="104515", lang="en")]), encoding="utf-8")
+            names = read_alternates(path)
+            self.assertEqual("Zúrich", localized_name(names, "2657896", "es", "Zürich", "Zurich"))
+            self.assertEqual("Ginebra", localized_name(names, "2660646", "es", "Geneva", "Geneva"))
+            self.assertEqual("", localized_name(names, "104515", "en", "Makkah", "Makkah"))
+
     def test_generates_cities_regions_and_change_report(self):
         def city(ident, name, population, country="XX"):
             return "\t".join((ident, name, name, "", "40.00124", "-5", "P", "PPL", country, "", "01", "",
@@ -97,13 +145,15 @@ class AlternateNamesTest(unittest.TestCase):
                 alternate("Province", lang="en", preferred="1"),
                 alternate("Región Nueva", preferred="1"),
                 alternate("La Coruña", ident="5", preferred="1"),
+                alternate("Corunya", ident="5", lang="ca", preferred="1"),
             )), encoding="utf-8")
             self.assertEqual(0, main([str(source), "-o", str(cities), "--alternates", str(alternates),
                                       "--admin1", str(admin1), "--changes-out", str(changes)]))
             self.assertEqual([
-                "Ciudad\t\tXX\t01\t40.001\t-5.000\tEurope/Madrid\t1000000\t\tUrbana",
-                "Villa\t\tXX\t01\t40.001\t-5.000\tEurope/Madrid\t999999\tTown\t",
-                "A Coruña\t\tES\t01\t40.001\t-5.000\tEurope/Madrid\t250000\t\t",
+                "Ciudad\t\tXX\t01\t40.001\t-5.000\tEurope/Madrid\t1000000\t\tUrbana\t",
+                "Villa\t\tXX\t01\t40.001\t-5.000\tEurope/Madrid\t999999\tTown\t\t",
+                # Catalan is not a local language outside Catalonia, Valencia and the Balearic Islands.
+                "A Coruña\t\tES\t01\t40.001\t-5.000\tEurope/Madrid\t250000\t\t\t",
             ], cities.read_text(encoding="utf-8").splitlines())
             self.assertEqual("XX.01\tRegiona\tProvince\t\n",
                              (root / "regions.tsv").read_text(encoding="utf-8"))
@@ -116,9 +166,10 @@ class AlternateNamesTest(unittest.TestCase):
             cities, admin1, alternates, output = (root / name for name in ("cities", "regions", "all", "filtered"))
             cities.write_text("1\tCity\n", encoding="utf-8")
             admin1.write_text("XX.01\tRegion\tRegion\t42\n", encoding="utf-8")
-            retained = [alternate("City", ident="1", lang="en"), alternate("Región", start="1992")]
+            retained = [alternate("City", ident="1", lang="en"), alternate("Región", start="1992"),
+                        alternate("Ville", ident="1", lang="fr")]
             alternates.write_text("\n".join(retained + [
-                alternate("Ville", ident="1", lang="fr"),
+                alternate("Unknown language", ident="1", lang="zz"),
                 alternate("Unknown", ident="3", lang="en"),
             ]), encoding="utf-8")
             filter_altnames(cities, admin1, alternates, output)

@@ -55,7 +55,7 @@ name: walkthrough
     timeout: 10000
 - tapOn: "(Settings|Ajustes)"
 - extendedWaitUntil:
-    visible: "(Appearance|Aspecto)"
+    visible: "^(In the sky|En el cielo)$"
     timeout: 10000
 - takeScreenshot: 07-settings
 - scrollUntilVisible:

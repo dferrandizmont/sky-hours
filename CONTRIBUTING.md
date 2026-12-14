@@ -31,6 +31,6 @@ python tools/cities/filter_altnames.py tools/cities/src/alternateNamesV2.txt
 python tools/cities/geonames_to_tsv.py tools/cities/src/cities15000.txt
 ```
 
-The filter keeps English and Spanish rows whose GeoNames IDs occur in `cities15000.txt` (column 1) or `admin1CodesASCII.txt` (column 4). The converter updates `cities.tsv`, `regions.tsv` and `tools/cities/changes.txt`, which lists all localized names for cities with at least one million inhabitants. Retain the GeoNames attribution under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The filter writes `tools/cities/src/altnames_filtered.txt`, keeping English, Spanish and the local languages configured in the converter (co-official languages only in their own region) for GeoNames IDs in `cities15000.txt` (column 1) or `admin1CodesASCII.txt` (column 4). The converter updates `cities.tsv`, `regions.tsv` and `tools/cities/changes.txt`, which lists English and Spanish names for cities with at least one million inhabitants. Local names are used only for search and never shown. Retain the GeoNames attribution under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 For static wallpaper PNGs, install Python, Pillow and NumPy, then run `python tools/wallpapers/make_wallpapers.py`; see [its README](tools/wallpapers/README.md) for options and the banding check. Run `python tools/thumbnail/make_thumbnail.py` to regenerate the picker thumbnail. These tools do not generate the README screenshots.

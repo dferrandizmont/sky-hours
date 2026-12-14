@@ -16,6 +16,7 @@ class City internal constructor(
     val population: Int,
     val nameEn: String = "",
     val nameEs: String = "",
+    val nameLocal: String = "",
     private val region: RegionNames? = null,
 ) {
     fun countryName(locale: Locale): String = displayCountry(countryCode, locale).orEmpty()
@@ -90,7 +91,7 @@ class CityIndex(cities: List<City>) {
     private val sorted = cities.sortedByDescending { it.population }
     private val keys = Array(sorted.size) { i ->
         val c = sorted[i]
-        " " + listOf(c.name, c.asciiName, c.nameEn, c.nameEs)
+        " " + listOf(c.name, c.asciiName, c.nameEn, c.nameEs, c.nameLocal)
             .filter { it.isNotEmpty() }.distinct().map(::normalize).distinct().joinToString(" ")
     }
 
@@ -136,7 +137,7 @@ class CityIndex(cities: List<City>) {
         }
 
         /**
-         * Cities: name, ascii_name, country_code, admin1, lat, lon, timezone, population, name_en, name_es.
+         * Cities: name, ascii_name, country_code, admin1, lat, lon, timezone, population, name_en, name_es, name_local.
          * Regions: CC.admin1, name, name_en, name_es. An empty translation means the original name.
          */
         fun parse(stream: InputStream, regionsStream: InputStream? = null): CityIndex {
@@ -186,6 +187,7 @@ internal inline fun parseCity(
         population = fields[7].toIntOrNull() ?: 0,
         nameEn = fields.getOrElse(8) { "" },
         nameEs = fields.getOrElse(9) { "" },
+        nameLocal = fields.getOrElse(10) { "" },
         region = region,
     )
 }

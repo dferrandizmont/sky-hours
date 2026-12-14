@@ -1,7 +1,7 @@
 """Generate the offline GeoNames assets (CC BY 4.0, https://www.geonames.org/).
 
 UTF-8 TSV, no header:
-  cities.tsv: name, ascii_name, country_code, admin1, lat, lon, timezone, population, name_en, name_es
+  cities.tsv: name, ascii_name, country_code, admin1, lat, lon, timezone, population, name_en, name_es, name_local
   regions.tsv: CC.admin1, name, name_en, name_es
 ASCII and localized columns are empty when the original name should be used. City
 coordinates are rounded to three decimals and cities are sorted by population.
@@ -17,6 +17,28 @@ import unicodedata
 TOOL_DIR = Path(__file__).resolve().parent
 DEFAULT_OUT = TOOL_DIR.parents[1] / "app" / "src" / "main" / "assets" / "cities.tsv"
 LANGUAGES = ("en", "es")
+COUNTRY_LANGUAGES = {
+    "AL": ["sq"], "AT": ["de"], "BA": ["bs", "hr", "sr-Latn"],
+    "BE": ["nl", "fr", "de"], "BG": ["bg"],
+    "CH": ["de", "fr", "it"], "CZ": ["cs"], "DE": ["de"],
+    "DK": ["da"], "EE": ["et"], "ES": [],
+    "FI": ["fi", "sv"], "FR": ["fr"], "GB": ["en"],
+    "GR": ["el"], "HR": ["hr"], "HU": ["hu"], "ID": ["id"],
+    "IE": ["en", "ga"], "IS": ["is"], "IT": ["it"], "LT": ["lt"],
+    "LU": ["lb", "fr", "de"], "LV": ["lv"], "ME": ["sr-Latn"],
+    "MK": ["mk", "sq"], "MT": ["mt", "en"], "MY": ["ms"],
+    "NL": ["nl"], "NO": ["nb", "nn", "no"], "PH": ["tl", "en"],
+    "PL": ["pl"], "PT": ["pt"], "RO": ["ro"], "RS": ["sr-Latn"],
+    "SE": ["sv"], "SI": ["sl"], "SK": ["sk"], "TR": ["tr"],
+    "VN": ["vi"], "XK": ["sq", "sr-Latn"],
+}
+# Co-official languages only count in their own region (Catalan in Catalonia, not in Madrid).
+REGION_LANGUAGES = {
+    ("ES", "07"): ["ca"], ("ES", "56"): ["ca"], ("ES", "60"): ["ca"],
+    ("ES", "32"): ["eu"], ("ES", "59"): ["eu"], ("ES", "58"): ["gl"],
+    ("GB", "WLS"): ["cy"], ("GB", "SCT"): ["gd"],
+}
+ALL_LANGUAGES = set(LANGUAGES).union(*COUNTRY_LANGUAGES.values(), *REGION_LANGUAGES.values())
 
 # GeoNames sometimes leaves standard exonyms unmarked, especially for regions.
 # Only accept these spellings when present in the eligible alternates for the entity.
@@ -67,6 +89,8 @@ KNOWN_EXONYMS = {
     ("2593110", "es"): {"Canarias", "Islas Canarias"},
     ("2634895", "es"): {"Gales"},
     ("2638360", "es"): {"Escocia"},
+    ("2657896", "es"): {"Zúrich"},
+    ("2660646", "es"): {"Ginebra"},
     ("2641364", "es"): {"Irlanda del Norte"},
     ("2673730", "es"): {"Estocolmo"},
     ("2886242", "es"): {"Colonia"},
@@ -143,7 +167,7 @@ def read_alternates(path: Path) -> dict:
     with path.open(encoding="utf-8") as source:
         for line in source:
             p = line.rstrip("\r\n").split("\t")
-            if not 4 <= len(p) <= 10 or p[2] not in LANGUAGES:
+            if not 4 <= len(p) <= 10 or p[2] not in ALL_LANGUAGES:
                 continue
             p += [""] * (10 - len(p))
             name = p[3].strip()
@@ -152,6 +176,8 @@ def read_alternates(path: Path) -> dict:
                 continue
             rank = 0 if p[4].strip() == "1" else 1 if p[5].strip() == "1" else 2
             alternates[p[1], p[2]].append((rank, name))
+            if not p[8].strip():
+                alternates[p[1], p[2], "local"].append((rank, name))
     return alternates
 
 
@@ -165,19 +191,22 @@ def adds_admin_qualifier(name: str, original: str) -> bool:
 def localized_name(alternates: dict, geoname_id: str, lang: str, name: str, ascii_name: str) -> str:
     key = geoname_id, lang
     names = alternates.get(key, ())
-    if not names or any(alt in (name, ascii_name) for _, alt in names):
+    known = KNOWN_EXONYMS.get(key, ())
+    if not names or (any(alt in (name, ascii_name) for _, alt in names)
+                     and not any(alt in known and alt not in (name, ascii_name)
+                                 and unaccented(alt).translate(APOSTROPHES)
+                                 == unaccented(name).translate(APOSTROPHES) for _, alt in names)):
         return ""
     original = unaccented(name)
     original_letters = original.translate(APOSTROPHES)
     initials = {initial_letters(base) for base in (name, ascii_name) if base}
-    known = KNOWN_EXONYMS.get(key, ())
     rejected = REJECTED_ALTERNATES.get(key, ())
     eligible = []
     for rank, alt in names:
         folded = unaccented(alt)
         if alt in rejected or alt[0].islower():
             continue
-        if (folded.translate(APOSTROPHES) == original_letters
+        if (alt not in known and folded.translate(APOSTROPHES) == original_letters
                 and not (lang == "es" and adds_spanish_diacritics(name, alt))):
             continue
         # A verified exonym can contain a translated qualifier, as in Ciudad del Cabo.
@@ -191,12 +220,42 @@ def localized_name(alternates: dict, geoname_id: str, lang: str, name: str, asci
     return min(eligible)[2] if eligible else ""
 
 
+LOCAL_QUALIFIER = re.compile(
+    r"^(?:stadt|landeshauptstadt|bezirk|citta di|comune di|gemeente|ville de|"
+    r"kota|kabupaten|lungsod ng|thanh pho|ciutat de|districte de|london borough of)\s+"
+    r"|\s+(?:stadt|landeshauptstadt|gemeente|capital|linn|miestas)$"
+)
+
+
+# Two capitals in a row mark an abbreviation (TPHCM, BH, SJCampos); Dutch IJ is a single letter.
+ABBREVIATION = re.compile(r"(?!^IJ)[A-Z]{2}|^IJ[A-Z]")
+
+
+def local_name(alternates: dict, geoname_id: str, country: str, *existing: str, admin1: str = "") -> str:
+    languages = [*COUNTRY_LANGUAGES.get(country, ()), *REGION_LANGUAGES.get((country, admin1), ())]
+    original = unaccented(existing[0]).translate(APOSTROPHES) if existing else ""
+    folded_existing = {unaccented(value).translate(APOSTROPHES) for value in existing if value}
+    eligible = []
+    for lang in languages:
+        for rank, alt in alternates.get((geoname_id, lang, "local"), ()):
+            folded = unaccented(alt).translate(APOSTROPHES)
+            # A longer form of the name adds a district or area (Eixample de Barcelona, Campinas e Região).
+            if (folded in folded_existing or alt[0].islower() or any(c in alt for c in "[]{}.")
+                    or ABBREVIATION.search(alt) or (original and folded.startswith(original + " "))
+                    or any(c.isalpha() and "LATIN" not in unicodedata.name(c, "") for c in alt)
+                    or LOCAL_QUALIFIER.search(folded)
+                    or adds_admin_qualifier(folded, unaccented(existing[0]))):
+                continue
+            eligible.append((rank != 0, len(alt), alt))
+    return min(eligible)[2] if eligible else ""
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("source", type=Path, help="GeoNames cities15000.txt")
     parser.add_argument("-o", "--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--min-population", type=int, default=0)
-    parser.add_argument("--alternates", type=Path, default=TOOL_DIR / "src" / "altnames_en_es.txt")
+    parser.add_argument("--alternates", type=Path, default=TOOL_DIR / "src" / "altnames_filtered.txt")
     parser.add_argument("--admin1", type=Path, default=TOOL_DIR / "src" / "admin1CodesASCII.txt")
     parser.add_argument("--regions-out", type=Path, help="defaults to regions.tsv alongside the city asset")
     parser.add_argument("--changes-out", type=Path, default=TOOL_DIR / "changes.txt")
@@ -221,8 +280,9 @@ def main(argv: list[str] | None = None) -> int:
             # Pinyin names take no Spanish accents (Chengdu, Ningbo, Baoding, not Chengdú, Ningbó, Báoding).
             if p[8] == "CN" and es and unaccented(es) == unaccented(name):
                 es = ""
+            local = local_name(alternates, p[0], p[8], name, ascii_name, en, es, admin1=p[10])
             rows.append((population, name, "" if ascii_name == name else ascii_name, p[8], p[10],
-                         f"{float(p[4]):.3f}", f"{float(p[5]):.3f}", p[17].strip(), en, es))
+                         f"{float(p[4]):.3f}", f"{float(p[5]):.3f}", p[17].strip(), en, es, local))
 
     rows.sort(key=lambda row: (-row[0], row[1]))
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -231,8 +291,8 @@ def main(argv: list[str] | None = None) -> int:
           args.changes_out.open("w", encoding="utf-8", newline="\n") as changes):
         changes.write("# GeoNames cities with population >= 1,000,000 and a localized name\n")
         changes.write("# population\tcountry\toriginal\ten\tes (empty = original)\n")
-        for pop, name, ascii_name, cc, admin1, lat, lon, tz, en, es in rows:
-            cities.write("\t".join((name, ascii_name, cc, admin1, lat, lon, tz, str(pop), en, es)) + "\n")
+        for pop, name, ascii_name, cc, admin1, lat, lon, tz, en, es, local in rows:
+            cities.write("\t".join((name, ascii_name, cc, admin1, lat, lon, tz, str(pop), en, es, local)) + "\n")
             if pop >= 1_000_000 and (en or es):
                 changes.write("\t".join((str(pop), cc, name, en, es)) + "\n")
 

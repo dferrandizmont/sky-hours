@@ -13,8 +13,8 @@ android {
         applicationId = "es.skyhours.app"
         minSdk = 34
         targetSdk = 37
-        versionCode = 7
-        versionName = "1.2.1"
+        versionCode = 8
+        versionName = "1.2.2"
     }
 
     // The upload key stays outside the repository: `key.properties` in the repo root (ignored by git)

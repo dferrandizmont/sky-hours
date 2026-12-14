@@ -66,6 +66,18 @@ class CityIndexTest {
         assertNull(findSavedCity(SavedPlace(oldLabel, 0.0, 0.0), ::sampleCities))
     }
 
+    @Test fun localNamesAreSearchOnlyAndOldRowsStillParse() {
+        val cities = "Munich\t\tDE\t02\t48.1\t11.5\tEurope/Berlin\t1000\t\tMúnich\tMünchen\n" +
+            "Ottobrunn bei München\t\tDE\t02\t48.0\t11.6\tEurope/Berlin\t100\t\t\t\n" +
+            "Cologne\tKoln\tDE\t07\t50.9\t6.9\tEurope/Berlin\t900\t\tColonia\tKöln\n" +
+            "Munich\t\tUS\tND\t48.0\t-98.0\tAmerica/Chicago\t50\t\t\n"
+        val index = CityIndex.parse(cities.byteInputStream())
+        for (query in listOf("Munchen", "München")) assertEquals("Munich", index.search(query).first().name)
+        assertEquals("Cologne", index.search("Koln").first().name)
+        assertEquals("Múnich", index.search("Munchen").first().displayName(es))
+        assertEquals("", index.search("Munich").last().nameLocal)
+    }
+
     @Test fun savedLookupPrefersTheClosestSameNameInTheSavedCountry() {
         val cities = """
             York		GB	ENG	50.080	-1.000	Europe/London	40
@@ -169,7 +181,7 @@ class CityIndexTest {
         val regions = File("src/main/assets/regions.tsv")
         assertTrue("cities.tsv missing", file.isFile)
         assertTrue("regions.tsv missing", regions.isFile)
-        assertTrue("file is ${file.length()} bytes", file.length() < 2_100_000)
+        assertTrue("file is ${file.length()} bytes", file.length() < 2_265_287)
         val t0 = System.nanoTime()
         val index = file.inputStream().use { cities ->
             regions.inputStream().use { CityIndex.parse(cities, it) }
@@ -186,6 +198,9 @@ class CityIndexTest {
         assertEquals("A Coruña", index.search("a coruna").first().displayName(es))
         assertEquals("París", index.search("paris").first().displayName(es))
         assertEquals("Múnich", index.search("munich").first().displayName(es))
+        assertEquals("Munich", index.search("Munchen").first().name)
+        assertEquals("Munich", index.search("München").first().name)
+        assertEquals("Köln", index.search("Koln").first().name)
         assertEquals("Andalucía, España", index.search("malaga").first().regionAndCountry(es))
         assertEquals("Cataluña, España", index.search("barcelona").first().regionAndCountry(es))
         assertEquals("Inglaterra, Reino Unido", index.search("londres").first().regionAndCountry(es))

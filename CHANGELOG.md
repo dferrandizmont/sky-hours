@@ -2,6 +2,12 @@
 
 *[Versión en español](CHANGELOG.es.md)*
 
+## 1.2.2 — 2026-12-14
+
+- Search also finds a city by the name people use there: München, Wien, Praha or København.
+- In Spanish, Geneva and Zurich are now Ginebra and Zúrich.
+- With large text, moving the preview time on Home no longer shifts the slider and buttons under your finger.
+
 ## 1.2.1 — 2026-12-10
 
 - Cities show their name in your language (in Spanish: París, Londres, Múnich or Nueva York). Cities in Spain keep their official name (Terrassa, A Coruña).
