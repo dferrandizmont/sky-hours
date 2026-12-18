@@ -205,10 +205,43 @@ class SkyEvents private constructor(
         lat: Double?,
         lon: Double?,
     ): (Instant) -> Upcoming? {
+        val inWindow = windowEvents(today, days, zone, place(lat, lon))
+        return { from -> inWindow.firstOrNull { it.ends > from }?.event?.value }
+    }
+
+    /** An upcoming event with the civil [date] it is listed under (the evening, for a night event). */
+    data class Dated(val date: LocalDate, val event: Upcoming)
+
+    /**
+     * Every event of the next twelve months that has not ended at [from], in order, with the day it belongs to.
+     * Seasons and meteor showers carry their local time of occurrence in [Upcoming.time] (and [Upcoming.peakDate]
+     * when that is not the listed day); eclipses keep the time of their maximum when it is visible.
+     * Without a place the lunar eclipses are left out (visibility needs coordinates).
+     */
+    fun upcomingYear(from: Instant, zone: ZoneId = ZoneId.systemDefault(), lat: Double? = null, lon: Double? = null): List<Dated> {
+        val today = from.atZone(zone).toLocalDate()
+        val days = ChronoUnit.DAYS.between(today, today.plusYears(1)).toInt()
+        return windowEvents(today, days, zone, place(lat, lon))
+            .filter { it.ends > from }
+            .map { entry ->
+                val event = entry.event.value
+                if (event.type == Type.LUNAR_ECLIPSE) return@map Dated(entry.date, event)
+                val local = entry.at.atZone(zone)
+                Dated(entry.date, event.copy(time = local.toLocalTime(), peakDate = local.toLocalDate().takeIf { it != entry.date }))
+            }
+    }
+
+    private class WindowEvent(
+        val at: Instant,
+        val ends: Instant,
+        val date: LocalDate,
+        val event: Lazy<Upcoming>,
+    )
+
+    private fun windowEvents(today: LocalDate, days: Int, zone: ZoneId, place: Place?): List<WindowEvent> {
         require(days >= 0)
         val last = today.plusDays(days.toLong())
         val start = today.atStartOfDay(zone).toInstant()
-        val place = place(lat, lon)
         val candidates = buildList {
             for (year in (today.year - 1)..(last.year + 1)) {
                 for (season in Season.entries) {
@@ -239,13 +272,13 @@ class SkyEvents private constructor(
                 }
             }
         }
-        val inWindow = candidates.map { it to maxOf(today, it.night?.evening ?: it.at.atZone(zone).toLocalDate()) }
+        return candidates.map { it to maxOf(today, it.night?.evening ?: it.at.atZone(zone).toLocalDate()) }
             .filter { (_, date) -> date <= last }
             .sortedBy { (event, _) -> event.at }
             .map { (event, date) ->
                 val remaining = ChronoUnit.DAYS.between(today, date).toInt()
                 val peak = event.peak?.atZone(zone)
-                event.ends to lazy {
+                WindowEvent(event.at, event.ends, date, lazy {
                     val dark = if (event.type == Type.METEOR_SHOWER && place != null && event.night != null)
                         darkWindow(event.night, place.lat, place.lon) else null
                     Upcoming(
@@ -255,9 +288,8 @@ class SkyEvents private constructor(
                         dark?.interval?.start?.atZone(zone)?.toLocalTime(), dark?.interval?.end?.atZone(zone)?.toLocalTime(),
                         dark?.upAllNight == true, dark?.downAllNight == true,
                     )
-                }
+                })
             }
-        return { from -> inWindow.firstOrNull { (ends, _) -> from < ends }?.second?.value }
     }
 
     internal data class DarkWindow(val interval: Visibility?, val upAllNight: Boolean, val downAllNight: Boolean)

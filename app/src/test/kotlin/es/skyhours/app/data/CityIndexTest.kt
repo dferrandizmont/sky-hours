@@ -162,14 +162,18 @@ class CityIndexTest {
 
     @Test fun eightColumnCitiesAndMissingOrInvalidRegionsKeepTheUsFallback() {
         val cities = "Springfield\t\tUS\tIL\t39.802\t-89.644\tAmerica/Chicago\t112000\n" +
-            "Chicago\t\tUS\tIL\t41.850\t-87.650\tAmerica/Chicago\t2650000\n"
+            "Chicago\t\tUS\tIL\t41.850\t-87.650\tAmerica/Chicago\t2650000\n" +
+            "New York City\t\tUS\tNY\t40.714\t-74.006\tAmerica/New_York\t8804190\n"
         val regions = "\n  # comment\tShould be ignored\nUS.IL\t \n\tUnknown\nUS.IL\tIllinois\t\t\textra\n"
         for (stream in listOf(null, regions.byteInputStream())) {
             val index = CityIndex.parse(cities.byteInputStream(), stream)
             val springfield = index.search("springfield").single()
             val chicago = index.search("chicago").single()
+            val newYork = index.search("new york").single()
             assertEquals("Springfield", springfield.displayName(es))
             assertEquals("Illinois, Estados Unidos", springfield.regionAndCountry(es))
+            assertEquals("Nueva York, Estados Unidos", newYork.regionAndCountry(es))
+            assertEquals("New York, United States", newYork.regionAndCountry(en))
             assertSame(springfield.countryCode, chicago.countryCode)
             assertSame(springfield.admin1, chicago.admin1)
             assertSame(springfield.timezone, chicago.timezone)
@@ -205,6 +209,12 @@ class CityIndexTest {
         assertEquals("Cataluña, España", index.search("barcelona").first().regionAndCountry(es))
         assertEquals("Inglaterra, Reino Unido", index.search("londres").first().regionAndCountry(es))
         assertEquals("Lombardía, Italia", index.search("milan").first().regionAndCountry(es))
+        assertEquals("Baja Austria, Austria", index.search("sankt polten").first { it.countryCode == "AT" }.regionAndCountry(es))
+        assertEquals("Región Capital, Dinamarca", index.search("copenhagen").first { it.countryCode == "DK" }.regionAndCountry(es))
+        assertEquals("Nueva York, Estados Unidos", index.search("nueva york").first().regionAndCountry(es))
+        assertEquals("Yaroslavl, Rusia", index.search("yaroslavl").first().regionAndCountry(es))
+        assertEquals("Ginebra, Suiza", index.search("geneva").first { it.countryCode == "CH" }.regionAndCountry(es))
+        assertEquals("Geneva, Switzerland", index.search("geneva").first { it.countryCode == "CH" }.regionAndCountry(en))
         val valencias = index.search("valencia")
         assertEquals("Valencia, España", valencias.first { it.countryCode == "ES" }.regionAndCountry(es))
         assertEquals("Carabobo, Venezuela", valencias.first { it.countryCode == "VE" }.regionAndCountry(es))

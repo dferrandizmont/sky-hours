@@ -162,11 +162,14 @@ internal fun SkyDetailBody(
     // Under ~400 dp tall (a small landscape window) the gaps shrink so the last button still fits.
     val tight = landscape && with(LocalDensity.current) { window.height.toDp() < 400.dp }
     val phoneRatio = 9f / 19.5f
-    val scrollBody = Modifier
-        .verticalScroll(rememberScrollState())
+    val bodyPadding = Modifier
         .navigationBarsPadding()
         .padding(horizontal = 24.dp)
         .padding(bottom = if (tight) 12.dp else 24.dp)
+    val scrollBody = Modifier.verticalScroll(rememberScrollState()).then(bodyPadding)
+    // Landscape: each pane scrolls on its own, so the sky stays in view while the buttons scroll (and the other way).
+    val headerScroll = rememberScrollState()
+    val actionsScroll = rememberScrollState()
 
     fun applyImage(chosen: Target) {
         busy = true
@@ -430,11 +433,11 @@ internal fun SkyDetailBody(
     }
 
     if (landscape) {
-        Row(scrollBody, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        Row(bodyPadding, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             // Each pane is a traversal group: TalkBack finishes the sky's facts before it reaches «Pin this sky».
-            Box(Modifier.weight(1f).semantics { isTraversalGroup = true }) { header() }
+            Box(Modifier.weight(1f).verticalScroll(headerScroll).semantics { isTraversalGroup = true }) { header() }
             Column(
-                Modifier.weight(1f).semantics { isTraversalGroup = true },
+                Modifier.weight(1f).verticalScroll(actionsScroll).semantics { isTraversalGroup = true },
                 verticalArrangement = Arrangement.spacedBy(if (tight) 8.dp else 16.dp),
             ) { actions() }
         }
@@ -485,10 +488,11 @@ internal fun previewDiffers(today: SkyState, still: SkyState): Boolean {
     val colours = today.a.id != still.a.id || today.b.id != still.b.id || far(today.mix, still.mix) ||
         far(today.starsOpacity, still.starsOpacity)
     val sun = (today.sunOpacity > 0f || still.sunOpacity > 0f) &&
-        (far(today.sunOpacity, still.sunOpacity) || far(today.sunX, still.sunX) || far(today.sunElevation, still.sunElevation))
+        (far(today.sunOpacity, still.sunOpacity) || far(today.sunX, still.sunX) || far(today.sunElevation, still.sunElevation) ||
+            far(today.sunWarmth, still.sunWarmth))
     val moon = (today.moonOpacity > 0f || still.moonOpacity > 0f) &&
         (far(today.moonOpacity, still.moonOpacity) || far(today.moonX, still.moonX) || far(today.moonY, still.moonY) ||
-            today.moon != still.moon || today.dayMoon != still.dayMoon)
+            far(today.moonWarmth, still.moonWarmth) || today.moon != still.moon || today.dayMoon != still.dayMoon)
     return colours || sun || moon
 }
 

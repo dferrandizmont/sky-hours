@@ -28,6 +28,7 @@ object Routes {
     const val SUN = "sun"
     const val CHOOSE_CITY = "chooseCity"
     const val SETTINGS = "settings"
+    const val CALENDAR = "calendar"
 }
 
 @Composable
@@ -75,6 +76,7 @@ fun SkyHoursNav(vm: SkyViewModel = viewModel()) {
                 onOpenSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
                 onOpenMode = { nav.navigate(Routes.MODE) { launchSingleTop = true } },
                 onOpenSun = { nav.navigate(Routes.SUN) { launchSingleTop = true } },
+                onOpenCalendar = { nav.navigate(Routes.CALENDAR) { launchSingleTop = true } },
             )
         }
         composable(Routes.MODE) { entry ->
@@ -97,6 +99,14 @@ fun SkyHoursNav(vm: SkyViewModel = viewModel()) {
         }
         composable(Routes.SETTINGS) { entry ->
             SettingsScreen(
+                vm = vm,
+                onChooseCity = { nav.navigate("${Routes.SUN}?${Routes.CHOOSE_CITY}=true") { launchSingleTop = true } },
+                onOpenCalendar = { nav.navigate(Routes.CALENDAR) { launchSingleTop = true } },
+                onBack = { backFrom(entry) },
+            )
+        }
+        composable(Routes.CALENDAR) { entry ->
+            SkyCalendarScreen(
                 vm = vm,
                 onChooseCity = { nav.navigate("${Routes.SUN}?${Routes.CHOOSE_CITY}=true") { launchSingleTop = true } },
                 onBack = { backFrom(entry) },

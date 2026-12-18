@@ -107,7 +107,7 @@ class LiveSkyRenderTest {
             val options = RenderOptions(oledNight = oled, skyEvents = false, clouds = false)
             val resource = "/auto-sky-1.1.2/$name.png"
             val expected = checkNotNull(javaClass.getResourceAsStream(resource)) { "Missing $resource" }.use { ImageIO.read(it) }
-            val actual = render(state.copy(dayMoon = null, horizonGlow = 0f, moonlight = 0f), null, options, width, height)
+            val actual = render(state.copy(dayMoon = null, horizonGlow = 0f, moonlight = 0f, sunWarmth = 0f, moonWarmth = 0f, moon = state.moon.copy(tiltDegrees = 0f)), null, options, width, height)
             val pixels = IntArray(width * height)
             actual.getPixels(pixels, 0, width, 0, 0, width, height)
             assertArrayEquals(name, expected.getRGB(0, 0, width, height, null, 0, width), pixels)

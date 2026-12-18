@@ -83,6 +83,14 @@ internal object UnlockFade {
         allowed && lastFrameAgeMs > MIN_AGE_MS && !previous.looksLike(current) &&
             brightness(previous) - brightness(current) <= 0.25f
 
+    /**
+     * Back on screen after more than a minute with a visibly different sky and no fade to show it
+     * (a drop over 0.25, the switch off, system animations off, Battery Saver...): the old image must
+     * not be seen at all, so the current sky is drawn at once, before the engine is told it is visible.
+     */
+    fun jumpsOnWake(fadeAllowed: Boolean, lastFrameAgeMs: Long, previous: WallpaperFrame, current: WallpaperFrame.Still): Boolean =
+        lastFrameAgeMs > MIN_AGE_MS && !previous.looksLike(current) && !worthFading(fadeAllowed, lastFrameAgeMs, previous, current)
+
     internal fun brightness(frame: WallpaperFrame): Float = when (frame) {
         is WallpaperFrame.Still -> {
             val stops = frame.state.stops(frame.options.oledNight)
@@ -119,7 +127,8 @@ internal object UnlockFade {
             } &&
             sameLayer(visible(a.sunOpacity, left.options.sunMoon), visible(b.sunOpacity, right.options.sunMoon)) {
                 left.motion.animT == right.motion.animT &&
-                    abs(a.sunElevation - b.sunElevation) < 0.25f && abs(a.sunX - b.sunX) < 0.002f
+                    abs(a.sunElevation - b.sunElevation) < 0.25f && abs(a.sunX - b.sunX) < 0.002f &&
+                    abs(a.sunWarmth - b.sunWarmth) < WARMTH_STEP
             } &&
             sameLayer(visible(a.moonOpacity, left.options.sunMoon), visible(b.moonOpacity, right.options.sunMoon)) {
                 val aLit = a.moon.illumination >= NEW_MOON_ILLUMINATION
@@ -127,7 +136,9 @@ internal object UnlockFade {
                 abs(a.moon.illumination - b.moon.illumination) < 0.01f &&
                     abs(a.moon.eclipse - b.moon.eclipse) < 0.01f &&
                     abs(a.moonX - b.moonX) < 0.002f && abs(a.moonY - b.moonY) < 0.002f &&
-                    aLit == bLit && (!aLit || a.moon.litRight == b.moon.litRight && left.motion.animT == right.motion.animT)
+                    abs(a.moonWarmth - b.moonWarmth) < WARMTH_STEP &&
+                    aLit == bLit && (!aLit || a.moon.litRight == b.moon.litRight &&
+                        sameTilt(a.moon.tiltDegrees, b.moon.tiltDegrees) && left.motion.animT == right.motion.animT)
             }
     }
 
@@ -136,9 +147,20 @@ internal object UnlockFade {
         val b = right.state.dayMoon?.takeIf { right.options.sunMoon && it.look.illumination >= NEW_MOON_ILLUMINATION }
         return sameLayer(visible(a?.alpha ?: 0f, true), visible(b?.alpha ?: 0f, true)) {
             a != null && b != null && a.look.litRight == b.look.litRight &&
+                sameTilt(a.look.tiltDegrees, b.look.tiltDegrees) &&
+                abs(left.state.moonWarmth - right.state.moonWarmth) < WARMTH_STEP &&
                 abs(a.look.illumination - b.look.illumination) < 0.01f &&
                 abs(a.x - b.x) < 0.002f && abs(a.y - b.y) < 0.002f
         }
+    }
+
+    /** Warm tints and the moon's turn change slowly: below these steps the eye cannot tell the two frames apart. */
+    private const val WARMTH_STEP = 0.02f
+    private const val TILT_STEP_DEGREES = 1f
+
+    private fun sameTilt(a: Float, b: Float): Boolean {
+        val turn = ((a - b + 180f).mod(360f)) - 180f
+        return abs(turn) < TILT_STEP_DEGREES
     }
 
     private fun visible(opacity: Float, enabled: Boolean) =

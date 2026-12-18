@@ -133,7 +133,7 @@ internal fun moonEventLabel(event: MoonPhase.Event, reference: ZonedDateTime): S
 }
 
 @StringRes
-private fun eventNameRes(key: String): Int = when (key) {
+internal fun eventNameRes(key: String): Int = when (key) {
     "event_solstice_summer" -> R.string.event_solstice_summer
     "event_solstice_winter" -> R.string.event_solstice_winter
     "event_solstice_june" -> R.string.event_solstice_june

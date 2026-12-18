@@ -18,8 +18,9 @@ name: settings-1.1
 - assertVisible: ".*(OLED night|Noche OLED).*"
 - takeScreenshot: 1.1-look
 - scrollUntilVisible:
-    element: ".*(Living sky|Cielo vivo).*"
+    element: '(?s)^(Sky events|Fenómenos del cielo)\b.*'
     direction: DOWN
+    centerElement: true
 - assertVisible:
     text: '(?s)^(Sky events|Fenómenos del cielo)\b.*'
     enabled: true

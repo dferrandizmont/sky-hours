@@ -5,8 +5,13 @@ import android.content.Intent
 import android.content.res.Resources
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -25,6 +30,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -45,7 +51,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -82,7 +87,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -93,7 +98,9 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -143,6 +150,8 @@ fun HomeScreen(
     onOpenSun: () -> Unit,
     /** The day's event lookup for the line under the moon. */
     upcomingEvents: (AppSettings, LocalDate, ZoneId) -> (Instant) -> SkyEvents.Upcoming? = vm::upcomingEvents,
+    /** Tapping the event line opens the sky calendar. */
+    onOpenCalendar: () -> Unit = {},
 ) {
     val s = vm.settings.collectAsState().value ?: return
     val applied by vm.applied.collectAsState()
@@ -178,6 +187,9 @@ fun HomeScreen(
     var preview by rememberSaveable { mutableStateOf<Float?>(null) }
     var demoMinutes by remember { mutableStateOf<Double?>(null) }
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
+    // The sky full screen: it shows the very same preview state as the card (one slider, one demo), over the page.
+    var fullScreen by rememberSaveable { mutableStateOf(false) }
+    var controlsShown by rememberSaveable { mutableStateOf(true) }
     // The message on screen and whether it has been true yet: when it stops being (back to automatic), it goes.
     var shown by remember { mutableStateOf<Notice?>(null) }
     var sawItTrue by remember { mutableStateOf(false) }
@@ -203,6 +215,10 @@ fun HomeScreen(
     val shownInstant = if (isNow) now else SkySchedule.civilInstant(date, zone, minutes)
     val nowState = remember(s, now, zone) { vm.stateAt(s, now, zone) }
     val options = rememberRenderOptions(s)
+    val previewState = if (isNow) nowState else remember(s, shownInstant, zone) {
+        vm.stateAt(s, shownInstant, zone)
+    }
+    val shownTime = shownInstant.atZone(zone)
     val eventLookup = remember(s.skyEvents, date, zone, s.latitude, s.longitude, upcomingEvents) {
         mutableStateOf<((Instant) -> SkyEvents.Upcoming?)?>(null)
     }
@@ -254,149 +270,183 @@ fun HomeScreen(
         show(welcomeNotice(resources, where, s.systemColorsFollow) { showLauncher(context) })
     }
 
-    Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = {
-            val title = @Composable { Text(stringResource(R.string.home_title)) }
-            val actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
-                IconButton(onClick = onOpenSettings) {
-                    Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
-                }
-            }
-            if (short) TopAppBar(title = title, actions = actions, scrollBehavior = smallBar)
-            else LargeTopAppBar(title = title, actions = actions, scrollBehavior = largeBar)
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        LazyVerticalGrid(
-            // Two columns on a portrait phone; as many as fit by minimum width on wide windows.
-            columns = if (wide) GridCells.Adaptive(SKY_TILE_MIN_WIDTH) else GridCells.Fixed(2),
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 16.dp + padding.calculateStartPadding(layoutDirection),
-                end = 16.dp + padding.calculateEndPadding(layoutDirection),
-                top = padding.calculateTopPadding() + 4.dp,
-                bottom = padding.calculateBottomPadding() + 24.dp,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // Not set yet: the one thing to do comes first, above everything else.
-            if (!applied.any) {
-                item(span = { GridItemSpan(maxLineSpan) }) { AppliedRow(applied, onChange = ::launchPicker, wide = wide) }
-            }
-            if (s.fixed) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    PinnedStrip(
-                        skyName = vm.palette[s.fixedSkyId]?.let { skyName(it) } ?: stringResource(R.string.sky_unknown),
-                        onBack = { vm.update { it.backToAutomatic() } },
-                        wide = wide,
-                    )
-                }
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                // Scrolled out of the list the card leaves composition: stop the demo with it.
-                DisposableEffect(Unit) { onDispose { stopDemo() } }
-                val previewState = if (isNow) nowState else remember(s, shownInstant, zone) {
-                    vm.stateAt(s, shownInstant, zone)
-                }
-                val moonEvent = rememberNextMoonEvent(shownInstant, s.latitude, s.longitude, options.sunMoon)
-                LaunchedEffect(eventLookup) {
-                    if (s.skyEvents && eventLookup.value == null) {
-                        eventLookup.value = withContext(Dispatchers.Default) { upcomingEvents(s, date, zone) }
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier
+                .nestedScroll(scroll.nestedScrollConnection)
+                // Under the full screen sky the page is not there for TalkBack, the keyboard or a finger.
+                .then(if (fullScreen) Modifier.semantics { hideFromAccessibility() }.focusProperties { canFocus = false } else Modifier),
+            topBar = {
+                val title = @Composable { Text(stringResource(R.string.home_title)) }
+                val actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
                     }
                 }
-                val lookup = eventLookup.value
-                val minute = now.truncatedTo(ChronoUnit.MINUTES)
-                val skyEvent = remember(lookup, minute) { lookup?.invoke(minute) }
-                val shownTime = shownInstant.atZone(zone)
-                PreviewCard(
-                    state = previewState,
-                    options = options,
-                    motionSettings = s,
-                    motionVisible = detailId == null,
-                    shootingStarTimer = vm.headerShootingStars,
-                    minutes = minutes,
-                    shownMinutes = shownTime.hour * 60 + shownTime.minute,
-                    shownTime = shownTime,
-                    short = short,
-                    moonEvent = moonEvent,
-                    skyEvent = skyEvent?.let { skyEventLabel(it, date) },
-                    skyEventDetail = skyEvent?.let { skyEventDetail(it) },
-                    autoPlace = if (s.schedule == ScheduleKind.SUN && !s.fixed) placeLabel(s, cityOnly = true) else null,
-                    placeIsAuto = s.placeAuto,
-                    onChangePlace = onOpenSun,
-                    isNow = isNow,
-                    demoRunning = demoMinutes != null,
-                    // In Pinned mode the sky never changes: nothing to watch.
-                    canDemo = canDemo && !s.fixed,
-                    onDemo = ::playDay,
-                    onMinutes = {
-                        stopDemo()
-                        preview = it
-                    },
-                    onNow = {
-                        stopDemo()
-                        preview = null
-                    },
-                )
-            }
-            if (applied.any) {
-                item(span = { GridItemSpan(maxLineSpan) }) { AppliedRow(applied, onChange = ::launchPicker, wide = wide) }
-            }
-            if (showLockAlsoNotice(lockAlsoPending, applied)) {
+                if (short) TopAppBar(title = title, actions = actions, scrollBehavior = smallBar)
+                else LargeTopAppBar(title = title, actions = actions, scrollBehavior = largeBar)
+            },
+            snackbarHost = { SnackbarHost(snackbar) },
+        ) { padding ->
+            LazyVerticalGrid(
+                // Two columns on a portrait phone; as many as fit by minimum width on wide windows.
+                columns = if (wide) GridCells.Adaptive(SKY_TILE_MIN_WIDTH) else GridCells.Fixed(2),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp + padding.calculateStartPadding(layoutDirection),
+                    end = 16.dp + padding.calculateEndPadding(layoutDirection),
+                    top = padding.calculateTopPadding() + 4.dp,
+                    bottom = padding.calculateBottomPadding() + 24.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Not set yet: the one thing to do comes first, above everything else.
+                if (!applied.any) {
+                    item(span = { GridItemSpan(maxLineSpan) }) { AppliedRow(applied, onChange = ::launchPicker, wide = wide) }
+                }
+                if (s.fixed) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        PinnedStrip(
+                            skyName = vm.palette[s.fixedSkyId]?.let { skyName(it) } ?: stringResource(R.string.sky_unknown),
+                            onBack = { vm.update { it.backToAutomatic() } },
+                            wide = wide,
+                        )
+                    }
+                }
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    LockAlsoNotice(
-                        onChoose = { lockDialog = true },
-                        onDismiss = vm::dismissLockAlsoNotice,
-                        enabled = !lockApplying,
-                        wide = wide,
+                    // Scrolled out of the list the card leaves composition: stop the demo with it.
+                    DisposableEffect(Unit) { onDispose { stopDemo() } }
+                        val moonEvent = rememberNextMoonEvent(shownInstant, s.latitude, s.longitude, options.sunMoon)
+                    LaunchedEffect(eventLookup) {
+                        if (s.skyEvents && eventLookup.value == null) {
+                            eventLookup.value = withContext(Dispatchers.Default) { upcomingEvents(s, date, zone) }
+                        }
+                    }
+                    val lookup = eventLookup.value
+                    val minute = now.truncatedTo(ChronoUnit.MINUTES)
+                    val skyEvent = remember(lookup, minute) { lookup?.invoke(minute) }
+                    PreviewCard(
+                        state = previewState,
+                        options = options,
+                        motionSettings = s,
+                        // One animated sky at a time: the card rests while the sheet or the full screen sky is up.
+                        motionVisible = detailId == null && !fullScreen,
+                        shootingStarTimer = vm.headerShootingStars,
+                        minutes = minutes,
+                        shownMinutes = shownTime.hour * 60 + shownTime.minute,
+                        shownTime = shownTime,
+                        short = short,
+                        moonEvent = moonEvent,
+                        skyEvent = skyEvent?.let { skyEventLabel(it, date) },
+                        skyEventDetail = skyEvent?.let { skyEventDetail(it) },
+                        onOpenCalendar = onOpenCalendar,
+                        autoPlace = if (s.schedule == ScheduleKind.SUN && !s.fixed) placeLabel(s, cityOnly = true) else null,
+                        placeIsAuto = s.placeAuto,
+                        onChangePlace = onOpenSun,
+                        isNow = isNow,
+                        demoRunning = demoMinutes != null,
+                        // In Pinned mode the sky never changes: nothing to watch.
+                        canDemo = canDemo && !s.fixed,
+                        animations = canDemo,
+                        onDemo = ::playDay,
+                        onOpenFullScreen = {
+                            controlsShown = true
+                            fullScreen = true
+                        },
+                        onMinutes = {
+                            stopDemo()
+                            preview = it
+                        },
+                        onNow = {
+                            stopDemo()
+                            preview = null
+                        },
                     )
                 }
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                ModeRow(vm, s, onClick = onOpenMode)
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(Modifier.padding(start = 4.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(stringResource(R.string.home_section_skies), style = MaterialTheme.typography.titleMedium)
-                    // Said once, here, so no tile has to explain what its time is. Pinned: the skies do not blend, so not said.
-                    if (!s.fixed) {
+                if (applied.any) {
+                    item(span = { GridItemSpan(maxLineSpan) }) { AppliedRow(applied, onChange = ::launchPicker, wide = wide) }
+                }
+                if (showLockAlsoNotice(lockAlsoPending, applied)) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        LockAlsoNotice(
+                            onChoose = { lockDialog = true },
+                            onDismiss = vm::dismissLockAlsoNotice,
+                            enabled = !lockApplying,
+                            wide = wide,
+                        )
+                    }
+                }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    ModeRow(vm, s, onClick = onOpenMode)
+                }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column(Modifier.padding(start = 4.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(stringResource(R.string.home_section_skies), style = MaterialTheme.typography.titleMedium)
+                        // Said once, here, so no tile has to explain what its time is. Pinned: the skies do not blend, so not said.
+                        if (!s.fixed) {
+                            Text(
+                                stringResource(R.string.home_skies_hint),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        // The tiles open the detail, where a sky can be pinned or its image kept; nothing on a tile says so.
                         Text(
-                            stringResource(R.string.home_skies_hint),
+                            stringResource(R.string.home_skies_tap_hint),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    // The tiles open the detail, where a sky can be pinned or its image kept; nothing on a tile says so.
-                    Text(
-                        stringResource(R.string.home_skies_tap_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                }
+                items(palette.skies, key = { it.id }) { sky ->
+                    val active = nowState.dominant.id == sky.id
+                    val tile = grid.tiles.getValue(sky.id)
+                    val event = tile.time
+                    val label = event?.let {
+                        if (active) formatMinutes(it.minutes) else formatEventTime(it, date, showToday)
+                    }
+                    val spokenLabel = label?.let {
+                        if (!active && !showToday && event.date == date) stringResource(R.string.time_today, it) else it
+                    }
+                    SkyTile(
+                        sky = sky,
+                        state = tile.state,
+                        options = options,
+                        time = tileTime(sky, label, s, active, skippedWithoutDate, tile.clockGap),
+                        description = tileDescription(sky, spokenLabel, s, active, skippedWithoutDate, tile.clockGap),
+                        active = active,
+                        ratio = tileRatio,
+                        onClick = { detailId = sky.id },
                     )
                 }
             }
-            items(palette.skies, key = { it.id }) { sky ->
-                val active = nowState.dominant.id == sky.id
-                val tile = grid.tiles.getValue(sky.id)
-                val event = tile.time
-                val label = event?.let {
-                    if (active) formatMinutes(it.minutes) else formatEventTime(it, date, showToday)
-                }
-                val spokenLabel = label?.let {
-                    if (!active && !showToday && event.date == date) stringResource(R.string.time_today, it) else it
-                }
-                SkyTile(
-                    sky = sky,
-                    state = tile.state,
-                    options = options,
-                    time = tileTime(sky, label, s, active, skippedWithoutDate, tile.clockGap),
-                    description = tileDescription(sky, spokenLabel, s, active, skippedWithoutDate, tile.clockGap),
-                    active = active,
-                    ratio = tileRatio,
-                    onClick = { detailId = sky.id },
-                )
-            }
+        }
+        if (fullScreen) {
+            FullScreenSky(
+                state = previewState,
+                options = options,
+                motionSettings = s,
+                shootingStarTimer = vm.headerShootingStars,
+                minutes = minutes,
+                time = formatMinutes(shownTime.hour * 60 + shownTime.minute),
+                controlsShown = controlsShown,
+                onToggleControls = { controlsShown = !controlsShown },
+                isNow = isNow,
+                demoRunning = demoMinutes != null,
+                canDemo = canDemo && !s.fixed,
+                animations = canDemo,
+                onMinutes = {
+                    stopDemo()
+                    preview = it
+                },
+                onDemo = ::playDay,
+                onNow = {
+                    stopDemo()
+                    preview = null
+                },
+                onClose = { fullScreen = false },
+            )
         }
     }
 
@@ -443,20 +493,37 @@ private class MoonEventSearch(private val from: Instant, val event: MoonPhase.Ev
 @Composable
 internal fun rememberRenderOptions(s: AppSettings): RenderOptions = remember(s) { s.renderOptions() }
 
-/** "Tomorrow: winter solstice": a quiet line under the moon, with a small mark so it reads as news, not as a moon fact. */
+/**
+ * "Tomorrow: winter solstice": a quiet line under the moon, with a small mark so it reads as news, not as a moon fact.
+ * It opens the sky calendar; the small chevron says so, and the row keeps a 48 dp touch target.
+ */
 @Composable
-private fun SkyEventLine(text: String, detail: String? = null) {
-    Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun SkyEventLine(text: String, detail: String? = null, onOpen: () -> Unit) {
+    val open = stringResource(R.string.calendar_open_cd)
+    Row(
+        Modifier
+            .heightIn(min = 48.dp)
+            .clip(MaterialTheme.shapes.large)
+            .clickable(onClickLabel = open, role = Role.Button, onClick = onOpen),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Icon(
             Icons.Filled.AutoAwesome,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 2.dp).size(16.dp),
+            modifier = Modifier.size(16.dp).align(Alignment.Top).padding(top = 2.dp),
         )
-        Column {
+        Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
             Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 
@@ -538,15 +605,18 @@ private fun PreviewCard(
     moonEvent: MoonPhase.Event?,
     skyEvent: String?,
     skyEventDetail: String? = null,
+    onOpenCalendar: () -> Unit = {},
     autoPlace: String?,
     placeIsAuto: Boolean,
     onChangePlace: () -> Unit,
     isNow: Boolean,
     demoRunning: Boolean,
     canDemo: Boolean,
+    animations: Boolean,
     onDemo: () -> Unit,
     onMinutes: (Float) -> Unit,
     onNow: () -> Unit,
+    onOpenFullScreen: () -> Unit = {},
 ) {
     val time = formatMinutes(shownMinutes)
     val name = skyName(state.dominant)
@@ -564,28 +634,29 @@ private fun PreviewCard(
             // wrap), and with a big font the column sets the row's height, so the slider would follow them.
             val rowFloor = remember(LocalDensity.current) { HeightFloor() }
             Row(Modifier.keepHeight(rowFloor, !isNow), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                SkyCanvas(
-                    state, options,
+                // The little phone opens the same sky full screen; the corner mark says so for those who see it.
+                Box(
                     phoneSize
                         .clip(RoundedCornerShape(20.dp))
-                        .semantics { contentDescription = name },
-                    motionSettings = motionSettings,
-                    motionVisible = motionVisible,
-                    allowShootingStars = !sliderDragging && !demoRunning,
-                    shootingStarTimer = shootingStarTimer,
-                )
+                        .clickable(
+                            onClickLabel = stringResource(R.string.home_preview_fullscreen),
+                            role = Role.Button,
+                            onClick = onOpenFullScreen,
+                        ),
+                ) {
+                    SkyCanvas(
+                        state, options,
+                        Modifier.fillMaxSize().semantics { contentDescription = name },
+                        motionSettings = motionSettings,
+                        motionVisible = motionVisible,
+                        allowShootingStars = !sliderDragging && !demoRunning,
+                        shootingStarTimer = shootingStarTimer,
+                    )
+                    FullScreenMark(Modifier.align(Alignment.BottomEnd).padding(6.dp))
+                }
                 Column(Modifier.weight(1f)) {
                     Text(time, style = MaterialTheme.typography.displayMedium)
-                    val blending = state.a !== state.b
-                    val from = skyName(state.a)
-                    val to = skyName(state.b)
-                    val transitionDescription = if (blending) stringResource(R.string.sky_transition_cd, from, to) else name
-                    // While two skies blend, say which; otherwise the sky's name.
-                    Text(
-                        if (blending) "$from → $to" else name,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = if (blending) Modifier.clearAndSetSemantics { contentDescription = transitionDescription } else Modifier,
-                    )
+                    SkyTitle(state)
                     if (options.sunMoon) {
                         Text(
                             moonLine(state.moon),
@@ -601,30 +672,68 @@ private fun PreviewCard(
                             )
                         }
                     }
-                    if (skyEvent != null) SkyEventLine(skyEvent, skyEventDetail)
+                    if (skyEvent != null) SkyEventLine(skyEvent, skyEventDetail, onOpenCalendar)
                     if (autoPlace != null) AutoPlaceLine(autoPlace, onChangePlace, Modifier.offset(x = (-8).dp), auto = placeIsAuto)
                     PreviewHint(time, shown = !isNow && !demoRunning)
                 }
             }
-            val slider = stringResource(R.string.home_preview_slider)
-            // While the day runs the hour changes every frame: TalkBack gets one steady state, then the hour again.
-            val sliderState = if (demoRunning) stringResource(R.string.home_watch_day) else time
-            Slider(
-                value = minutes.toFloat().coerceIn(0f, 1439f),
-                onValueChange = onMinutes,
-                interactionSource = sliderInteractions,
-                valueRange = 0f..1439f,
-                modifier = Modifier.semantics {
-                    contentDescription = slider
-                    stateDescription = sliderState
-                },
-            )
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                for (mark in 0..1440 step 360) {
-                    Text(sliderTimeMark(mark), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+            PreviewSlider(minutes, time, demoRunning, sliderInteractions, onMinutes)
+            PreviewActions(isNow = isNow, canDemo = canDemo, animations = animations, onDemo = onDemo, onNow = onNow)
+        }
+    }
+}
+
+/**
+ * The sky's name, or «A → B» while two skies blend (TalkBack hears «From A to B»). The card and the full screen sky
+ * say it the same way.
+ */
+@Composable
+internal fun SkyTitle(state: SkyState, modifier: Modifier = Modifier) {
+    val name = skyName(state.dominant)
+    val blending = state.a !== state.b
+    val from = skyName(state.a)
+    val to = skyName(state.b)
+    val transitionDescription = if (blending) stringResource(R.string.sky_transition_cd, from, to) else name
+    Text(
+        if (blending) "$from → $to" else name,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = if (blending) modifier.clearAndSetSemantics { contentDescription = transitionDescription } else modifier,
+    )
+}
+
+/**
+ * The 24 h slider with its hour marks, under the card's little phone and in the full screen sky. [interactions] tells
+ * the caller when a finger is on it (shooting stars wait).
+ */
+@Composable
+internal fun PreviewSlider(
+    minutes: Double,
+    time: String,
+    demoRunning: Boolean,
+    interactions: MutableInteractionSource,
+    onMinutes: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val slider = stringResource(R.string.home_preview_slider)
+    // While the day runs the hour changes every frame: TalkBack gets one steady state, then the hour again.
+    val sliderState = if (demoRunning) stringResource(R.string.home_watch_day) else time
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Slider(
+            value = minutes.toFloat().coerceIn(0f, 1439f),
+            onValueChange = onMinutes,
+            interactionSource = interactions,
+            valueRange = 0f..1439f,
+            modifier = Modifier.semantics {
+                contentDescription = slider
+                stateDescription = sliderState
+            },
+        )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            // Five marks side by side no longer fit with a big font («12 AM6 AM12 PM»): the ends and the middle say enough.
+            val step = if (LocalDensity.current.fontScale >= 1.5f) 720 else 360
+            for (mark in 0..1440 step step) {
+                Text(sliderTimeMark(mark), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            PreviewActions(isNow = isNow, canDemo = canDemo, onDemo = onDemo, onNow = onNow)
         }
     }
 }
@@ -683,10 +792,12 @@ private fun PreviewHint(time: String, shown: Boolean) {
 }
 
 /**
- * The buttons under the preview slider. «Current time» is always laid out and only fades in and out
- * (a little scale with it): the row never changes height or width, so the day button does not move and
- * nothing below shifts, whether the two fit on one line or wrap on a narrow screen or a big font. Hidden, it
- * is also gone for touch, focus and TalkBack.
+ * The buttons under the preview slider. «Current time» takes room only while there is somewhere to go back to: on
+ * «now» (and in Fixed mode, where the day button is not there either) the row is as short as its one button, or
+ * empty, so the card has no dead band at the bottom. When the slider leaves «now» the button grows in (height and
+ * fade). It is always the last in the flow, so the day button, the slider and everything above stay where they
+ * are, also when it wraps to a line of its own on a narrow screen or a big font: the card only gets longer at its
+ * foot, away from the finger that drags the slider. Gone, it is also gone for touch, focus and TalkBack.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -696,42 +807,24 @@ internal fun PreviewActions(
     onDemo: () -> Unit,
     onNow: () -> Unit,
     modifier: Modifier = Modifier,
+    animations: Boolean = canDemo,
 ) {
-    // With the system animations off (canDemo false) it just switches.
-    val shown by animateFloatAsState(
-        targetValue = if (isNow) 0f else 1f,
-        animationSpec = if (canDemo) tween(180) else snap(),
-        label = "nowButton",
-    )
+    // With the system animations off it just switches.
+    val enter = if (animations) fadeIn(tween(180)) + expandVertically(tween(220)) else EnterTransition.None
+    val exit = if (animations) fadeOut(tween(120)) + shrinkVertically(tween(180)) else ExitTransition.None
     FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Not shown with the system animations off: there would be nothing to see.
+        // Not shown in Fixed mode or with the system animations off: there would be nothing to watch.
         if (canDemo) {
             TextButton(onClick = onDemo) {
                 Icon(Icons.Filled.Replay, contentDescription = null)
                 Text(stringResource(R.string.home_watch_day), modifier = Modifier.padding(start = 8.dp))
             }
         }
-        // Nothing to go back to until the slider moves. Disabled (so it takes no touch and no focus) and cleared
-        // from the semantics (so TalkBack does not announce it) while hidden; the disabled colours are the
-        // enabled ones, so the fade is the only thing that changes.
-        FilledTonalButton(
-            onClick = onNow,
-            enabled = !isNow,
-            colors = ButtonDefaults.filledTonalButtonColors(
-                disabledContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                disabledContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            ),
-            modifier = Modifier
-                .graphicsLayer {
-                    alpha = shown
-                    val scale = 0.92f + 0.08f * shown
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .then(if (isNow) Modifier.clearAndSetSemantics { } else Modifier),
-        ) {
-            Icon(Icons.Filled.Schedule, contentDescription = null)
-            Text(stringResource(R.string.now), modifier = Modifier.padding(start = 8.dp))
+        AnimatedVisibility(visible = !isNow, enter = enter, exit = exit) {
+            FilledTonalButton(onClick = onNow) {
+                Icon(Icons.Filled.Schedule, contentDescription = null)
+                Text(stringResource(R.string.now), modifier = Modifier.padding(start = 8.dp))
+            }
         }
     }
 }

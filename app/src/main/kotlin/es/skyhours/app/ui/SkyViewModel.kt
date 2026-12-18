@@ -404,6 +404,10 @@ class SkyViewModel(
     fun upcomingEvents(s: AppSettings, date: LocalDate, zone: ZoneId): (Instant) -> SkyEvents.Upcoming? =
         app.skyEvents.upcomingForDay(date, zone = zone, lat = s.latitude, lon = s.longitude)
 
+    /** The sky calendar: every event of the next twelve months, for the place of [s]. */
+    fun upcomingYear(s: AppSettings, now: Instant, zone: ZoneId): List<SkyEvents.Dated> =
+        app.skyEvents.upcomingYear(now, zone, s.latitude, s.longitude)
+
     fun fixedState(sky: Sky): SkyState = SkySchedule.fixedState(celestial, sky)
 
     internal fun skyGrid(s: AppSettings, now: ZonedDateTime): SkyGrid = skyGridCache.get(s, now)

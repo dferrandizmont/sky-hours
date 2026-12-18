@@ -16,11 +16,16 @@ name: walkthrough
     visible: "(Skies|Cielos)"
     timeout: 15000
 - takeScreenshot: 02-home
+# The Home card's title and preview also read «Mediodía» around noon: scroll them away before looking for the card.
 - scrollUntilVisible:
-    element: ".*(High Noon|Mediodía).*"
+    element: "^(The ten skies|Los diez cielos)$"
     direction: DOWN
+    centerElement: true
+- scroll
+- scroll
 - takeScreenshot: 03-home-grid
-- tapOn: ".*(High Noon|Mediodía).*"
+- tapOn:
+    text: "^(High Noon|Mediodía)[,.].*"
 - extendedWaitUntil:
     visible: "(Keep this sky|Dejar este cielo fijo|Switch to Automatic|Volver al modo Automático)"
     timeout: 10000

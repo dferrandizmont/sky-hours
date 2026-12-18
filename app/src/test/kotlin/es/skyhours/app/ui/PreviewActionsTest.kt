@@ -34,8 +34,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The buttons under the preview slider: «Current time» appears and goes away without moving anything,
- * and while it is hidden nobody can reach it.
+ * The buttons under the preview slider: «Current time» takes room only while it is needed, nothing above it moves
+ * when it appears or goes, and while it is gone nobody can reach it.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -83,7 +83,20 @@ class PreviewActionsTest {
         assertEquals(1, nowTaps)
     }
 
-    @Test fun nothingMovesWhenItAppearsOnALineOfItsOwnOrBesideTheOther() {
+    @Test fun noDeadBandWhileThereIsNothingToGoBackTo() {
+        // Narrow: the two buttons would wrap, so a reserved «Current time» would be a whole empty line under the first.
+        show(240.dp)
+        val oneLine = rowBounds().height
+        assertTrue("one button's line, not two: $oneLine", oneLine <= 48.dp)
+        isNow.value = false
+        rule.waitForIdle()
+        assertTrue(rowBounds().height > oneLine)
+        isNow.value = true
+        rule.waitForIdle()
+        assertEquals(oneLine, rowBounds().height)
+    }
+
+    @Test fun nothingAboveOrBesideItMovesWhenItAppearsOnALineOfItsOwnOrBesideTheOther() {
         for (width in listOf(412.dp, 240.dp)) {
             isNow.value = true
             show(width)
@@ -94,15 +107,18 @@ class PreviewActionsTest {
             isNow.value = false
             for (step in 0..4) {
                 rule.mainClock.advanceTimeBy(50)
-                assertEquals("row size at $width after ${step * 50} ms", rowHidden.height, rowBounds().height)
+                assertEquals("row top at $width after ${step * 50} ms", rowHidden.top, rowBounds().top)
                 assertEquals("row width at $width", rowHidden.width, rowBounds().width)
                 assertEquals("day button moved at $width", demoHidden, demoBounds())
+                assertTrue("row shrank at $width", rowBounds().height >= rowHidden.height)
             }
             rule.mainClock.autoAdvance = true
             rule.waitForIdle()
-            assertEquals(rowHidden.height, rowBounds().height)
             assertEquals(demoHidden, demoBounds())
-            // And back again.
+            val shownRow = rowBounds()
+            val now = rule.onNodeWithText(str(R.string.now)).getUnclippedBoundsInRoot()
+            assertTrue("the button sticks out of the row at $width: $now vs $shownRow", now.bottom <= shownRow.bottom)
+            // And back again: the room it took is given back.
             isNow.value = true
             rule.waitForIdle()
             assertEquals(rowHidden.height, rowBounds().height)
@@ -110,27 +126,28 @@ class PreviewActionsTest {
         }
     }
 
-    @Test fun narrowRowKeepsTheSameLayoutWhetherTheButtonIsShownOrNot() {
+    @Test fun narrowRowPutsTheButtonUnderTheOtherAndOnlyWhileShown() {
         show(240.dp)
         val before = rowBounds()
         isNow.value = false
         rule.waitForIdle()
         val now = rule.onNodeWithText(str(R.string.now)).getUnclippedBoundsInRoot()
-        // Too narrow for two buttons on a line: the second one is under the first, in both states.
+        // Too narrow for two buttons on a line: the second one is under the first, and the row grew only at its foot.
         assertTrue("expected the wrap: ${demoBounds()} vs $now", now.top >= demoBounds().bottom)
-        assertEquals(before, rowBounds())
+        assertEquals(before.top, rowBounds().top)
+        assertTrue(rowBounds().height > before.height)
     }
 
-    @Test fun withoutAnimationsTheOnlyButtonDoesNotJumpEither() {
+    @Test fun withoutAnimationsTheOnlyButtonTakesNoRoomUntilItIsNeeded() {
         show(412.dp, canDemo = false)
-        val before = rowBounds()
+        assertEquals(0.dp, rowBounds().height)
         isNow.value = false
         rule.waitForIdle()
-        assertEquals(before, rowBounds())
         rule.onNodeWithText(str(R.string.now)).assertHasClickAction()
+        assertTrue(rowBounds().height > 0.dp)
         isNow.value = true
         rule.waitForIdle()
-        assertEquals(before, rowBounds())
+        assertEquals(0.dp, rowBounds().height)
         rule.onAllNodes(hasClickAction()).assertCountEquals(0)
     }
 }

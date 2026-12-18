@@ -17,9 +17,12 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import es.skyhours.app.R
 import es.skyhours.app.SkyHoursApp
 import es.skyhours.app.data.AppSettings
 import es.skyhours.app.data.LockMode
@@ -132,6 +135,10 @@ class LandscapeShotsTest {
                     }
                 }
             }
+        }, after = {
+            // The right pane scrolled to its end: the left one (the sky, its colours) stays where it was.
+            rule.onAllNodes(hasScrollAction())[1].performScrollToNode(hasText(rule.activity.getString(R.string.detail_save_png)))
+            save("$name-actions-scrolled")
         })
     }
 

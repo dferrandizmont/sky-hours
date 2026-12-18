@@ -37,6 +37,12 @@ internal data class PngRequest(
                     putFloat("moonOpacity", sky.moonOpacity)
                     putFloat("moonX", sky.moonX)
                     putFloat("moonY", sky.moonY)
+                    sky.sunY?.let { putFloat("sunY", it) }
+                    putFloat("moonlight", sky.moonlight)
+                    putFloat("horizonGlow", sky.horizonGlow)
+                    putInt("cloudSeed", sky.cloudSeed)
+                    putFloat("sunWarmth", sky.sunWarmth)
+                    putFloat("moonWarmth", sky.moonWarmth)
                     putBundle("moon", sky.moon.toBundle())
                     putFloat("starsOpacity", sky.starsOpacity)
                     sky.dayMoon?.let { moon ->
@@ -70,6 +76,12 @@ internal data class PngRequest(
                         moonOpacity = saved.getFloat("moonOpacity"),
                         moonX = saved.getFloat("moonX"),
                         moonY = saved.getFloat("moonY"),
+                        sunY = if (saved.containsKey("sunY")) saved.getFloat("sunY") else null,
+                        moonlight = saved.getFloat("moonlight"),
+                        horizonGlow = saved.getFloat("horizonGlow"),
+                        cloudSeed = saved.getInt("cloudSeed"),
+                        sunWarmth = saved.getFloat("sunWarmth"),
+                        moonWarmth = saved.getFloat("moonWarmth"),
                         moon = checkNotNull(saved.getBundle("moon")).toMoonLook(),
                         starsOpacity = saved.getFloat("starsOpacity"),
                         dayMoon = saved.getBundle("dayMoon")?.let {
@@ -96,9 +108,10 @@ internal data class PngRequest(
             it.putBoolean("waxing", waxing)
             it.putBoolean("north", north)
             it.putFloat("eclipse", eclipse)
+            it.putFloat("tilt", tiltDegrees)
         }
 
         private fun Bundle.toMoonLook() =
-            MoonLook(getFloat("illumination"), getBoolean("waxing"), getBoolean("north"), getFloat("eclipse"))
+            MoonLook(getFloat("illumination"), getBoolean("waxing"), getBoolean("north"), getFloat("eclipse"), getFloat("tilt"))
     }
 }

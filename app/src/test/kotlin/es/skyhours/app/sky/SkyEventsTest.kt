@@ -248,6 +248,92 @@ class SkyEventsTest {
         assertNull(state(ScheduleConfig(mode = SkyMode.Fixed("sky-2330")), before, evening, utc).showerSeed)
     }
 
+    @Test fun upcomingYearIsOrderedWrapsTheNewYearAndStaysInTwelveMonths() {
+        val from = Instant.parse("2026-12-18T12:00:00Z")
+        val list = events.upcomingYear(from, madrid, latitude, longitude)
+        val today = LocalDate.of(2026, 12, 18)
+        assertTrue(list.isNotEmpty())
+        assertEquals(list.map { it.date }.sorted(), list.map { it.date })
+        assertTrue(list.all { it.date >= today && it.date <= today.plusYears(1) })
+        assertTrue(list.all { it.event.days.toLong() == java.time.temporal.ChronoUnit.DAYS.between(today, it.date) })
+        val keys = list.map { it.event.nameKey }
+        assertEquals("event_solstice_winter", keys.first())
+        assertEquals(LocalDate.of(2026, 12, 21), list.first().date)
+        assertTrue("shower_ursids" in keys && "shower_quadrantids" in keys)
+        assertTrue(list.first { it.event.nameKey == "shower_quadrantids" }.date.year == 2027)
+        assertTrue(list.first { it.event.nameKey == "shower_ursids" }.date.year == 2026)
+        // One of each season, in calendar order; the December 2027 solstice falls outside the twelve months.
+        assertEquals(listOf("event_solstice_winter", "event_equinox_spring", "event_solstice_summer", "event_equinox_autumn"),
+            keys.filter { it.startsWith("event_solstice") || it.startsWith("event_equinox") })
+        assertTrue(list.count { it.event.type == SkyEvents.Type.METEOR_SHOWER } >= 8)
+    }
+
+    @Test fun upcomingYearAgreesWithUpcomingOnTheNextEventAndGivesSeasonsATime() {
+        val from = Instant.parse("2027-03-10T12:00:00Z")
+        val list = events.upcomingYear(from, utc)
+        val next = list.first()
+        val single = events.upcoming(from, days = 365, zone = utc)!!
+        assertEquals(single.nameKey, next.event.nameKey)
+        assertEquals(single.days, next.event.days)
+        val equinox = SkyEvents.Season.MARCH.instant(2027)
+        assertEquals("event_equinox_march", next.event.nameKey)
+        assertEquals(equinox.atZone(utc).toLocalTime(), next.event.time)
+        assertEquals(equinox.atZone(utc).toLocalDate(), next.date)
+        assertNull(next.event.peakDate)
+        // A shower keeps the evening of its night as its day; the peak after midnight says so.
+        val geminids = list.first { it.event.nameKey == "shower_geminids" }
+        val peak = events.showers.single { it.id == "geminids" }.peak(2027).atZone(utc)
+        assertEquals(peak.toLocalTime(), geminids.event.time)
+        assertEquals(peak.toLocalDate().takeIf { it != geminids.date }, geminids.event.peakDate)
+    }
+
+    @Test fun upcomingYearHonoursTheHemisphereForNamesAndShowers() {
+        val from = Instant.parse("2027-01-10T00:00:00Z")
+        val sydney = events.upcomingYear(from, ZoneId.of("Australia/Sydney"), -33.87, 151.21)
+        val madridList = events.upcomingYear(from, madrid, latitude, longitude)
+        assertTrue(sydney.none { it.event.nameKey == "shower_perseids" })
+        assertTrue(sydney.none { it.event.nameKey == "shower_quadrantids" || it.event.nameKey == "shower_ursids" })
+        assertTrue(madridList.any { it.event.nameKey == "shower_perseids" })
+        assertEquals("event_equinox_autumn", sydney.first().event.nameKey)
+        assertEquals("event_equinox_spring", madridList.first().event.nameKey)
+        assertTrue(sydney.any { it.event.nameKey == "shower_southern_delta_aquariids" })
+    }
+
+    @Test fun upcomingYearListsOnlyEclipsesVisibleFromThePlace() {
+        val from = Instant.parse("2029-03-01T00:00:00Z")
+        val seen = events.upcomingYear(from, madrid, latitude, longitude).filter { it.event.type == SkyEvents.Type.LUNAR_ECLIPSE }
+        assertEquals(listOf(LocalDate.of(2029, 6, 25), LocalDate.of(2029, 12, 20)), seen.map { it.date })
+        assertTrue(seen.all { it.event.nameKey.startsWith("event_lunar_") && it.event.visibleStart != null && it.event.visibleEnd != null })
+        assertEquals(LocalTime.of(5, 23), seen.first().event.time)
+        // Daytime in Sydney for both: neither is listed. Without a place there is no way to know.
+        assertTrue(events.upcomingYear(from, ZoneId.of("Australia/Sydney"), -33.87, 151.21)
+            .none { it.event.type == SkyEvents.Type.LUNAR_ECLIPSE })
+        assertTrue(events.upcomingYear(from, madrid).none { it.event.type == SkyEvents.Type.LUNAR_ECLIPSE })
+    }
+
+    @Test fun upcomingYearWithoutAPlaceUsesTheZoneAndHasNoWindows() {
+        val list = events.upcomingYear(Instant.parse("2027-01-10T00:00:00Z"), madrid)
+        assertTrue(list.any { it.event.type == SkyEvents.Type.SOLSTICE && it.event.nameKey == "event_solstice_june" })
+        assertTrue(list.none { it.event.nameKey == "shower_ursids" })
+        val shower = list.first { it.event.type == SkyEvents.Type.METEOR_SHOWER }
+        assertNull(shower.event.darkStart)
+        assertFalse(shower.event.moonUpAllNight)
+        // The same year with an out-of-range place falls back to no place.
+        assertEquals(list.map { it.event.nameKey }, events.upcomingYear(Instant.parse("2027-01-10T00:00:00Z"), madrid, 95.0, 0.0).map { it.event.nameKey })
+    }
+
+    @Test fun upcomingYearSurvivesPolarPlacesAndKeepsItsOrder() {
+        for ((lat, lon, zone) in listOf(
+            Triple(82.50, -62.35, "America/Iqaluit"), Triple(78.22, 15.63, "Arctic/Longyearbyen"), Triple(-77.85, 166.67, "Antarctica/McMurdo"),
+        )) {
+            val list = events.upcomingYear(Instant.parse("2027-02-01T00:00:00Z"), ZoneId.of(zone), lat, lon)
+            assertEquals(zone, 4, list.count { it.event.type != SkyEvents.Type.METEOR_SHOWER && it.event.type != SkyEvents.Type.LUNAR_ECLIPSE })
+            assertEquals(zone, list.map { it.date }.sorted(), list.map { it.date })
+        }
+        val alert = events.upcomingYear(Instant.parse("2027-02-01T00:00:00Z"), ZoneId.of("America/Iqaluit"), 82.50, -62.35)
+        assertTrue(alert.none { it.event.nameKey == "shower_lyrids" })
+    }
+
     private fun state(config: ScheduleConfig, instant: Instant, day: SkyEvents.Day, zone: ZoneId = madrid) =
         SkySchedule.resolveAt(TestData.palette, TestData.celestial, config, instant, zone, day)
 }

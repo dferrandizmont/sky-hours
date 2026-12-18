@@ -1,0 +1,50 @@
+appId: es.skyhours.app
+name: calendar-1.4
+---
+# 1.4.0: the 12-month sky calendar, opened from Settings (always there) and from the Home event line (when shown).
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: '^(Skies|Cielos|The sky above you, on your screen|El cielo en tu pantalla)$'
+    timeout: 30000
+- runFlow:
+    when:
+      visible: '^(The sky above you, on your screen|El cielo en tu pantalla)$'
+    commands:
+      - scrollUntilVisible:
+          element: '^(Not now|Ahora no)$'
+          direction: DOWN
+      - tapOn: '^(Not now|Ahora no)$'
+- extendedWaitUntil:
+    visible: '^(Skies|Cielos)$'
+    timeout: 15000
+- tapOn: "(Settings|Ajustes)"
+- scrollUntilVisible:
+    element: "^(Upcoming sky events|Próximos fenómenos del cielo)$"
+    direction: DOWN
+- tapOn: "^(Upcoming sky events|Próximos fenómenos del cielo)$"
+- extendedWaitUntil:
+    visible: ".*(The next 12 months|Los próximos 12 meses).*"
+    timeout: 10000
+- takeScreenshot: 1.4-calendar-top
+- scrollUntilVisible:
+    element: ".*(Geminids|Gemínidas).*"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: 1.4-calendar-end
+- back
+- back
+- extendedWaitUntil:
+    visible: '^(Skies|Cielos)$'
+    timeout: 10000
+- runFlow:
+    when:
+      visible: ".*(Today:|Tonight:|Tomorrow:|In [0-9]+ day|Hoy:|Esta noche:|Mañana:|En [0-9]+ d[ií]a).*"
+    commands:
+      - tapOn: ".*(Today:|Tonight:|Tomorrow:|In [0-9]+ day|Hoy:|Esta noche:|Mañana:|En [0-9]+ d[ií]a).*"
+      - extendedWaitUntil:
+          visible: ".*(The next 12 months|Los próximos 12 meses).*"
+          timeout: 10000
+      - takeScreenshot: 1.4-calendar-from-home
+      - back
+- assertVisible: "(Skies|Cielos)"

@@ -2,6 +2,17 @@
 
 *[English version](CHANGELOG.md)*
 
+## 1.4.0 — 2026-12-18
+
+- Junto al horizonte, el sol se vuelve dorado al amanecer y al atardecer, y la luna se ve más cálida al salir y al ponerse; las dos vuelven a blanquear al subir.
+- Con Luna real, la luna se inclina como en tu cielo: su lado iluminado apunta al sol, así que la creciente del anochecer se ve tumbada.
+- Un calendario muestra los fenómenos del cielo de los próximos 12 meses vistos desde tu ciudad: solsticios, equinoccios, lluvias de estrellas con sus horas más oscuras y los eclipses de luna que podrás ver. Se abre desde el fenómeno de Inicio o desde Ajustes.
+- Toca el cielo de Inicio para verlo a pantalla completa, con el deslizador de la hora a mano.
+- En español, las regiones de los resultados de búsqueda salen con su nombre en español (Ginebra, Baja Austria, Nueva York, Baviera) y sin palabras en inglés como «Oblast» o «Province».
+- Al encender el móvil de noche después de un cielo claro, se ve el cielo de noche al momento, aunque el móvil esté ocupado.
+- La tarjeta de vista previa de Inicio ya no deja un hueco vacío bajo sus botones.
+- En horizontal, la ficha de un cielo mantiene la vista previa a la vista mientras recorres las opciones del fondo.
+
 ## 1.3.0 — 2026-12-14
 
 - Con Sol real, el sol sigue las estaciones: alto a mediodía en verano y más bajo en invierno, como en tu ciudad.

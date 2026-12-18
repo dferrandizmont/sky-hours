@@ -1,6 +1,7 @@
 """Tests for filtering and generating the GeoNames assets."""
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from filter_altnames import filter_altnames
@@ -137,7 +138,10 @@ class AlternateNamesTest(unittest.TestCase):
                                          city("5", "A Coruña", 250_000, "ES"),
                                          city("3", "    ", 2_000_000), city("4", "Broken", 1) + "\textra")),
                               encoding="utf-8")
-            admin1.write_text("XX.01\t Regiona \tRegiona\t42\nXX.02\tUnused\tUnused\t43\n", encoding="utf-8")
+            admin1.write_text(
+                "XX.01\t Regiona \tRegiona\t42\nXX.02\tUnused\tUnused\t43\n"
+                "ES.01\tRegion of Demo\tRegion of Demo\t44\n", encoding="utf-8"
+            )
             alternates.write_text("\n".join((
                 alternate("Big City", ident="1", lang="en", preferred="1"),
                 alternate("Urbana", ident="1", preferred="1"),
@@ -147,15 +151,16 @@ class AlternateNamesTest(unittest.TestCase):
                 alternate("La Coruña", ident="5", preferred="1"),
                 alternate("Corunya", ident="5", lang="ca", preferred="1"),
             )), encoding="utf-8")
-            self.assertEqual(0, main([str(source), "-o", str(cities), "--alternates", str(alternates),
-                                      "--admin1", str(admin1), "--changes-out", str(changes)]))
+            with patch("geonames_to_tsv.read_overrides", return_value={"XX.01": "Región corregida"}):
+                self.assertEqual(0, main([str(source), "-o", str(cities), "--alternates", str(alternates),
+                                          "--admin1", str(admin1), "--changes-out", str(changes)]))
             self.assertEqual([
                 "Ciudad\t\tXX\t01\t40.001\t-5.000\tEurope/Madrid\t1000000\t\tUrbana\t",
                 "Villa\t\tXX\t01\t40.001\t-5.000\tEurope/Madrid\t999999\tTown\t\t",
                 # Catalan is not a local language outside Catalonia, Valencia and the Balearic Islands.
                 "A Coruña\t\tES\t01\t40.001\t-5.000\tEurope/Madrid\t250000\t\t\t",
             ], cities.read_text(encoding="utf-8").splitlines())
-            self.assertEqual("XX.01\tRegiona\tProvince\t\n",
+            self.assertEqual("XX.01\tRegiona\tProvince\tRegión corregida\nES.01\tRegion of Demo\t\tDemo\n",
                              (root / "regions.tsv").read_text(encoding="utf-8"))
             self.assertEqual(["1000000\tXX\tCiudad\t\tUrbana"],
                              changes.read_text(encoding="utf-8").splitlines()[2:])

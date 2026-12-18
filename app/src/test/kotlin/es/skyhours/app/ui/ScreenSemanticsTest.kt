@@ -757,6 +757,12 @@ class ScreenSemanticsTest {
         assertFalse(previewDiffers(generic, generic))
         // A moon that is not in either image does not matter.
         assertFalse(previewDiffers(generic.copy(moonOpacity = 0f, moonX = 0.1f), generic.copy(moonOpacity = 0f, moonX = 0.9f)))
+        // The real moon's tilt and the warm bodies at the horizon are things the still image does not have.
+        val shown = generic.copy(moonOpacity = 1f)
+        assertTrue(previewDiffers(shown.copy(moon = shown.moon.copy(tiltDegrees = 30f)), shown))
+        assertTrue(previewDiffers(shown.copy(moonWarmth = 0.4f), shown))
+        assertTrue(previewDiffers(shown.copy(sunOpacity = 1f, sunWarmth = 0.4f), shown.copy(sunOpacity = 1f)))
+        assertFalse(previewDiffers(shown.copy(sunOpacity = 0f, sunWarmth = 0.4f), shown.copy(sunOpacity = 0f)))
         val preview = mutableStateOf<SkyTilePreview?>(null)
         show { vm -> SkyDetailBody(vm, sky, AppSettings(), sky.minutes, {}, preview = preview.value) }
         val label = str(R.string.detail_preview_today)

@@ -45,7 +45,8 @@ class SkyGridTest {
             val wallpaper = SkySchedule.resolveAt(palette, celestial, config, instant, now.zone)
             assertEquals(datedTime(epoch, now.zone), tile.time)
             assertMatchesWallpaper(sky, tile, wallpaper)
-            assertEquals(MoonPhase.lookAt(instant), tile.state.moon)
+            assertEquals(MoonPhase.lookAt(instant), tile.state.moon.copy(tiltDegrees = 0f))
+            assertEquals(tile.state.moon.tiltDegrees, wallpaper.moon.tiltDegrees, 0f)
         }
         assertTrue(grid.tiles.getValue("sky-0647").state.sunX < grid.tiles.getValue("sky-1822").state.sunX)
     }
@@ -75,7 +76,8 @@ class SkyGridTest {
         assertNotEquals(celestial.moonStaticIllumination, tile.state.moon.illumination)
 
         val staticPath = cache.get(madrid.copy(moonReal = false), now).tiles.getValue(midnightAnchor.sky.id)
-        assertEquals(tile.state.moon, staticPath.state.moon)
+        assertEquals(tile.state.moon.copy(tiltDegrees = 0f), staticPath.state.moon)
+        assertEquals(0f, staticPath.state.moon.tiltDegrees, 0f)
         assertTrue(staticPath.state.moonOpacity > 0f)
         assertEquals(celestial.moonX, staticPath.state.moonX, 0f)
     }

@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import sys
 import unicodedata
+from apply_region_overrides import DEFAULT_OVERRIDES, read_overrides, spanish_fallback
 
 TOOL_DIR = Path(__file__).resolve().parent
 DEFAULT_OUT = TOOL_DIR.parents[1] / "app" / "src" / "main" / "assets" / "cities.tsv"
@@ -261,6 +262,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--changes-out", type=Path, default=TOOL_DIR / "changes.txt")
     args = parser.parse_args(argv)
     alternates = read_alternates(args.alternates)
+    region_overrides = read_overrides(DEFAULT_OVERRIDES)
 
     rows = []
     with args.source.open(encoding="utf-8") as source:
@@ -301,15 +303,25 @@ def main(argv: list[str] | None = None) -> int:
     regions_out.parent.mkdir(parents=True, exist_ok=True)
     with (args.admin1.open(encoding="utf-8") as source,
           regions_out.open("w", encoding="utf-8", newline="\n") as dest):
+        catalog = set()
         for line in source:
             fields = line.rstrip("\r\n").split("\t")
+            catalog.add(fields[0].strip())
             if len(fields) != 4 or fields[0] not in used or not fields[1].strip():
                 continue
             code, name, ascii_name, geoname_id = (field.strip() for field in fields)
             en, es = (localized_name(alternates, geoname_id, lang, name, ascii_name) for lang in LANGUAGES)
             if code.startswith("CN.") and name != "Tibet" and es and unaccented(es) == unaccented(name):
                 es = ""
+            if code in region_overrides:
+                es = region_overrides[code]
+            elif not es:
+                es = spanish_fallback(name)
             dest.write("\t".join((code, name, en, es)) + "\n")
+    # A typo in the override file would otherwise be ignored silently.
+    unknown = sorted(region_overrides.keys() - catalog)
+    if unknown:
+        print(f"warning: region overrides not in admin1 codes: {', '.join(unknown)}", file=sys.stderr)
     print(f"wrote {len(rows)} cities ({args.out.stat().st_size} bytes), "
           f"regions ({regions_out.stat().st_size} bytes) and {args.changes_out}")
     return 0

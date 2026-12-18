@@ -2,6 +2,17 @@
 
 *[Versión en español](CHANGELOG.es.md)*
 
+## 1.4.0 — 2026-12-18
+
+- Near the horizon the sun turns a warm gold at sunrise and sunset, and a rising or setting moon looks warmer, before both turn white again as they climb.
+- With Real moon, the moon tilts as it does in your sky: its lit side points to the sun, so an evening crescent lies on its back.
+- A calendar shows the sky events of the next 12 months as seen from your city: solstices, equinoxes, meteor showers with their darkest hours and the lunar eclipses you can see. Open it from the event on Home or from Settings.
+- Tap the sky on Home to see it full screen, with the time slider at hand.
+- In Spanish, regions in search results use their Spanish names (Ginebra, Baja Austria, Nueva York, Baviera) and no longer show English words like "Oblast" or "Province".
+- Waking the phone at night after a bright sky shows the night sky straight away, even when the phone is busy.
+- The preview card on Home no longer leaves an empty space under its buttons.
+- In landscape, a sky's details keep the preview in view while you scroll the wallpaper options.
+
 ## 1.3.0 — 2026-12-14
 
 - With Real sun, the sun follows the seasons: high at noon in summer, lower in winter, as it is in your city.

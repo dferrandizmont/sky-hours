@@ -6,12 +6,15 @@ import android.graphics.BlendMode
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
 import android.graphics.ColorSpace
 import android.graphics.ComposeShader
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Picture
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -198,18 +201,19 @@ class SkyRenderer internal constructor(
                 if (sunAlpha > 0) {
                     val radius = celestial.radiusW * width
                     drawLiveSun(canvas, height, state.sunX * width, sky.sunY * height, radius,
-                        sunAlpha, animT, spritePaint, spriteBounds)
+                        sunAlpha, animT, spritePaint, spriteBounds, sky.sunWarm)
                 }
                 val reach = celestial.radiusW * width * REACH
                 val moonY = state.moonY * height
                 if (state.moonOpacity > MIN_LAYER_OPACITY && moonY + reach >= 0f && moonY - reach <= height) {
-                    drawLiveMoon(canvas, width, height, state, animT, spritePaint, spriteBounds, liveMoonDisc(state))
+                    drawLiveMoon(canvas, width, height, state, animT, spritePaint, spriteBounds, liveMoonDisc(state), sky.moonWarm)
                 }
             }
             state.dayMoon?.let { moon ->
                 dayMoonPainter.draw(
                     canvas, moon.x * width, moon.y * height, celestial.radiusW * width,
-                    moon.look.illumination, moon.look.litRight, moon.alpha, skyColor = sky.dayMoonTint,
+                    moon.look.illumination, moon.look.litRight, moon.alpha,
+                    tiltDegrees = moon.look.tiltDegrees.finiteOrZero(), color = sky.dayMoonColor, skyColor = sky.dayMoonTint,
                 )
             }
         }
@@ -260,14 +264,20 @@ class SkyRenderer internal constructor(
             } else 0
             val dayMoonTint = state.dayMoon?.takeIf { options.sunMoon }?.let { ungrained.colorAt(it.y) } ?: 0
             val sunY = state.sunY ?: celestial.sunY(state.sunElevation)
+            // One filter per prepared sky (none when the body is not warm): nothing is built per frame.
+            val sunWarm = if (options.sunMoon) warmFilter(celestial.warm.sun, state.sunWarmth) else null
+            val moonWarm = if (options.sunMoon) warmFilter(celestial.warm.moon, state.moonWarmth) else null
+            val dayMoonColor = if (state.moonWarmth >= WARM_MIN) {
+                ColorMath.mixRgb(DayMoonPainter.COLOR, celestial.warm.moon.color, state.moonWarmth.coerceAtMost(1f))
+            } else DayMoonPainter.COLOR
             val stillBodies: Picture? by lazy(LazyThreadSafetyMode.NONE) {
                 if (state.sunOpacity <= MIN_LAYER_OPACITY && state.moonOpacity <= MIN_LAYER_OPACITY) return@lazy null
                 bodyBuilds++
                 val picture = Picture()
                 val recording = picture.beginRecording(ceil(width).toInt(), ceil(height).toInt())
                 try {
-                    if (state.sunOpacity > MIN_LAYER_OPACITY) drawSun(recording, width, height, state.sunX, sunY, state.sunOpacity)
-                    if (state.moonOpacity > MIN_LAYER_OPACITY) drawMoon(recording, width, height, state)
+                    if (state.sunOpacity > MIN_LAYER_OPACITY) drawSun(recording, width, height, state.sunX, sunY, state.sunOpacity, sunWarm)
+                    if (state.moonOpacity > MIN_LAYER_OPACITY) drawMoon(recording, width, height, state, moonWarm)
                 } finally {
                     picture.endRecording()
                 }
@@ -616,13 +626,16 @@ class SkyRenderer internal constructor(
         else -> Float.POSITIVE_INFINITY
     }
 
-    private fun drawSun(canvas: Canvas, w: Float, h: Float, x: Float, y: Float, opacity: Float) {
+    private fun drawSun(canvas: Canvas, w: Float, h: Float, x: Float, y: Float, opacity: Float, warm: ColorFilter?) {
         val radius = celestial.radiusW * w
         val cx = x * w
         val cy = y * h
         val reach = radius * REACH
         if (cy + reach < 0f || cy - reach > h) return
-        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = sunProfile.shader(cx, cy, reach) }
+        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = sunProfile.shader(cx, cy, reach)
+            colorFilter = warm
+        }
         bodyPaint.alpha = (opacity.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
         canvas.drawRect(cx - reach, cy - reach, cx + reach, cy + reach, bodyPaint)
     }
@@ -633,7 +646,7 @@ class SkyRenderer internal constructor(
 
     private fun drawLiveSun(
         canvas: Canvas, h: Float, cx: Float, cy: Float, radius: Float, alpha: Int, animT: Double,
-        paint: Paint, bounds: RectF,
+        paint: Paint, bounds: RectF, warm: ColorFilter?,
     ) {
         val pulse = LiveSky.wave(animT, live.sunPeriod)
         val haloRadius = radius * (1f + live.sunRadius * pulse)
@@ -642,11 +655,13 @@ class SkyRenderer internal constructor(
         // The disc and halo fade together at the horizon.
         val layer = if (alpha < 255) canvas.saveLayerAlpha(cx - reach, cy - reach, cx + reach, cy + reach, alpha) else 0
         try {
+            paint.colorFilter = warm
             paint.alpha = ((1f + live.sunAlpha * pulse) / (1f + live.sunAlpha) * 255f + 0.5f).toInt()
             sunHalo.draw(canvas, cx, cy, haloRadius, paint, bounds)
             paint.alpha = 255
             sunDisc.draw(canvas, cx, cy, radius, paint, bounds)
         } finally {
+            paint.colorFilter = null
             if (layer != 0) canvas.restoreToCount(layer)
         }
     }
@@ -657,7 +672,7 @@ class SkyRenderer internal constructor(
      * lit part grows), and the lit part of the disc cut by the terminator, its edge softened like
      * the sun's. A new moon is just the faint disc, without halo.
      */
-    private fun drawMoon(canvas: Canvas, w: Float, h: Float, state: SkyState) {
+    private fun drawMoon(canvas: Canvas, w: Float, h: Float, state: SkyState, warm: ColorFilter?) {
         val radius = celestial.radiusW * w
         val cx = state.moonX * w
         val cy = state.moonY * h
@@ -670,10 +685,16 @@ class SkyRenderer internal constructor(
         if (k >= NEW_MOON_ILLUMINATION) {
             val halo = Paint(Paint.ANTI_ALIAS_FLAG)
             halo.shader = moonHaloProfile.shader(cx, cy, reach)
+            halo.colorFilter = warm
             halo.alpha = (op * k * moonHaloStrength(eclipse) * 255f + 0.5f).toInt()
             canvas.drawRect(cx - reach, cy - reach, cx + reach, cy + reach, halo)
         }
-        drawMoonDisc(canvas, cx, cy, radius, k, litRight, op, moonColor(eclipse))
+        val tilt = state.moon.tiltDegrees.finiteOrZero()
+        canvas.save()
+        // The terminator turns with the real moon; the halo is round and stays.
+        if (tilt != 0f) canvas.rotate(tilt, cx, cy)
+        drawMoonDisc(canvas, cx, cy, radius, k, litRight, op, moonColor(eclipse), warm)
+        canvas.restore()
     }
 
     private class MoonDisc(
@@ -693,18 +714,29 @@ class SkyRenderer internal constructor(
 
     private fun drawLiveMoon(
         canvas: Canvas, w: Float, h: Float, state: SkyState, animT: Double, paint: Paint, bounds: RectF,
-        disc: BodySprite,
+        disc: BodySprite, warm: ColorFilter?,
     ) {
         val radius = celestial.radiusW * w
         val cx = state.moonX * w
         val cy = state.moonY * h
         val alpha = moonHaloAlpha(state, LiveSky.wave(animT, live.moonPeriod))
+        paint.colorFilter = warm
         if (alpha > 0) {
             paint.alpha = alpha
             moonHalo.draw(canvas, cx, cy, radius, paint, bounds)
         }
         paint.alpha = 255
-        disc.draw(canvas, cx, cy, radius, paint, bounds)
+        // The cached disc is upright; the canvas turns it, so every tilt shares one sprite.
+        val tilt = state.moon.tiltDegrees.finiteOrZero()
+        if (tilt == 0f) {
+            disc.draw(canvas, cx, cy, radius, paint, bounds)
+        } else {
+            canvas.save()
+            canvas.rotate(tilt, cx, cy)
+            disc.draw(canvas, cx, cy, radius, paint, bounds)
+            canvas.restore()
+        }
+        paint.colorFilter = null
     }
 
     private fun moonColor(eclipse: Float): Int {
@@ -716,6 +748,7 @@ class SkyRenderer internal constructor(
 
     private fun drawMoonDisc(
         canvas: Canvas, cx: Float, cy: Float, radius: Float, k: Float, litRight: Boolean, op: Float, moonColor: Int,
+        warm: ColorFilter? = null,
     ) {
         // Soft edge: the Gaussian blur of the shape, sigma = edge_sigma disc radii (Skia: sigma = 0.57735 r + 0.5).
         val sigmaPx = celestial.edgeSigma * radius
@@ -727,6 +760,7 @@ class SkyRenderer internal constructor(
             earth.color = moonColor
             earth.alpha = (earthAlpha * 255f + 0.5f).toInt()
             earth.maskFilter = blur
+            earth.colorFilter = warm
             canvas.drawCircle(cx, cy, radius, earth)
         }
 
@@ -735,6 +769,7 @@ class SkyRenderer internal constructor(
             lit.color = moonColor
             lit.alpha = (op * 255f + 0.5f).toInt()
             lit.maskFilter = blur
+            lit.colorFilter = warm
             canvas.drawPath(litPath(cx, cy, radius, k, litRight), lit)
         }
     }
@@ -795,6 +830,8 @@ class SkyRenderer internal constructor(
 
     private companion object {
         const val SAMPLES = 64
+        /** Below this mix (under one 8-bit level) a warm tint changes nothing. */
+        const val WARM_MIN = 1f / 255f
         const val REACH = 14f
         const val SPRITE_RADIUS = 64f
         const val MAX_STRIPS = 32
@@ -803,6 +840,15 @@ class SkyRenderer internal constructor(
         const val METEOR_REFERENCE_WIDTH = 0.41f
         const val METEOR_TRAVEL = 0.18f
         val DEFAULT_STOPS = floatArrayOf(0f, 0.33f, 0.67f, 1f)
+
+        /** Leans a body's colour towards [body]'s tint by [weight]; the alpha of the sprite or shader is kept. */
+        fun warmFilter(body: WarmBody, weight: Float): ColorFilter? {
+            if (!(weight >= WARM_MIN)) return null
+            val alpha = (weight.coerceAtMost(1f) * 255f + 0.5f).toInt()
+            return PorterDuffColorFilter((alpha shl 24) or (body.color and 0xFFFFFF), PorterDuff.Mode.SRC_ATOP)
+        }
+
+        fun Float.finiteOrZero(): Float = if (isFinite()) this else 0f
 
         fun bodySprite(extent: Float, draw: (Canvas, Float) -> Unit): BodySprite {
             val center = ceil(extent).toInt() + 1

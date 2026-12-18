@@ -41,6 +41,10 @@
     <string name="home_set_wallpaper">Establecer como fondo</string>
     <string name="home_preview_slider">Hora de la vista previa</string>
     <string name="home_preview_hint">Vista previa · %1$s. La hora del móvil sigue igual.</string>
+    <string name="home_preview_fullscreen">Ver el cielo a pantalla completa</string>
+    <string name="sky_fullscreen_close">Cerrar pantalla completa</string>
+    <string name="sky_fullscreen_hide_controls">Ocultar los controles</string>
+    <string name="sky_fullscreen_show_controls">Mostrar los controles</string>
     <string name="moon_new">Luna nueva</string>
     <string name="moon_waxing_crescent">Luna creciente</string>
     <string name="moon_first_quarter">Cuarto creciente</string>
@@ -278,6 +282,26 @@
     <string name="event_lunar_partial_only_tonight">Esta noche solo se verá la fase parcial del eclipse</string>
     <string name="settings_attribution_events_title">Fuentes de los fenómenos del cielo</string>
     <string name="settings_attribution_events">La tabla de eclipses lunares hasta 2040 se calculó con el método de Meeus y se contrastó con el catálogo de la NASA. Tu móvil calcula cuáles se ven desde el lugar elegido. Las fechas de las lluvias de estrellas siguen el calendario de la Organización Internacional de Meteoros (IMO).</string>
+    <string name="calendar_title">Próximos fenómenos del cielo</string>
+    <string name="calendar_settings_hint">Solsticios, equinoccios, lluvias de estrellas y eclipses lunares de los próximos 12 meses.</string>
+    <string name="calendar_open_cd">Ver los próximos fenómenos del cielo</string>
+    <string name="calendar_scope">Los próximos 12 meses</string>
+    <string name="calendar_no_place">Se muestran solsticios, equinoccios y lluvias de estrellas con la zona horaria de tu teléfono. Elige una ciudad en «Sol real» para ver también qué eclipses y lluvias se ven desde allí.</string>
+    <string name="calendar_zone_note">Las horas son las de %1$s.</string>
+    <string name="calendar_empty">No hay fenómenos del cielo que mostrar.</string>
+    <string name="calendar_today">Hoy</string>
+    <string name="calendar_tonight">Esta noche</string>
+    <string name="calendar_next_today">Próximo · hoy</string>
+    <string name="calendar_next_tonight">Próximo · esta noche</string>
+    <string name="calendar_next_tomorrow">Próximo · mañana</string>
+    <string name="calendar_at">A las %1$s</string>
+    <string name="calendar_peaks_at">Máximo a las %1$s</string>
+    <string name="calendar_peaks_on">Máximo el %1$s</string>
+    <plurals name="calendar_next_in_days">
+        <item quantity="one">Próximo · en %1$d día</item>
+        <item quantity="many">Próximo · en %1$d días</item>
+        <item quantity="other">Próximo · en %1$d días</item>
+    </plurals>
     <plurals name="event_in_days">
         <item quantity="one">En %1$d día: %2$s</item>
         <item quantity="many">En %1$d días: %2$s</item>

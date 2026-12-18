@@ -69,6 +69,10 @@ data class SkyState(
     val horizonGlow: Float = 0f,
     /** The local date's number for the cloud layout; 0 is the layout of celestial.json. */
     val cloudSeed: Int = 0,
+    /** 0..1: how far the sun disc and halo lean towards amber near the horizon (automatic schedules only). */
+    val sunWarmth: Float = 0f,
+    /** 0..1: how far the moon disc and halo lean towards pale gold near the horizon (real moon only; the eclipse colour wins). */
+    val moonWarmth: Float = 0f,
 ) {
     fun withMoon(look: MoonLook) = copy(moon = look)
 
@@ -466,6 +470,8 @@ object SkySchedule {
             val path = celestial.moonPath
             val eclipse = if (altitude > 0f) events?.eclipseDepth(instant) ?: 0f else 0f
             val actualLook = if (eclipse > 0f) look.copy(eclipse = eclipse) else look
+            // The lunar-eclipse colour wins over the warm horizon tint.
+            val warmth = celestial.warm.moon.weight(altitude) * (1f - eclipse.coerceIn(0f, 1f))
             val x = SkyPath.xAt(position.hourAngle, position.declination, lat, MoonPhase.HORIZON, path.arc)
             val y = path.y(altitude)
             val dayWeight = ColorMath.smoothstep(path.sunFadeTo, path.sunFadeFrom, state.sunElevation)
@@ -475,6 +481,7 @@ object SkySchedule {
             return state.copy(
                 moonlight = celestial.moonlight.strength(look.illumination, altitude, eclipse),
                 moon = actualLook,
+                moonWarmth = warmth,
                 moonX = x,
                 moonY = y,
                 moonOpacity = path.opacity(altitude, state.sunElevation),
@@ -513,11 +520,14 @@ object SkySchedule {
                     starsOpacity = celestial.stars.strength(realElevation),
                     sunX = if (config.sunArc) SkyPath.xAt(angles.first, angles.second, lat, Solar.HORIZON, celestial.sunArc)
                     else celestial.sunX,
+                    sunWarmth = celestial.warm.sun.weight(realElevation),
                 )
             }
         }
         val dayAnchors = anchors(palette, config, date, zone)
-        val state = pureState ?: stateAt(palette, celestial, dayAnchors, minutes)
+        // Without a real sun the palette's elevation is the disc's height.
+        val state = (pureState ?: stateAt(palette, celestial, dayAnchors, minutes))
+            .let { it.copy(sunWarmth = celestial.warm.sun.weight(it.sunElevation)) }
         if (!config.sunArc) return state
         val rise = dayAnchors.first { it.sky.order == 3 }.minutes
         val set = dayAnchors.first { it.sky.order == 8 }.minutes

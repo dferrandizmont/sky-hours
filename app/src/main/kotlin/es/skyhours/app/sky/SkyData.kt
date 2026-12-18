@@ -254,6 +254,40 @@ class HorizonGlow(
 }
 
 /**
+ * How one body warms near the horizon: its colour leans towards [color] by up to [strength] (a mix 0..1) while it is lower
+ * than [fullBelow] degrees, and is back to its own colour from [noneAbove] degrees up.
+ */
+class WarmBody(val color: Int, val strength: Float, val fullBelow: Float, val noneAbove: Float) {
+    /** The mix towards [color] at an [altitude] in degrees: [strength] at the horizon, 0 high up. */
+    fun weight(altitude: Float): Float {
+        if (!altitude.isFinite()) return 0f
+        return (strength * (1f - ColorMath.smoothstep(fullBelow, noneAbove, altitude))).coerceIn(0f, 1f)
+    }
+
+    companion object {
+        internal fun parse(o: JSONObject?, color: String, strength: Double, fullBelow: Double, noneAbove: Double) = WarmBody(
+            color = parseHex(o?.optString("color", color) ?: color),
+            strength = o?.optDouble("strength", strength)?.toFloat() ?: strength.toFloat(),
+            fullBelow = o?.optDouble("full_below", fullBelow)?.toFloat() ?: fullBelow.toFloat(),
+            noneAbove = o?.optDouble("none_above", noneAbove)?.toFloat() ?: noneAbove.toFloat(),
+        )
+    }
+}
+
+/**
+ * Low sun and moon turn warm: a soft amber for the sun, a pale gold for the moon, fading out as they rise. Automatic
+ * schedules only (see SkyState.sunWarmth); the lunar-eclipse colour takes precedence over the moon's.
+ */
+class WarmHorizon(val sun: WarmBody, val moon: WarmBody) {
+    companion object {
+        fun parse(o: JSONObject?) = WarmHorizon(
+            sun = WarmBody.parse(o?.optJSONObject("sun"), "#FFD450", 0.60, 0.0, 7.0),
+            moon = WarmBody.parse(o?.optJSONObject("moon"), "#FFD79A", 0.5, 1.0, 12.0),
+        )
+    }
+}
+
+/**
  * Cloud layout that changes with the date. [variants] distinct shapes per cloud keep the painter's cache
  * and memory flat; each day picks one of them and shifts the position and length within the given spans
  * (fractions of the canvas). Seed 0 is the layout of celestial.json, untouched.
@@ -327,6 +361,7 @@ class Celestial(
     val seasonalSun: SeasonalSun = SeasonalSun.parse(null),
     val moonlight: Moonlight = Moonlight.parse(null),
     val glow: HorizonGlow = HorizonGlow.parse(null),
+    val warm: WarmHorizon = WarmHorizon.parse(null),
 ) {
     /** Vertical position (fraction of height) of the sun at [elevation] degrees. */
     fun sunY(elevation: Float): Float =
@@ -392,6 +427,7 @@ class Celestial(
                 seasonalSun = SeasonalSun.parse(path.optJSONObject("seasonal")),
                 moonlight = Moonlight.parse(root.optJSONObject("moonlight")),
                 glow = HorizonGlow.parse(root.optJSONObject("horizon_glow")),
+                warm = WarmHorizon.parse(root.optJSONObject("warm_horizon")),
             )
         }
     }

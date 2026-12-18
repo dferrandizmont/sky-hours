@@ -48,6 +48,10 @@
     <string name="home_set_wallpaper">Set as wallpaper</string>
     <string name="home_preview_slider">Preview time</string>
     <string name="home_preview_hint">Preview for %1$s. Your phone’s clock stays the same.</string>
+    <string name="home_preview_fullscreen">Show the sky full screen</string>
+    <string name="sky_fullscreen_close">Close full screen</string>
+    <string name="sky_fullscreen_hide_controls">Hide the controls</string>
+    <string name="sky_fullscreen_show_controls">Show the controls</string>
     <string name="moon_new">New moon</string>
     <string name="moon_waxing_crescent">Waxing crescent</string>
     <string name="moon_first_quarter">First quarter</string>
@@ -290,6 +294,25 @@
     <string name="event_lunar_partial_only_tonight">Only the partial phase of tonight’s eclipse will be visible</string>
     <string name="settings_attribution_events_title">Data sources for sky events</string>
     <string name="settings_attribution_events">Lunar eclipses through 2040 were calculated using Meeus’s method and checked against NASA’s catalog. Your phone works out which are visible from your chosen place. Meteor shower dates follow the International Meteor Organization (IMO) calendar.</string>
+    <string name="calendar_title">Upcoming sky events</string>
+    <string name="calendar_settings_hint">Solstices, equinoxes, meteor showers and lunar eclipses over the next 12 months.</string>
+    <string name="calendar_open_cd">See upcoming sky events</string>
+    <string name="calendar_scope">The next 12 months</string>
+    <string name="calendar_no_place">Showing solstices, equinoxes and meteor showers for your phone’s time zone. Choose a city in “Real sun” to also see which eclipses and showers you can see from there.</string>
+    <string name="calendar_zone_note">Times are local to %1$s.</string>
+    <string name="calendar_empty">No sky events to show.</string>
+    <string name="calendar_today">Today</string>
+    <string name="calendar_tonight">Tonight</string>
+    <string name="calendar_next_today">Next · today</string>
+    <string name="calendar_next_tonight">Next · tonight</string>
+    <string name="calendar_next_tomorrow">Next · tomorrow</string>
+    <string name="calendar_at">At %1$s</string>
+    <string name="calendar_peaks_at">Peaks at %1$s</string>
+    <string name="calendar_peaks_on">Peaks on %1$s</string>
+    <plurals name="calendar_next_in_days">
+        <item quantity="one">Next · in %1$d day</item>
+        <item quantity="other">Next · in %1$d days</item>
+    </plurals>
     <plurals name="event_in_days">
         <item quantity="one">In %1$d day: %2$s</item>
         <item quantity="other">In %1$d days: %2$s</item>

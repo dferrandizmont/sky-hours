@@ -149,6 +149,40 @@ class LandscapeBoundsTest {
 
     @Test @Config(qualifiers = "w960dp-h540dp-land-xhdpi") fun homeOnLandscapeTablet() = checkHome()
 
+    /** Each pane scrolls on its own: with the actions scrolled to the very end, the sky and its colours are still there. */
+    private fun checkDetailLeftPaneStays() {
+        start { vm ->
+            val s = vm.settings.collectAsState().value ?: return@start
+            Surface(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
+                    Surface(
+                        Modifier
+                            .testTag("sheet")
+                            .widthIn(max = 640.dp)
+                            .height(with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } - 48.dp),
+                    ) {
+                        SkyDetailBody(vm, vm.palette.require("sky-1822"), s, 17 * 60 + 38, {})
+                    }
+                }
+            }
+        }
+        val panes = rule.onAllNodes(hasScrollAction())
+        panes.assertCountEquals(2)
+        val hint = rule.activity.getString(R.string.detail_colors_hint)
+        val save = rule.activity.getString(R.string.detail_save_png)
+        panes[1].performScrollToNode(hasText(save))
+        rule.waitForIdle()
+        rule.onNodeWithText(save).assertIsDisplayed()
+        rule.onNodeWithText(hint).assertIsDisplayed()
+        // Not two panes scrolling as one: scrolling the right one did not move the left.
+        val sheet = rule.onNodeWithTag("sheet").getBoundsInRoot()
+        assertTrue("left pane scrolled away", rule.onNodeWithText(hint).getBoundsInRoot().top >= sheet.top)
+    }
+
+    @Test fun detailLeftPaneStaysWhenTheActionsScroll() = checkDetailLeftPaneStays()
+
+    @Test @Config(qualifiers = "w580dp-h320dp-land-xhdpi") fun detailLeftPaneStaysInASmallWindow() = checkDetailLeftPaneStays()
+
     @Test fun detailOnLandscapePhone() = checkDetail()
 
     @Test @Config(qualifiers = "w580dp-h320dp-land-xhdpi") fun detailOnSmallLandscapeWindow() = checkDetail()

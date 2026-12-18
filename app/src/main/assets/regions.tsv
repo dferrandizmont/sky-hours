@@ -1,4 +1,4 @@
-AD.07	Andorra la Vella		
+AD.07	Andorra la Vella		Andorra la Vieja
 AD.08	Escaldes-Engordany		
 AE.07	Umm Al Quwain		Umm al Qaywayn
 AE.05	Ras Al Khaimah		Ras al Jaima
@@ -6,7 +6,7 @@ AE.03	Dubai		Dubái
 AE.06	Sharjah		
 AE.04	Fujairah		
 AE.02	Ajman		
-AE.01	Abu Dhabi		
+AE.01	Abu Dhabi		Abu Dabi
 AF.26	Takhar		
 AF.33	Sar-e Pol Province		Sar-e Pul
 AF.32	Samangan		
@@ -37,18 +37,18 @@ AF.41	Daykundi
 AF.42	Panjshir		
 AG.04	Saint John Parish		St. John's
 AI.11205396	The Valley		
-AL.40	Berat County		
-AL.41	Dibër County		
-AL.43	Elbasan County		
-AL.45	Gjirokastër County		
-AL.46	Korçë County		
-AL.47	Kukës County		
-AL.42	Durrës County		
-AL.44	Fier County		
-AL.48	Lezhë County		
-AL.49	Shkodër County		
+AL.40	Berat County		Berat
+AL.41	Dibër County		Dibër
+AL.43	Elbasan County		Elbasan
+AL.45	Gjirokastër County		Gjirokastër
+AL.46	Korçë County		Korçë
+AL.47	Kukës County		Kukës
+AL.42	Durrës County		Durrës
+AL.44	Fier County		Fier
+AL.48	Lezhë County		Lezhë
+AL.49	Shkodër County		Shkodër
 AL.50	Tirana		
-AL.51	Vlorë County		
+AL.51	Vlorë County		Vlorë
 AM.02	Ararat		
 AM.08	Syunik		
 AM.11	Yerevan		Ereván
@@ -60,7 +60,7 @@ AM.06	Lori
 AM.07	Shirak		
 AM.09	Tavush		
 AO.18	Lunda Sul		
-AO.17	Luanda Norte		
+AO.17	Luanda Norte		Lunda Norte
 AO.14	Moxico		
 AO.16	Zaire		
 AO.15	Uíge		
@@ -79,7 +79,7 @@ AO.01	Benguela
 AO.CBG	Cubango		
 AR.14	Misiones		
 AR.09	Formosa		
-AR.07	Buenos Aires F.D.		Buenos Aires C.F.
+AR.07	Buenos Aires F.D.		Ciudad Autónoma de Buenos Aires
 AR.08	Entre Rios		Entre Ríos
 AR.06	Corrientes		
 AR.01	Buenos Aires		
@@ -101,30 +101,30 @@ AR.05	Cordoba		Córdoba
 AR.04	Chubut		
 AR.03	Chaco		
 AR.02	Catamarca		
-AS.010	Eastern District		
+AS.010	Eastern District		Distrito Oriental
 AT.09	Vienna		Viena
 AT.08	Vorarlberg		
-AT.07	Tyrol		
-AT.06	Styria		
+AT.07	Tyrol		Tirol
+AT.06	Styria		Estiria
 AT.05	Salzburg		Salzburgo
 AT.04	Upper Austria		Alta Austria
-AT.03	Lower Austria		
+AT.03	Lower Austria		Baja Austria
 AT.02	Carinthia		Carintia
-AU.08	Western Australia		
-AU.05	South Australia		
-AU.03	Northern Territory		
+AU.08	Western Australia		Australia Occidental
+AU.05	South Australia		Australia Meridional
+AU.03	Northern Territory		Territorio del Norte
 AU.07	Victoria		
 AU.06	Tasmania		
 AU.04	Queensland		
-AU.02	New South Wales		
-AU.01	Australian Capital Territory		
+AU.02	New South Wales		Nueva Gales del Sur
+AU.01	Australian Capital Territory		Territorio de la Capital Australiana
 AX.211	Mariehamn		
 AZ.12	Beyləqan		
 AZ.55	Shusha		Shushá
 AZ.49	Salyan District		Salyan
 AZ.46	Sabirabad District		Sabirabad
 AZ.45	Saatlı		
-AZ.13	Bilasuvar District		
+AZ.13	Bilasuvar District		Bilasuvar
 AZ.36	Neftçala		
 AZ.35	Nakhchivan		
 AZ.31	Lerik District		Lerik
@@ -136,7 +136,7 @@ AZ.08	Astara
 AZ.02	Ağcabǝdi		
 AZ.03	Ağdam		
 AZ.07	Shirvan		Shirván
-AZ.57	Tartar District		
+AZ.57	Tartar District		Tartar
 AZ.70	Zaqatala District		Zaqatala
 AZ.59	Ucar		
 AZ.58	Tovuz District		Tovuz
@@ -152,34 +152,34 @@ AZ.25	Ismayilli District		İsmayıllı
 AZ.22	Göyçay		
 AZ.17	Shabran		
 AZ.11	Barda		
-AZ.09	Baki		
+AZ.09	Baki		Bakú
 AZ.01	Abşeron		
 AZ.06	Agsu District		Ağsu
 AZ.04	Ağdaş		
 AZ.20	Gǝncǝ		
-AZ.33	Mingacevir City		
-AZ.48	Shaki City		
+AZ.33	Mingacevir City		Mingachevir
+AZ.48	Shaki City		Shaki
 AZ.53	Siyǝzǝn		
 AZ.54	Sumqayit		
-AZ.68	Yevlax City		
+AZ.68	Yevlax City		Yevlaj
 AZ.23	Hacıqabul		
 BA.01	Federation of B&H		Federación de Bosnia y Herzegovina
 BA.02	Srpska		República Serbia
 BA.BRC	Brčko		
 BB.08	Saint Michael		
 BD.83	Rajshahi Division		Rajshahi
-BD.81	Dhaka Division		
+BD.81	Dhaka Division		Daca
 BD.84	Chittagong		
 BD.82	Khulna Division		Khulna
 BD.85	Barisal Division		Barisal
 BD.86	Sylhet Division		Sylhet
 BD.87	Rangpur Division		Rangpur
-BD.H	Mymensingh Division		
+BD.H	Mymensingh Division		Mymensingh
 BE.BRU	Brussels Capital		Bruselas
 BE.WAL	Wallonia		Valonia
 BE.VLG	Flanders		Flandes
 BF.01	Boucle du Mouhoun		
-BF.02	Cascades Region		
+BF.02	Cascades Region		Cascades
 BF.03	Centre		
 BF.04	Centre-Est		
 BF.05	Centre-Nord		
@@ -196,7 +196,7 @@ BG.47	Montana
 BG.64	Vratsa		
 BG.61	Varna		
 BG.40	Dobrich		
-BG.58	Sofia		
+BG.58	Sofia		Provincia de Sofía
 BG.53	Ruse		
 BG.51	Plovdiv		
 BG.50	Pleven		
@@ -204,7 +204,7 @@ BG.49	Pernik
 BG.48	Pazardzhik		
 BG.46	Lovech		
 BG.43	Haskovo		
-BG.42	Sofia-Capital		
+BG.42	Sofia-Capital		Sofía
 BG.39	Burgas		
 BG.38	Blagoevgrad		
 BG.41	Gabrovo		
@@ -221,8 +221,8 @@ BG.63	Vidin
 BG.65	Yambol		
 BH.15	Muharraq		
 BH.16	Manama		
-BH.17	Southern Governorate		
-BH.19	Northern		Norte
+BH.17	Southern Governorate		Gobernación del Sur
+BH.19	Northern		Gobernación del Norte
 BI.10	Bururi		
 BI.13	Gitega		
 BI.11	Cankuzo		
@@ -250,15 +250,15 @@ BM.03	Hamilton city		Hamilton
 BN.04	Tutong		
 BN.02	Brunei-Muara District		Brunei y Muara
 BN.01	Belait		
-BO.09	Tarija Department		Departamento de Tarija
-BO.08	Santa Cruz Department		Departamento de Santa Cruz
-BO.07	Potosí Department		Departamento de Potosí
+BO.09	Tarija Department		Tarija
+BO.08	Santa Cruz Department		Santa Cruz
+BO.07	Potosí Department		Potosí
 BO.06	Pando		
 BO.05	Oruro		
-BO.04	La Paz Department		Departamento de La Paz
+BO.04	La Paz Department		La Paz
 BO.02	Cochabamba		
-BO.01	Chuquisaca Department		Departamento de Chuquisaca
-BO.03	Beni Department		Departamento del Beni
+BO.01	Chuquisaca Department		Chuquisaca
+BO.03	Beni Department		Beni
 BQ.BO	Bonaire		
 BR.22	Rio Grande do Norte		Río Grande del Norte
 BR.20	Piauí		
@@ -279,7 +279,7 @@ BR.15	Minas Gerais
 BR.11	Mato Grosso do Sul		Mato Grosso del Sur
 BR.14	Mato Grosso		
 BR.29	Goiás		
-BR.07	Federal District		
+BR.07	Federal District		Distrito Federal
 BR.08	Espírito Santo		
 BR.05	Bahia		Bahía
 BR.31	Tocantins		
@@ -290,53 +290,53 @@ BR.24	Rondônia
 BS.23	New Providence		
 BS.25	Freeport		
 BT.06	Chukha		
-BT.07	Tsirang District		
+BT.07	Tsirang District		Tsirang
 BT.15	Punakha		
-BT.20	Thimphu District		
+BT.20	Thimphu District		Thimphu
 BW.10	Ngwaketsi		
-BW.09	South-East		
-BW.11	North-West		
+BW.09	South-East		Distrito del Sudeste
+BW.11	North-West		Distrito del Noroeste
 BW.06	Kweneng		
 BW.05	Kgatleng		
 BW.03	Ghanzi		
-BW.01	Central		
-BW.13	City of Francistown		
+BW.01	Central		Distrito Central
+BW.13	City of Francistown		Francistown
 BW.14	Gaborone		
 BW.15	Jwaneng		
 BW.16	Lobatse		
 BW.17	Selibe Phikwe		
 BY.07	Vitebsk		
 BY.06	Mogilev		
-BY.05	Minsk		
+BY.05	Minsk		Región de Minsk
 BY.04	Minsk City		Minsk
 BY.03	Grodnenskaya		Grodno
-BY.02	Homyel’ Voblasc’		
+BY.02	Homyel’ Voblasc’		Gómel
 BY.01	Brest		
-BZ.04	Orange Walk District		
-BZ.02	Cayo District		
-BZ.01	Belize District		
+BZ.04	Orange Walk District		Orange Walk
+BZ.02	Cayo District		Cayo
+BZ.01	Belize District		Distrito de Belice
 CA.01	Alberta		
-CA.02	British Columbia		
+CA.02	British Columbia		Columbia Británica
 CA.03	Manitoba		
-CA.04	New Brunswick		
-CA.13	Northwest Territories		
-CA.07	Nova Scotia		
+CA.04	New Brunswick		Nuevo Brunswick
+CA.13	Northwest Territories		Territorios del Noroeste
+CA.07	Nova Scotia		Nueva Escocia
 CA.08	Ontario		
-CA.09	Prince Edward Island		
+CA.09	Prince Edward Island		Isla del Príncipe Eduardo
 CA.10	Quebec		
 CA.11	Saskatchewan		
 CA.12	Yukon		Yukón
-CA.05	Newfoundland and Labrador		New Foundland - Labrador
+CA.05	Newfoundland and Labrador		Terranova y Labrador
 CD.31	Tshuapa		
 CD.30	Tshopo		
 CD.29	Tanganyika		
-CD.12	South Kivu		
+CD.12	South Kivu		Kivu del Sur
 CD.27	Sankuru		
-CD.11	North Kivu		
+CD.11	North Kivu		Kivu del Norte
 CD.25	Mongala		
 CD.10	Maniema		
 CD.23	Kasai-Central		
-CD.04	East Kasai		
+CD.04	East Kasai		Kasai Oriental
 CD.18	Kasai		
 CD.17	Ituri		
 CD.16	Haut-Uele		
@@ -347,7 +347,7 @@ CD.22	Lualaba
 CD.24	Mai-Ndombe		
 CD.20	Kwilu		
 CD.19	Kwango		
-CD.06	Kinshasa		
+CD.06	Kinshasa		Kinsasa
 CD.08	Bas-Congo		
 CD.14	Haut-Katanga		
 CD.21	Lomami		
@@ -381,43 +381,43 @@ CG.13	Cuvette
 CG.01	Bouenza		
 CG.12	Brazzaville		
 CG.15	Pointe-Noire		
-CH.ZH	Zurich		Cantón de Zúrich
-CH.ZG	Zug		Cantón de Zug
+CH.ZH	Zurich		Zúrich
+CH.ZG	Zug		
 CH.VD	Vaud		
 CH.VS	Valais		
-CH.TI	Ticino		Cantón del Tesino
-CH.TG	Thurgau		
-CH.SO	Solothurn		
+CH.TI	Ticino		Tesino
+CH.TG	Thurgau		Turgovia
+CH.SO	Solothurn		Soleura
 CH.SZ	Schwyz		
-CH.SH	Schaffhausen		Cantón de Schaffhausen
-CH.SG	Saint Gallen		
+CH.SH	Schaffhausen		
+CH.SG	Saint Gallen		San Galo
 CH.NE	Neuchâtel		
 CH.LU	Lucerne		Lucerna
-CH.GR	Grisons		Cantón de los Grisones
-CH.GE	Geneva		
+CH.GR	Grisons		Grisones
+CH.GE	Geneva		Ginebra
 CH.FR	Fribourg		Friburgo
 CH.BE	Bern		Berna
-CH.BS	Basel-City		Cantón de Basilea-Ciudad
-CH.BL	Basel-Landschaft		
+CH.BS	Basel-City		Basilea-Ciudad
+CH.BL	Basel-Landschaft		Basilea-Campiña
 CH.AR	Appenzell Ausserrhoden		Appenzell Rodas Exteriores
-CH.AG	Aargau		
-CI.76	Bas-Sassandra District		
-CI.94	Comoé District		
+CH.AG	Aargau		Argovia
+CI.76	Bas-Sassandra District		Bas-Sassandra
+CI.94	Comoé District		Comoé
 CI.77	Denguélé District		Denguélé
 CI.95	Goh-Djiboua		
-CI.81	Lacs District		
-CI.82	Lagunes District		
+CI.81	Lacs District		Lacs
+CI.82	Lagunes District		Lagunes
 CI.78	Montagnes		Montañas
 CI.96	Sassandra-Marahoue		
 CI.87	Savanes District		Savanes
 CI.90	Vallée du Bandama District		Vallée du Bandama
 CI.97	Woroba		
-CI.92	Zanzan District		
-CI.93	Abidjan Autonomous District		
+CI.92	Zanzan District		Zanzan
+CI.93	Abidjan Autonomous District		Abiyán
 CK.11695425	Rarotonga		
 CL.01	Valparaiso		Valparaíso
 CL.15	Tarapacá		
-CL.12	Santiago Metropolitan		
+CL.12	Santiago Metropolitan		Región Metropolitana de Santiago
 CL.11	Maule Region		Maule
 CL.14	Los Lagos Region		Los Lagos
 CL.08	O'Higgins Region		O'Higgins
@@ -427,19 +427,19 @@ CL.05	Atacama
 CL.04	Araucania		Araucanía
 CL.03	Antofagasta		
 CL.02	Aysén		
-CL.10	Region of Magallanes		Región de Magallanes y de la Antártica Chilena
+CL.10	Region of Magallanes		Magallanes y la Antártica Chilena
 CL.16	Arica y Parinacota Region		Arica y Parinacota
 CL.17	Los Ríos Region		Los Ríos
 CL.18	Ñuble		
-CM.09	South-West		
-CM.14	South		
-CM.08	West		
-CM.07	North-West		
-CM.13	North		
-CM.05	Littoral		
-CM.12	Far North		
-CM.04	East		
-CM.11	Centre		
+CM.09	South-West		Región del Sudoeste
+CM.14	South		Región del Sur
+CM.08	West		Región del Oeste
+CM.07	North-West		Región del Noroeste
+CM.13	North		Región del Norte
+CM.05	Littoral		Litoral
+CM.12	Far North		Región del Extremo Norte
+CM.04	East		Región del Este
+CM.11	Centre		Región Central
 CM.10	Adamaoua		
 CN.14	Tibet		Tíbet
 CN.06	Qinghai		
@@ -449,7 +449,7 @@ CN.29	Yunnan
 CN.28	Tianjin		
 CN.32	Sichuan		
 CN.24	Shanxi		
-CN.23	Shanghai		
+CN.23	Shanghai		Shanghái
 CN.25	Shandong		
 CN.26	Shaanxi		
 CN.21	Ningxia		
@@ -462,17 +462,17 @@ CN.10	Hebei
 CN.31	Hainan		
 CN.18	Guizhou		
 CN.16	Guangxi		
-CN.30	Guangdong		
+CN.30	Guangdong		Provincia de Cantón
 CN.15	Gansu		
 CN.07	Fujian		
 CN.33	Chongqing		
 CN.01	Anhui		
-CN.20	Inner Mongolia		
+CN.20	Inner Mongolia		Mongolia Interior
 CN.19	Liaoning		
 CN.05	Jilin		
 CN.08	Heilongjiang		
-CN.22	Beijing		
-CO.31	Vichada Department		
+CN.22	Beijing		Pekín
+CO.31	Vichada Department		Vichada
 CO.30	Vaupés		
 CO.29	Valle del Cauca Department		Valle del Cauca
 CO.28	Tolima Department		Tolima
@@ -480,11 +480,11 @@ CO.27	Sucre Department		Sucre
 CO.26	Santander Department		Santander
 CO.25	San Andres y Providencia		San Andrés y Providencia
 CO.24	Risaralda Department		Risaralda
-CO.23	Quindío Department		Departamento del Quindío
+CO.23	Quindío Department		Quindío
 CO.22	Putumayo Department		Putumayo
 CO.21	Norte de Santander Department		Norte de Santander
 CO.20	Nariño		
-CO.19	Meta Department		
+CO.19	Meta Department		Meta
 CO.38	Magdalena Department		Magdalena
 CO.17	La Guajira Department		La Guajira
 CO.16	Huila Department		Huila
@@ -503,27 +503,27 @@ CO.34	Bogota D.C.		Bogotá D.C.
 CO.04	Atlántico		
 CO.03	Arauca Department		Arauca
 CO.02	Antioquia		
-CO.01	Amazonas Department		
+CO.01	Amazonas Department		Amazonas
 CR.08	San José		
-CR.07	Puntarenas Province		
-CR.06	Limón Province		
-CR.04	Heredia Province		
-CR.03	Guanacaste Province		
-CR.02	Cartago Province		
-CR.01	Alajuela Province		
-CU.16	Villa Clara Province		
-CU.15	Santiago de Cuba Province		
-CU.14	Sancti Spíritus Province		
+CR.07	Puntarenas Province		Puntarenas
+CR.06	Limón Province		Limón
+CR.04	Heredia Province		Heredia
+CR.03	Guanacaste Province		Guanacaste
+CR.02	Cartago Province		Cartago
+CR.01	Alajuela Province		Alajuela
+CU.16	Villa Clara Province		Villa Clara
+CU.15	Santiago de Cuba Province		Santiago de Cuba
+CU.14	Sancti Spíritus Province		Sancti Spíritus
 CU.01	Pinar del Río		
-CU.03	Matanzas Province		
-CU.13	Las Tunas Province		
+CU.03	Matanzas Province		Matanzas
+CU.13	Las Tunas Province		Las Tunas
 CU.04	Isla de la Juventud		
-CU.12	Holguín Province		
-CU.10	Guantánamo Province		
-CU.09	Granma Province		
-CU.02	Havana		
-CU.08	Cienfuegos Province		
-CU.07	Ciego de Ávila Province		
+CU.12	Holguín Province		Holguín
+CU.10	Guantánamo Province		Guantánamo
+CU.09	Granma Province		Granma
+CU.02	Havana		La Habana
+CU.08	Cienfuegos Province		Cienfuegos
+CU.07	Ciego de Ávila Province		Ciego de Ávila
 CU.05	Camagüey		
 CU.AR	Artemisa		
 CU.MA	Mayabeque		
@@ -535,36 +535,36 @@ CY.06	Pafos
 CY.04	Nicosia		
 CY.05	Limassol		Limasol
 CY.03	Larnaka		Lárnaca
-CY.02	Keryneia		
-CY.01	Ammochostos		
+CY.02	Keryneia		Kyrenia
+CY.01	Ammochostos		Famagusta
 CZ.52	Prague		Praga
-CZ.78	South Moravian		
-CZ.79	South Bohemian Region		
-CZ.80	Vysocina		
-CZ.81	Carlsbad Region		
-CZ.82	Hradec Králové Region		
-CZ.83	Liberec Region		
-CZ.84	Olomouc Region		
-CZ.85	Moravian-Silesian Region		
-CZ.86	Pardubice Region		
-CZ.87	Plzeň Region		
-CZ.88	Central Bohemia		
-CZ.89	Ústí nad Labem Region		
+CZ.78	South Moravian		Moravia Meridional
+CZ.79	South Bohemian Region		Bohemia Meridional
+CZ.80	Vysocina		Vysočina
+CZ.81	Carlsbad Region		Karlovy Vary
+CZ.82	Hradec Králové Region		Hradec Králové
+CZ.83	Liberec Region		Liberec
+CZ.84	Olomouc Region		Olomouc
+CZ.85	Moravian-Silesian Region		Moravia-Silesia
+CZ.86	Pardubice Region		Pardubice
+CZ.87	Plzeň Region		Pilsen
+CZ.88	Central Bohemia		Bohemia Central
+CZ.89	Ústí nad Labem Region		Ústí nad Labem
 CZ.90	Zlín		
-DE.15	Thuringia		Thüringen
+DE.15	Thuringia		Turingia
 DE.10	Schleswig-Holstein		
-DE.14	Saxony-Anhalt		
-DE.13	Saxony		Sachsen
-DE.09	Saarland		
-DE.08	Rheinland-Pfalz		
+DE.14	Saxony-Anhalt		Sajonia-Anhalt
+DE.13	Saxony		Sajonia
+DE.09	Saarland		Sarre
+DE.08	Rheinland-Pfalz		Renania-Palatinado
 DE.07	North Rhine-Westphalia		Renania del Norte-Westfalia
 DE.06	Lower Saxony		Baja Sajonia
-DE.12	Mecklenburg-Vorpommern		
-DE.05	Hesse		Hessen
-DE.04	Hamburg		Ciudad-estado de Hamburgo
+DE.12	Mecklenburg-Vorpommern		Mecklemburgo-Pomerania Occidental
+DE.05	Hesse		Hesse
+DE.04	Hamburg		Hamburgo
 DE.03	Bremen		
 DE.11	Brandenburg		Brandenburgo
-DE.16	State of Berlin		Estado de Berlín
+DE.16	State of Berlin		Berlín
 DE.02	Bavaria		Baviera
 DE.01	Baden-Wurttemberg		Baden-Wurtemberg
 DJ.05	Tadjourah		Tadjoura
@@ -573,23 +573,23 @@ DJ.07	Djibouti
 DJ.06	Dikhil		
 DJ.01	Ali Sabieh		
 DJ.08	Arta		
-DK.17	Capital Region		
-DK.18	Central Jutland		
-DK.19	North Denmark		
-DK.20	Zealand		
-DK.21	South Denmark		
-DM.04	Saint George Parish		
+DK.17	Capital Region		Región Capital
+DK.18	Central Jutland		Jutlandia Central
+DK.19	North Denmark		Jutlandia Septentrional
+DK.20	Zealand		Selandia
+DK.21	South Denmark		Dinamarca Meridional
+DM.04	Saint George Parish		Saint George
 DO.27	Valverde Province		Valverde
 DO.26	Santiago Rodríguez		
-DO.25	Santiago Province		
+DO.25	Santiago Province		Santiago
 DO.24	San Pedro de Macorís		
-DO.23	San Juan Province		
+DO.23	San Juan Province		San Juan
 DO.33	San Cristóbal		
 DO.21	Sánchez Ramírez		
 DO.19	Hermanas Mirabal		
 DO.18	Puerto Plata		
 DO.35	Peravia		
-DO.34	Nacional		
+DO.34	Nacional		Distrito Nacional
 DO.32	Monte Plata Province		Monte Plata
 DO.15	Monte Cristi Province		Monte Cristi
 DO.31	Monseñor Nouel		
@@ -603,10 +603,10 @@ DO.28	El Seíbo
 DO.06	Duarte Province		Duarte
 DO.04	Dajabón		
 DO.03	Barahona Province		Barahona
-DO.02	Baoruco Province		
-DO.01	Azua Province		
+DO.02	Baoruco Province		Baoruco
+DO.01	Azua Province		Azua
 DO.36	San José de Ocoa		
-DO.37	Santo Domingo Province		
+DO.37	Santo Domingo Province		Santo Domingo
 DZ.15	Tlemcen		
 DZ.14	Tizi Ouzou		
 DZ.56	Tissemsilt		
@@ -623,7 +623,7 @@ DZ.10	Saida
 DZ.51	Relizane		
 DZ.29	Oum el Bouaghi		
 DZ.50	Ouargla		
-DZ.09	Oran		
+DZ.09	Oran		Orán
 DZ.49	Naama		
 DZ.27	M'Sila		
 DZ.07	Mostaganem		
@@ -661,9 +661,9 @@ DZ.TG	Touggourt
 DZ.MG	El Mghair		
 DZ.OD	Ouled Djellal		
 EC.20	Zamora Chinchipe		
-EC.19	Tungurahua Province		
+EC.19	Tungurahua Province		Tungurahua
 EC.18	Pichincha		
-EC.17	Pastaza Province		
+EC.17	Pastaza Province		Pastaza
 EC.23	Napo		
 EC.15	Morona-Santiago Province		Morona Santiago
 EC.14	Manabí		
@@ -674,13 +674,13 @@ EC.10	Guayas
 EC.09	Esmeraldas		
 EC.08	El Oro		
 EC.07	Cotopaxi		
-EC.06	Chimborazo Province		
+EC.06	Chimborazo Province		Chimborazo
 EC.05	Carchi		
-EC.04	Canar		
+EC.04	Canar		Cañar
 EC.03	Bolívar		
 EC.02	Azuay		
 EC.22	Sucumbíos		
-EC.24	Orellana Province		
+EC.24	Orellana Province		Orellana
 EC.26	Santo Domingo de los Tsáchilas		
 EC.25	Santa Elena		
 EE.20	Viljandimaa		
@@ -689,26 +689,26 @@ EE.11	Pärnumaa
 EE.03	Ida-Virumaa		
 EE.01	Harjumaa		
 EG.24	Sohag		
-EG.27	North Sinai		
+EG.27	North Sinai		Sinaí del Norte
 EG.23	Qena		
 EG.22	Matruh		
 EG.21	Kafr el-Sheikh		Kafr el Sheij
-EG.26	South Sinai		
+EG.26	South Sinai		Sinaí del Sur
 EG.20	Damietta		Damieta
-EG.19	Port Said		
+EG.19	Port Said		Puerto Saíd
 EG.18	Beni Suweif		
 EG.17	Asyut		
-EG.16	Aswan		
+EG.16	Aswan		Asuán
 EG.15	Suez		
 EG.14	Sharqia		
-EG.13	New Valley		
+EG.13	New Valley		Nuevo Valle
 EG.12	Qalyubia		
-EG.11	Cairo		
+EG.11	Cairo		El Cairo
 EG.10	Minya		
 EG.09	Monufia		
-EG.08	Giza		
+EG.08	Giza		Guiza
 EG.07	Ismailia		
-EG.06	Alexandria		
+EG.06	Alexandria		Alejandría
 EG.05	Gharbia		
 EG.04	Faiyum		
 EG.03	Beheira		Behera
@@ -717,10 +717,10 @@ EG.01	Dakahlia
 EG.28	Luxor		Lúxor
 ER.01	Anseba		
 ER.02	Debub		
-ER.03	Southern Red Sea		
+ER.03	Southern Red Sea		Mar Rojo Meridional
 ER.04	Gash-Barka		
 ER.05	Maekel		
-ER.06	Northern Red Sea		
+ER.06	Northern Red Sea		Mar Rojo Septentrional
 ES.31	Murcia		
 ES.CE	Ceuta		
 ES.07	Balearic Islands		Baleares
@@ -740,7 +740,7 @@ ES.56	Catalonia		Cataluña
 ES.58	Galicia		
 ES.59	Basque Country		País Vasco
 ES.ML	Melilla		
-ET.44	Addis Ababa		
+ET.44	Addis Ababa		Adís Abeba
 ET.45	Āfar		
 ET.46	Amhara		
 ET.47	Bīnshangul Gumuz		
@@ -750,45 +750,45 @@ ET.50	Harari
 ET.51	Oromiya		
 ET.52	Somali		
 ET.53	Tigray		
-ET.SI	Sidama Region		
-ET.55	Central Ethiopia Regional State		
-ET.56	South Ethiopia Regional State		
-ET.SW	South West Ethiopia Peoples' Region		
-FI.19	Lapland		
+ET.SI	Sidama Region		Sidama
+ET.55	Central Ethiopia Regional State		Etiopía Central
+ET.56	South Ethiopia Regional State		Etiopía del Sur
+ET.SW	South West Ethiopia Peoples' Region		Pueblos del Sudoeste de Etiopía
+FI.19	Lapland		Laponia
 FI.18	Kainuu		
-FI.17	North Ostrobothnia		
-FI.16	Central Ostrobothnia		
+FI.17	North Ostrobothnia		Ostrobotnia del Norte
+FI.16	Central Ostrobothnia		Ostrobotnia Central
 FI.15	Ostrobothnia		Ostrobotnia
-FI.14	South Ostrobothnia		
-FI.13	Central Finland		
-FI.12	North Karelia		
-FI.11	North Savo		
-FI.10	South Savo		
-FI.09	South Karelia		
+FI.14	South Ostrobothnia		Ostrobotnia del Sur
+FI.13	Central Finland		Finlandia Central
+FI.12	North Karelia		Carelia del Norte
+FI.11	North Savo		Savonia del Norte
+FI.10	South Savo		Savonia del Sur
+FI.09	South Karelia		Carelia del Sur
 FI.08	Kymenlaakso		
 FI.06	Pirkanmaa		
 FI.05	Kanta-Häme		
-FI.02	Southwest Finland		
+FI.02	Southwest Finland		Finlandia Propia
 FI.01	Uusimaa		
-FI.07	Paijat-Hame		
+FI.07	Paijat-Hame		Päijät-Häme
 FI.04	Satakunta		
-FJ.05	Western		
-FJ.03	Northern		
-FJ.01	Central		
+FJ.05	Western		División Occidental
+FJ.03	Northern		División Norte
+FJ.01	Central		División Central
 FM.02	Pohnpei State		Pohnpei
 FO.ST	Streymoy		
 FR.93	Provence-Alpes-Côte d'Azur		Provenza-Alpes-Costa Azul
 FR.52	Pays de la Loire		Países del Loira
 FR.11	Île-de-France		Isla de Francia
-FR.94	Corsica		
-FR.24	Centre-Val de Loire		Centro-Valle de Loira
-FR.53	Brittany		
-FR.27	Bourgogne-Franche-Comté		
-FR.75	New Aquitaine		
+FR.94	Corsica		Córcega
+FR.24	Centre-Val de Loire		Centro-Valle del Loira
+FR.53	Brittany		Bretaña
+FR.27	Bourgogne-Franche-Comté		Borgoña-Franco Condado
+FR.75	New Aquitaine		Nueva Aquitania
 FR.28	Normandy		Normandía
 FR.44	Grand Est		Gran Este
 FR.76	Occitanie		Occitania
-FR.32	Hauts-de-France		
+FR.32	Hauts-de-France		Alta Francia
 FR.84	Auvergne-Rhône-Alpes		Auvernia-Ródano-Alpes
 GA.09	Woleu-Ntem		
 GA.08	Ogooué-Maritime		
@@ -803,8 +803,8 @@ GB.WLS	Wales		Gales
 GB.SCT	Scotland		Escocia
 GB.NIR	Northern Ireland		Irlanda del Norte
 GB.ENG	England		Inglaterra
-GD.03	Saint George Parish		
-GE.51	Tbilisi		
+GD.03	Saint George Parish		Saint George
+GE.51	Tbilisi		Tiflis
 GE.04	Adjara		
 GE.68	Kvemo Kartli		
 GE.67	Kakheti		
@@ -812,30 +812,30 @@ GE.66	Imereti		Imericia
 GE.73	Shida Kartli		
 GE.71	Samegrelo and Zemo Svaneti		Samegrelo-Zemo Svaneti
 GE.72	Samtskhe-Javakheti		
-GE.02	Abkhazia		
+GE.02	Abkhazia		Abjasia
 GF.GF	Guyane		Guayana Francesa
 GG.6417228	St Peter Port		
-GH.09	Western		
+GH.09	Western		Región Occidental
 GH.08	Volta		
-GH.11	Upper West		
-GH.10	Upper East		
-GH.06	Northern		
-GH.01	Greater Accra		
-GH.05	Eastern		
-GH.04	Central		
+GH.11	Upper West		Región Alta Occidental
+GH.10	Upper East		Región Alta Oriental
+GH.06	Northern		Región Norte
+GH.01	Greater Accra		Gran Acra
+GH.05	Eastern		Región Oriental
+GH.04	Central		Región Central
 GH.02	Ashanti		
 GH.13	Bono		
 GH.16	Oti		
-GH.15	North East		
+GH.15	North East		Región del Nordeste
 GH.12	Ahafo		
-GH.14	Bono East		
+GH.14	Bono East		Bono Oriental
 GH.17	Savannah		
-GH.18	Western North		
+GH.18	Western North		Región Occidental Norte
 GL.07	Sermersooq		
-GM.05	Western		
-GM.04	Upper River		
-GM.07	North Bank		
-GM.02	Lower River		
+GM.05	Western		Región de la Costa Occidental
+GM.04	Upper River		Alto Río
+GM.07	North Bank		Ribera Norte
+GM.02	Lower River		Bajo Río
 GM.01	Banjul		
 GN.04	Conakry		
 GN.B	Boké Region		Boké
@@ -851,24 +851,24 @@ GQ.07	Kié-Ntem
 GQ.08	Litoral		
 GQ.09	Wele-Nzas		
 GQ.10	Djibloho		
-GR.ESYE31	Attica		
-GR.ESYE24	Central Greece		
-GR.ESYE12	Central Macedonia		
+GR.ESYE31	Attica		Ática
+GR.ESYE24	Central Greece		Grecia Central
+GR.ESYE12	Central Macedonia		Macedonia Central
 GR.ESYE43	Crete		Creta
-GR.ESYE11	East Macedonia and Thrace		
+GR.ESYE11	East Macedonia and Thrace		Macedonia Oriental y Tracia
 GR.ESYE21	Epirus		Epiro
-GR.ESYE22	Ionian Islands		
-GR.ESYE41	North Aegean		
+GR.ESYE22	Ionian Islands		Islas Jónicas
+GR.ESYE41	North Aegean		Egeo Septentrional
 GR.ESYE25	Peloponnese		Peloponeso
-GR.ESYE42	South Aegean		
-GR.ESYE14	Thessaly		
-GR.ESYE23	West Greece		
-GR.ESYE13	West Macedonia		
+GR.ESYE42	South Aegean		Egeo Meridional
+GR.ESYE14	Thessaly		Tesalia
+GR.ESYE23	West Greece		Grecia Occidental
+GR.ESYE13	West Macedonia		Macedonia Occidental
 GT.22	Zacapa		
 GT.21	Totonicapán		
 GT.20	Suchitepeque		Suchitepéquez
 GT.19	Sololá		
-GT.18	Santa Rosa Department		
+GT.18	Santa Rosa Department		Santa Rosa
 GT.17	San Marcos		
 GT.16	Sacatepéquez		
 GT.15	Retalhuleu		
@@ -877,7 +877,7 @@ GT.13	Quetzaltenango
 GT.12	Petén		
 GT.11	Jutiapa		
 GT.10	Jalapa		
-GT.09	Izabal Department		
+GT.09	Izabal Department		Izabal
 GT.08	Huehuetenango		
 GT.07	Guatemala		
 GT.06	Escuintla		
@@ -894,43 +894,43 @@ GU.AN	Hagatna
 GW.10	Gabú		
 GW.11	Bissau		
 GW.01	Bafatá		
-GY.18	Upper Demerara-Berbice		
-GY.13	East Berbice-Corentyne		
+GY.18	Upper Demerara-Berbice		Alto Demerara-Berbice
+GY.13	East Berbice-Corentyne		Berbice Oriental-Corentyne
 GY.12	Demerara-Mahaica		
 HK.NYL	Yuen Long		
 HK.NTW	Tsuen Wan		
 HK.NTP	Tai Po		
-HK.NSK	Sai Kung District		
+HK.NSK	Sai Kung District		Sai Kung
 HK.NIS	Islands		Islas
 HK.HCW	Central and Western		Central y Occidental
 HK.HWC	Wan Chai		
-HK.HEA	Eastern District		
-HK.HSO	Southern District		
+HK.HEA	Eastern District		Distrito Oriental
+HK.HSO	Southern District		Distrito del Sur
 HK.KYT	Yau Tsim Mong District		Yau Tsim Mong
-HK.KSS	Sham Shui Po District		
-HK.KKC	Kowloon City		
-HK.KWT	Wong Tai Sin District		
+HK.KSS	Sham Shui Po District		Sham Shui Po
+HK.KKC	Kowloon City		Ciudad de Kowloon
+HK.KWT	Wong Tai Sin District		Wong Tai Sin
 HK.KKT	Kwun Tong District		Kwun Tong
 HK.NKT	Kwai Tsing District		Kwai Tsing
 HK.NTM	Tuen Mun		
 HK.NNO	North District		Norte
 HK.NST	Sha Tin		
-HN.18	Yoro Department		
-HN.17	Valle Department		
-HN.16	Santa Bárbara Department		Santa Barbara
-HN.15	Olancho Department		
-HN.14	Ocotepeque Department		
-HN.13	Lempira Department		
-HN.12	La Paz Department		
-HN.10	Intibucá Department		
-HN.08	Francisco Morazán Department		
-HN.07	El Paraíso Department		
-HN.06	Cortés Department		
-HN.05	Copán Department		
-HN.04	Comayagua Department		
-HN.03	Colón Department		
-HN.02	Choluteca Department		
-HN.01	Atlántida Department		
+HN.18	Yoro Department		Yoro
+HN.17	Valle Department		Valle
+HN.16	Santa Bárbara Department		Santa Bárbara
+HN.15	Olancho Department		Olancho
+HN.14	Ocotepeque Department		Ocotepeque
+HN.13	Lempira Department		Lempira
+HN.12	La Paz Department		La Paz
+HN.10	Intibucá Department		Intibucá
+HN.08	Francisco Morazán Department		Francisco Morazán
+HN.07	El Paraíso Department		El Paraíso
+HN.06	Cortés Department		Cortés
+HN.05	Copán Department		Copán
+HN.04	Comayagua Department		Comayagua
+HN.03	Colón Department		Colón
+HN.02	Choluteca Department		Choluteca
+HN.01	Atlántida Department		Atlántida
 HR.01	Bjelovar-Bilogora		
 HR.02	Brod-Posavina		
 HR.03	Dubrovnik-Neretva		Dubrovnik - Neretva
@@ -938,16 +938,16 @@ HR.04	Istria
 HR.05	Karlovac		
 HR.06	Koprivnica-Križevci		
 HR.09	Međimurje		
-HR.10	County of Osijek-Baranja		
-HR.11	Požega-Slavonia		Pozega-Eslavonia
+HR.10	County of Osijek-Baranja		Osijek-Baranja
+HR.11	Požega-Slavonia		Požega-Eslavonia
 HR.12	Primorje-Gorski Kotar		Primorje - Gorski Kotar
 HR.13	Šibenik-Knin		
 HR.14	Sisak-Moslavina		
-HR.15	Split-Dalmatia		
+HR.15	Split-Dalmatia		Split-Dalmacia
 HR.16	Varaždin		
 HR.18	Vukovar-Srijem		
 HR.19	Zadar		
-HR.20	Zagreb County		Zagreb
+HR.20	Zagreb County		Condado de Zagreb
 HR.21	Zagreb		
 HT.13	Sud-Est		
 HT.12	Sud		
@@ -965,10 +965,10 @@ HU.11	Heves County		Heves
 HU.10	Hajdú-Bihar		
 HU.06	Csongrád		
 HU.04	Borsod-Abaúj-Zemplén		
-HU.03	Bekes County		
+HU.03	Bekes County		Békés
 HU.24	Zala County		Zala
 HU.23	Veszprém		
-HU.22	Vas County		
+HU.22	Vas County		Vas
 HU.21	Tolna County		Tolna
 HU.17	Somogy County		Somogy
 HU.16	Pest County		Pest
@@ -979,64 +979,64 @@ HU.08	Fejér
 HU.05	Budapest		
 HU.02	Baranya		
 HU.01	Bács-Kiskun		
-ID.26	North Sumatra		
+ID.26	North Sumatra		Sumatra del Norte
 ID.01	Aceh		
 ID.10	Yogyakarta		
-ID.32	South Sumatra		
-ID.24	West Sumatra		
-ID.31	North Sulawesi		
-ID.22	Southeast Sulawesi		
-ID.21	Central Sulawesi		
-ID.38	South Sulawesi		
+ID.32	South Sumatra		Sumatra Meridional
+ID.24	West Sumatra		Sumatra Occidental
+ID.31	North Sulawesi		Célebes Septentrional
+ID.22	Southeast Sulawesi		Célebes Sudoriental
+ID.21	Central Sulawesi		Célebes Central
+ID.38	South Sulawesi		Célebes Meridional
 ID.37	Riau		
-ID.18	East Nusa Tenggara		
-ID.17	West Nusa Tenggara		
-ID.28	Maluku		
+ID.18	East Nusa Tenggara		Nusa Tenggara Oriental
+ID.17	West Nusa Tenggara		Nusa Tenggara Occidental
+ID.28	Maluku		Molucas
 ID.15	Lampung		
-ID.14	East Kalimantan		
-ID.13	Central Kalimantan		
-ID.12	South Kalimantan		
-ID.11	West Kalimantan		
-ID.08	East Java		
-ID.07	Central Java		
-ID.30	West Java		
+ID.14	East Kalimantan		Kalimantan Oriental
+ID.13	Central Kalimantan		Kalimantan Central
+ID.12	South Kalimantan		Kalimantan del Sur
+ID.11	West Kalimantan		Kalimantan Occidental
+ID.08	East Java		Java Oriental
+ID.07	Central Java		Java Central
+ID.30	West Java		Java Occidental
 ID.05	Jambi		
-ID.04	Jakarta		
+ID.04	Jakarta		Yakarta
 ID.36	Papua		Papúa
 ID.03	Bengkulu		
 ID.02	Bali		
 ID.33	Banten		Bantén
 ID.34	Gorontalo		
-ID.35	Bangka–Belitung Islands		
-ID.29	North Maluku		
-ID.39	West Papua		
-ID.41	West Sulawesi		
-ID.40	Riau Islands		
-ID.42	North Kalimantan		
-ID.PD	Southwest Papua		
-ID.PT	Central Papua		
-ID.PE	Highland Papua		
-ID.PS	South Papua		
+ID.35	Bangka–Belitung Islands		Bangka-Belitung
+ID.29	North Maluku		Molucas del Norte
+ID.39	West Papua		Papúa Occidental
+ID.41	West Sulawesi		Célebes Occidental
+ID.40	Riau Islands		Islas Riau
+ID.42	North Kalimantan		Kalimantan del Norte
+ID.PD	Southwest Papua		Papúa Sudoccidental
+ID.PT	Central Papua		Papúa Central
+ID.PE	Highland Papua		Papúa de las Tierras Altas
+ID.PS	South Papua		Papúa Meridional
 IE.C	Connacht		
 IE.L	Leinster		
 IE.M	Munster		
 IE.U	Ulster		Úlster
-IL.06	Jerusalem		
+IL.06	Jerusalem		Jerusalén
 IL.05	Tel Aviv		
 IL.04	Haifa		
-IL.03	Northern District		
-IL.02	Central District		
-IL.01	Southern District		
-IL.WE	Judea and Samaria Area		
+IL.03	Northern District		Distrito Norte
+IL.02	Central District		Distrito Central
+IL.01	Southern District		Distrito Sur
+IL.WE	Judea and Samaria Area		Judea y Samaria
 IM.9782170	Douglas		
-IN.28	West Bengal		
+IN.28	West Bengal		Bengala Occidental
 IN.36	Uttar Pradesh		
 IN.26	Tripura		
 IN.40	Telangana		
 IN.25	Tamil Nadu		
 IN.29	Sikkim		
 IN.24	Rajasthan		Rajastán
-IN.23	Punjab		
+IN.23	Punjab		Punyab
 IN.22	Puducherry		
 IN.21	Odisha		
 IN.20	Nagaland		
@@ -1058,23 +1058,23 @@ IN.34	Bihar
 IN.03	Assam		
 IN.30	Arunachal Pradesh		
 IN.02	Andhra Pradesh		
-IN.01	Andaman and Nicobar		
+IN.01	Andaman and Nicobar		Andamán y Nicobar
 IN.37	Chhattisgarh		
 IN.38	Jharkhand		
 IN.39	Uttarakhand		
 IN.41	Ladakh		
-IN.52	Dadra and Nagar Haveli and Daman and Diu		
-IQ.02	Basra		
+IN.52	Dadra and Nagar Haveli and Daman and Diu		Dadra y Nagar Haveli y Damán y Diu
+IQ.02	Basra		Basora
 IQ.16	Wasit		
 IQ.18	Salah ad Din		
-IQ.15	Nineveh		
+IQ.15	Nineveh		Nínive
 IQ.14	Maysan		
 IQ.12	Karbala		
 IQ.11	Erbil		
 IQ.10	Diyala		
 IQ.09	Dhi Qar		
 IQ.08	Duhok		
-IQ.07	Baghdad		
+IQ.07	Baghdad		Bagdad
 IQ.06	Babil		
 IQ.13	Kirkuk		
 IQ.05	Sulaymaniyah		
@@ -1083,15 +1083,15 @@ IQ.04	Al-Qadisiyah
 IQ.03	Muthanna		
 IQ.01	Anbar		
 IQ.19	Halabja		
-IR.26	Tehran		
+IR.26	Tehran		Teherán
 IR.36	Zanjan		
 IR.40	Yazd Province		Yazd
 IR.25	Semnan		Semnán
-IR.35	Māzandarān		
+IR.35	Māzandarān		Mazandarán
 IR.34	Markazi		
 IR.23	Lorestan Province		Lorestán
 IR.16	Kurdistan Province		Kurdistán
-IR.05	Kohgiluyeh and Boyer-Ahmad		
+IR.05	Kohgiluyeh and Boyer-Ahmad		Kohgiluyeh y Boyer-Ahmad
 IR.15	Khuzestan		Khuzestán
 IR.13	Kermanshah Province		Kermanshah
 IR.29	Kerman		Kermán
@@ -1102,36 +1102,36 @@ IR.08	Gilan Province		Gilán
 IR.07	Fars		
 IR.03	Chaharmahal and Bakhtiari		Chahar y Bajtiari
 IR.22	Bushehr		
-IR.33	East Azerbaijan		
-IR.01	West Azerbaijan		
-IR.32	Ardabil Province		
+IR.33	East Azerbaijan		Azerbaiyán Oriental
+IR.01	West Azerbaijan		Azerbaiyán Occidental
+IR.32	Ardabil Province		Ardabil
 IR.28	Isfahan		Isfahán
 IR.37	Golestan		Golestán
 IR.38	Qazvin Province		Qazvin
-IR.39	Qom Province		
+IR.39	Qom Province		Qom
 IR.04	Sistan and Baluchestan		Sistán y Baluchistán
-IR.41	South Khorasan Province		
-IR.42	Razavi Khorasan		
-IR.43	North Khorasan		
-IR.44	Alborz Province		
+IR.41	South Khorasan Province		Jorasán del Sur
+IR.42	Razavi Khorasan		Jorasán Razaví
+IR.43	North Khorasan		Jorasán del Norte
+IR.44	Alborz Province		Alborz
 IS.40	Northeast		Nororiental
-IS.39	Capital Region		
+IS.39	Capital Region		Región Capital
 IS.43	Southern Peninsula		Suroccidental
 IT.15	Sicily		Sicilia
-IT.14	Sardinia		
+IT.14	Sardinia		Cerdeña
 IT.03	Calabria		
 IT.20	Veneto		Véneto
 IT.19	Aosta Valley		Valle de Aosta
 IT.18	Umbria		Umbría
 IT.17	Trentino-Alto Adige		Trentino-Alto Adigio
-IT.16	Tuscany		
+IT.16	Tuscany		Toscana
 IT.13	Apulia		
-IT.12	Piedmont		
+IT.12	Piedmont		Piamonte
 IT.11	Molise		
-IT.10	The Marches		
+IT.10	The Marches		Marcas
 IT.09	Lombardy		Lombardía
 IT.08	Liguria		
-IT.07	Lazio		
+IT.07	Lazio		Lacio
 IT.06	Friuli Venezia Giulia		Friuli-Venecia Julia
 IT.05	Emilia-Romagna		Emilia-Romaña
 IT.04	Campania		
@@ -1139,10 +1139,10 @@ IT.02	Basilicate		Basilicata
 IT.01	Abruzzo		Abruzos
 JE.3237864	St Helier		
 JM.16	Westmoreland		
-JM.12	Saint James Parish		
-JM.10	Saint Catherine Parish		
-JM.09	Saint Ann Parish		
-JM.08	Saint Andrew Parish		
+JM.12	Saint James Parish		Saint James
+JM.10	Saint Catherine Parish		Saint Catherine
+JM.09	Saint Ann Parish		Saint Ann
+JM.08	Saint Andrew Parish		Saint Andrew
 JM.04	Manchester		
 JM.17	Kingston		
 JM.01	Clarendon		
@@ -1150,7 +1150,7 @@ JO.19	Ma’an
 JO.18	Irbid		
 JO.17	Zarqa		
 JO.12	Tafielah		
-JO.16	Amman		
+JO.16	Amman		Amán
 JO.15	Mafraq		
 JO.09	Karak		
 JO.02	Balqa		
@@ -1163,7 +1163,7 @@ JP.45	Yamaguchi
 JP.43	Wakayama		
 JP.42	Toyama		
 JP.41	Tottori		
-JP.40	Tokyo		
+JP.40	Tokyo		Tokio
 JP.39	Tokushima		
 JP.38	Tochigi		
 JP.37	Shizuoka		
@@ -1181,7 +1181,7 @@ JP.27	Nagasaki
 JP.26	Nagano		
 JP.25	Miyazaki		
 JP.23	Mie		
-JP.22	Kyoto		
+JP.22	Kyoto		Kioto
 JP.21	Kumamoto		
 JP.20	Kochi		
 JP.19	Kanagawa		
@@ -1195,7 +1195,7 @@ JP.09	Gifu
 JP.07	Fukuoka		
 JP.06	Fukui		
 JP.05	Ehime		
-JP.01	Aichi		Prefectura de Aichi
+JP.01	Aichi		
 JP.44	Yamagata		
 JP.24	Miyagi		
 JP.16	Iwate		
@@ -1205,60 +1205,60 @@ JP.04	Chiba
 JP.02	Akita		
 JP.12	Hokkaido		
 JP.03	Aomori		
-KE.55	West Pokot County		
-KE.54	Wajir County		
-KE.52	Uasin Gishu County		
-KE.51	Turkana County		
+KE.55	West Pokot County		Pokot Occidental
+KE.54	Wajir County		Wajir
+KE.52	Uasin Gishu County		Uasin Gishu
+KE.51	Turkana County		Turkana
 KE.50	Trans Nzoia		
 KE.49	Tharaka - Nithi		
-KE.48	Tana River County		
-KE.46	Siaya County		
-KE.45	Samburu County		
+KE.48	Tana River County		Río Tana
+KE.46	Siaya County		Siaya
+KE.45	Samburu County		Samburu
 KE.05	Nairobi County		Nairobi
 KE.38	Murang'A		
-KE.37	Mombasa County		
-KE.35	Meru County		
+KE.37	Mombasa County		Mombasa
+KE.35	Meru County		Meru
 KE.34	Marsabit County		Marsabit
-KE.33	Mandera County		
+KE.33	Mandera County		Mandera
 KE.29	Laikipia		
-KE.28	Kwale County		
-KE.27	Kitui County		
-KE.26	Kisumu County		
-KE.25	Kisii County		
-KE.24	Kirinyaga County		
-KE.23	Kilifi County		
-KE.22	Kiambu County		
-KE.21	Kericho County		
-KE.20	Kakamega County		
-KE.18	Isiolo County		
-KE.16	Garissa County		
-KE.15	Embu County		
-KE.13	Busia County		
-KE.12	Bungoma County		
+KE.28	Kwale County		Kwale
+KE.27	Kitui County		Kitui
+KE.26	Kisumu County		Kisumu
+KE.25	Kisii County		Kisii
+KE.24	Kirinyaga County		Kirinyaga
+KE.23	Kilifi County		Kilifi
+KE.22	Kiambu County		Kiambu
+KE.21	Kericho County		Kericho
+KE.20	Kakamega County		Kakamega
+KE.18	Isiolo County		Isiolo
+KE.16	Garissa County		Garissa
+KE.15	Embu County		Embu
+KE.13	Busia County		Busia
+KE.12	Bungoma County		Bungoma
 KE.10	Baringo		
-KE.43	Nyandarua County		
-KE.53	Vihiga County		
+KE.43	Nyandarua County		Nyandarua
+KE.53	Vihiga County		Vihiga
 KE.30	Lamu		
-KE.31	Machakos County		
-KE.32	Makueni County		
+KE.31	Machakos County		Machakos
+KE.32	Makueni County		Makueni
 KE.14	Elegeyo-Marakwet		
 KE.47	Taita Taveta		
-KE.19	Kajiado County		
-KE.44	Nyeri County		
-KE.17	Homa Bay County		
-KE.36	Migori County		
-KE.39	Nakuru County		
-KE.41	Narok County		
-KE.42	Nyamira county		
+KE.19	Kajiado County		Kajiado
+KE.44	Nyeri County		Nyeri
+KE.17	Homa Bay County		Homa Bay
+KE.36	Migori County		Migori
+KE.39	Nakuru County		Nakuru
+KE.41	Narok County		Narok
+KE.42	Nyamira county		Nyamira
 KE.40	Nandi		
-KG.08	Osh Region		
+KG.08	Osh Region		Osh
 KG.09	Batken		
-KG.06	Talas Region		
-KG.04	Naryn Region		
+KG.06	Talas Region		Talas
+KG.04	Naryn Region		Naryn
 KG.07	Issyk-Kul		
 KG.01	Bishkek		
-KG.03	Jalal-Abad Region		
-KG.02	Chuy Region		
+KG.03	Jalal-Abad Region		Jalal-Abad
+KG.02	Chuy Region		Chuy
 KH.12	Pursat		
 KH.29	Battambang		
 KH.19	Takeo		
@@ -1269,7 +1269,7 @@ KH.24	Siem Reap
 KH.23	Ratanakiri		
 KH.14	Prey Veng		
 KH.13	Preah Vihear		
-KH.22	Phnom Penh		
+KH.22	Phnom Penh		Nom Pen
 KH.30	Pailin		
 KH.09	Kratie		
 KH.26	Kep		
@@ -1277,26 +1277,26 @@ KH.08	Koh Kong
 KH.07	Kandal		
 KH.21	Kampot		
 KH.05	Kampong Thom		
-KH.04	Kampong Speu Province		
+KH.04	Kampong Speu Province		Kampong Speu
 KH.03	Kampong Chhnang		
 KH.02	Kampong Cham		
 KH.28	Preah Sihanouk		
 KH.25	Banteay Meanchey		
 KH.31	Tboung Khmum		
-KI.01	Gilbert Islands		
+KI.01	Gilbert Islands		Islas Gilbert
 KM.03	Mohéli		
 KM.02	Grande Comore		Gran Comora
 KM.01	Anjouan		
 KN.03	Saint George Basseterre		
-KP.12	Pyongyang		
-KP.15	South Pyongan		
+KP.12	Pyongyang		Pionyang
+KP.15	South Pyongan		Pyongan del Sur
 KP.11	P'yŏngan-bukto		
 KP.09	Kangwŏn-do		
-KP.06	South Hwanghae		
-KP.07	North Hwanghae		
-KP.03	South Hamgyong		
+KP.06	South Hwanghae		Hwanghae del Sur
+KP.07	North Hwanghae		Hwanghae del Norte
+KP.03	South Hamgyong		Hamgyong del Sur
 KP.13	Yanggang-do		
-KP.17	North Hamgyong		
+KP.17	North Hamgyong		Hamgyong del Norte
 KP.01	Chagang		
 KP.18	Rason		
 KP.14	Nampo		
@@ -1304,15 +1304,15 @@ KP.19	Kaesong
 KR.21	Ulsan		
 KR.19	Daejeon		
 KR.15	Daegu		
-KR.11	Seoul		
-KR.10	Busan		
+KR.11	Seoul		Seúl
+KR.10	Busan		Busán
 KR.14	Gyeongsangbuk-do		
 KR.13	Gyeonggi-do		
 KR.18	Gwangju		
 KR.06	Gangwon-do		
 KR.12	Incheon		
 KR.17	Chungcheongnam-do		
-KR.05	North Chungcheong		
+KR.05	North Chungcheong		Chungcheong del Norte
 KR.16	Jeollanam-do		
 KR.03	Jeollabuk-do		
 KR.01	Jeju-do		
@@ -1320,20 +1320,20 @@ KR.20	Gyeongsangnam-do
 KR.22	Sejong-si		
 KW.08	Hawalli		
 KW.02	Al Asimah		
-KW.05	Al Jahra Governorate		
+KW.05	Al Jahra Governorate		Al Jahra
 KW.07	Al Farwaniyah		
 KW.04	Al Aḩmadī		
 KW.09	Mubārak al Kabīr		
 KY.10346796	George Town		
 KY.10375968	West Bay		
-KZ.07	West Kazakhstan		
+KZ.07	West Kazakhstan		Kazajistán Occidental
 KZ.09	Mangystau		
 KZ.06	Atyrau Oblisi		
 KZ.04	Aktobe		
-KZ.15	East Kazakhstan		
+KZ.15	East Kazakhstan		Kazajistán Oriental
 KZ.03	Aqmola		
-KZ.16	North Kazakhstan		
-KZ.11	Pavlodar Region		
+KZ.16	North Kazakhstan		Kazajistán Septentrional
+KZ.11	Pavlodar Region		Pavlodar
 KZ.14	Kyzylorda		
 KZ.13	Kostanay		Kostanái
 KZ.12	Karaganda		
@@ -1344,46 +1344,46 @@ KZ.01	Almaty Region		Almaty Oblysy
 KZ.1537272	Shymkent		
 KZ.08	Baikonur		
 KZ.05	Astana		
-KZ.12510143	Abai Region		
-KZ.12510144	Zhetysu Region		
-KZ.12510145	Ulytau Region		
+KZ.12510143	Abai Region		Abai
+KZ.12510144	Zhetysu Region		Zhetysu
+KZ.12510145	Ulytau Region		Ulytau
 LA.14	Xiangkhoang		
 LA.27	Vientiane		
-LA.20	Savannakhet Province		
-LA.19	Salavan Province		
+LA.20	Savannakhet Province		Savannakhet
+LA.19	Salavan Province		Salavan
 LA.07	Oudômxai		
-LA.17	Luang Prabang Province		
+LA.17	Luang Prabang Province		Luang Prabang
 LA.16	Loungnamtha		
-LA.15	Khammouane Province		
+LA.15	Khammouane Province		Khammouane
 LA.03	Houaphan		
-LA.02	Champasak Province		
+LA.02	Champasak Province		Champasak
 LA.26	Xékong		
 LA.22	Bokeo		
 LA.23	Bolikhamsai		Bolikhamxai
 LA.24	Vientiane Prefecture		Vientián
-LB.05	Mount Lebanon		Monte Libano
+LB.05	Mount Lebanon		Monte Líbano
 LB.04	Beirut		
-LB.09	North Lebanon		
-LB.06	South Governorate		
+LB.09	North Lebanon		Gobernación del Norte
+LB.06	South Governorate		Gobernación del Sur
 LB.08	Bekaa		
 LB.07	Nabatieh		Nabatiyá
-LB.11	Baalbek-Hermel Governorate		
+LB.11	Baalbek-Hermel Governorate		Baalbek-Hermel
 LC.06	Gros-Islet		
 LC.03	Castries		
 LI.11	Vaduz		
-LK.36	Western Province		
-LK.35	Uva Province		
-LK.34	Southern Province		
+LK.36	Western Province		Provincia Occidental
+LK.35	Uva Province		Uva
+LK.34	Southern Province		Provincia del Sur
 LK.33	Sabaragamuwa Province		Sabaragamuwa
-LK.32	North Western Province		
-LK.30	North Central Province		
-LK.29	Central Province		
-LK.38	Northern Province		
-LK.37	Eastern Province		
+LK.32	North Western Province		Provincia Noroccidental
+LK.30	North Central Province		Provincia Centro-Norte
+LK.29	Central Province		Provincia Central
+LK.38	Northern Province		Provincia del Norte
+LK.37	Eastern Province		Provincia Oriental
 LR.10	Sinoe County		Sinoe
 LR.09	Nimba		
-LR.14	Montserrado County		
-LR.13	Maryland County		
+LR.14	Montserrado County		Montserrado
+LR.13	Maryland County		Maryland
 LR.20	Lofa County		Lofa
 LR.19	Grand Gedeh County		Grand Gedeh
 LR.11	Grand Bassa County		Grand Bassa
@@ -1392,45 +1392,45 @@ LR.15	Bomi County		Bomi
 LR.17	Margibi County		Margibi
 LS.19	Thaba-Tseka		
 LS.18	Quthing		
-LS.17	Qacha's Nek District		
-LS.15	Mohale's Hoek District		
-LS.14	Maseru District		
-LS.13	Mafeteng District		
+LS.17	Qacha's Nek District		Qacha's Nek
+LS.15	Mohale's Hoek District		Mohale's Hoek
+LS.14	Maseru District		Maseru
+LS.13	Mafeteng District		Mafeteng
 LS.12	Leribe		
 LS.11	Butha-Buthe		
 LS.10	Berea		
 LT.56	Alytus		
 LT.57	Kaunas		
-LT.58	Klaipėda County		
+LT.58	Klaipėda County		Klaipėda
 LT.59	Marijampolė County		Marijampolė
 LT.60	Panevėžys		
 LT.61	Siauliai		
-LT.62	Tauragė County		
+LT.62	Tauragė County		Tauragė
 LT.63	Telsiai		
 LT.64	Utena		
-LT.65	Vilnius		
+LT.65	Vilnius		Vilna
 LU.LU	Luxembourg		Luxemburgo
 LU.ES	Esch-sur-Alzette		
 LV.32	Ventspils		
 LV.31	Valmiera		
-LV.29	Tukums Municipality		
+LV.29	Tukums Municipality		Tukums
 LV.25	Riga		
 LV.23	Rēzekne		
 LV.21	Ogre		
 LV.16	Liepaja		
 LV.13	Jūrmala		
 LV.11	Jelgava		
-LV.10	Jēkabpils Municipality		
+LV.10	Jēkabpils Municipality		Jēkabpils
 LV.06	Daugavpils		
-LV.05	Cēsis Municipality		
+LV.05	Cēsis Municipality		Cēsis
 LV.95	Mārupe		
-LV.C3	Salaspils Municipality		
+LV.C3	Salaspils Municipality		Salaspils
 LY.70	Darnah		
 LY.69	Banghazi		
 LY.66	Al Marj		
 LY.65	Al Kufrah		
 LY.63	Al Jabal al Akhdar		
-LY.77	Tripoli		Tarabulus
+LY.77	Tripoli		Trípoli
 LY.76	Surt		
 LY.75	Sabha District		Sabha
 LY.74	Nalut		
@@ -1446,7 +1446,7 @@ LY.81	Al Jafarah
 LY.82	Al Marqab		
 LY.83	Al Wahat		
 LY.84	Wadi al Hayat		
-MA.01	Tanger-Tetouan-Al Hoceima		Tanger-Tetuán-Al Hoceima
+MA.01	Tanger-Tetouan-Al Hoceima		Tánger-Tetuán-Alhucemas
 MA.02	Oriental		
 MA.03	Fes-Meknes		
 MA.04	Rabat-Salé-Kénitra		
@@ -1461,10 +1461,10 @@ MC.00	Municipality of Monaco		Comuna de Mónaco
 MD.73	Raionul Edineţ		
 MD.92	Ungheni		
 MD.89	Strășeni		
-MD.87	Soroca District		
+MD.87	Soroca District		Soroca
 MD.82	Orhei		
 MD.85	Sîngerei		
-MD.57	Chișinău Municipality		
+MD.57	Chișinău Municipality		Chisináu
 MD.67	Căuşeni		
 MD.64	Cahul		
 MD.75	Floreşti		
@@ -1472,7 +1472,7 @@ MD.71	Drochia
 MD.77	Hînceşti		
 MD.58	Transnistria		
 MD.51	Gagauzia		Gagaúzia
-MD.62	Bender Municipality		
+MD.62	Bender Municipality		Bender
 MD.60	Bălţi		
 ME.16	Podgorica		
 ME.14	Pljevlja		
@@ -1497,14 +1497,14 @@ MG.11	Analamanga
 MG.31	Atsinanana		
 MG.54	Menabe		
 MG.22	Amoron'i Mania		
-MG.21	Upper Matsiatra		
+MG.21	Upper Matsiatra		Alta Matsiatra
 MG.24	Ihorombe		
 MG.25	Atsimo-Atsinanana		
 MG.53	Anosy		
 MG.52	Androy		
 MG.51	Atsimo-Andrefana		
-MG.26	Fitovinany Region		
-MG.27	Vatovavy Region		
+MG.26	Fitovinany Region		Fitovinany
+MG.27	Vatovavy Region		Vatovavy
 MH.190	Majuro Atoll		
 MK.86	Resen		
 MK.06	Bitola		
@@ -1549,37 +1549,37 @@ ML.10	Kidal
 ML.12070577	Ménaka		
 MM.12	Tanintharyi Region		Tanintharyi
 MM.11	Shan State		Shan
-MM.10	Sagaing Region		
-MM.17	Yangon		
+MM.10	Sagaing Region		Sagaing
+MM.17	Yangon		Rangún
 MM.01	Rakhine		
 MM.16	Bago Region		Bago
 MM.13	Mon		
-MM.08	Mandalay Region		
+MM.08	Mandalay Region		Mandalay
 MM.15	Magway		
 MM.06	Kayah State		Kayah
 MM.05	Kayin State		Kayin
-MM.04	Kachin State		
+MM.04	Kachin State		Kachin
 MM.03	Ayeyarwady		
 MM.02	Chin State		Chin
 MM.18	Nay Pyi Taw		
-MN.19	Uvs Province		
+MN.19	Uvs Province		Uvs
 MN.12	Hovd		
 MN.10	Govi-Altai Province		Govi-Altay
 MN.09	Dzabkhan		
-MN.03	Bayan-Ölgii Province		
+MN.03	Bayan-Ölgii Province		Bayan-Ölgii
 MN.02	Bayankhongor		Bayan Jóngol
-MN.20	Ulaanbaatar		
-MN.18	Central Aimak		
+MN.20	Ulaanbaatar		Ulán Bator
+MN.18	Central Aimak		Töv
 MN.17	Sühbaatar		
 MN.16	Selenge Province		Selenge
 MN.15	Övörhangay		
 MN.14	Ömnögovĭ		
-MN.13	Khövsgöl Province		
+MN.13	Khövsgöl Province		Khövsgöl
 MN.11	Hentiy		
-MN.07	East Gobi Aymag		
-MN.06	East Aimak		
+MN.07	East Gobi Aymag		Dornogovi
+MN.06	East Aimak		Dornod
 MN.21	Bulgan		
-MN.01	Arkhangai Province		
+MN.01	Arkhangai Province		Arkhangai
 MN.23	Darhan Uul		
 MN.25	Orhon		
 MO.11875159	Our Lady of Carmo		
@@ -1597,8 +1597,8 @@ MR.08	Dakhlet Nouadhibou
 MR.05	Brakna		
 MR.03	Assaba		
 MR.07	Adrar		
-MR.13	Nouakchott West		
-MR.14	Nouakchott North		
+MR.13	Nouakchott West		Nuakchot Oeste
+MR.14	Nouakchott North		Nuakchot Norte
 MS.03	Saint Peter		
 MS.01	Saint Anthony		
 MT.04	Birkirkara		
@@ -1607,7 +1607,7 @@ MT.43	Qormi
 MT.52	Saint Paul’s Bay		
 MT.56	Tas-Sliema		
 MT.64	Ħaż-Żabbar		
-MT.60	Valletta		
+MT.60	Valletta		La Valeta
 MU.19	Rivière du Rempart		
 MU.18	Port Louis		
 MU.17	Plaines Wilhems		
@@ -1617,9 +1617,9 @@ MU.14	Grand Port
 MU.13	Flacq		
 MU.12	Black River		
 MV.38	Kaafu Atoll		
-MW.S	Southern Region		
-MW.N	Northern Region		
-MW.C	Central Region		
+MW.S	Southern Region		Región del Sur
+MW.N	Northern Region		Región del Norte
+MW.C	Central Region		Región Central
 MX.31	Yucatán		
 MX.30	Veracruz		Veracruz-Llave
 MX.29	Tlaxcala		
@@ -1631,10 +1631,10 @@ MX.21	Puebla
 MX.20	Oaxaca		
 MX.19	Nuevo León		
 MX.17	Morelos		
-MX.15	México		
+MX.15	México		Estado de México
 MX.13	Hidalgo		
 MX.12	Guerrero		
-MX.09	Mexico City		
+MX.09	Mexico City		Ciudad de México
 MX.05	Chiapas		
 MX.04	Campeche		
 MX.32	Zacatecas		
@@ -1673,13 +1673,13 @@ MZ.08	Tete
 MZ.05	Sofala		
 MZ.07	Niassa Province		Niassa
 MZ.06	Nampula		
-MZ.04	Maputo Province		
+MZ.04	Maputo Province		Provincia de Maputo
 MZ.10	Manica		
 MZ.03	Inhambane Province		Inhambane
-MZ.02	Gaza Province		
+MZ.02	Gaza Province		Gaza
 MZ.01	Cabo Delgado Province		Cabo Delgado
-MZ.11	Maputo City		
-NA.28	Zambezi Region		
+MZ.11	Maputo City		Ciudad de Maputo
+NA.28	Zambezi Region		Zambeze
 NA.21	Khomas Region		Khomas
 NA.29	Erongo Region		Erongo
 NA.30	Hardap Region		Hardap
@@ -1690,39 +1690,39 @@ NA.37	Oshana Region		Oshana
 NA.38	Oshikoto Region		Oshikoto
 NA.39	Otjozondjupa Region		Otjozondjupa
 NA.40	Kavango East		Kavango del Este
-NC.02	South Province		
-NE.07	Zinder Region		
-NE.06	Tahoua Region		
-NE.04	Maradi Region		
-NE.03	Dosso Region		
+NC.02	South Province		Provincia del Sur
+NE.07	Zinder Region		Zinder
+NE.06	Tahoua Region		Tahoua
+NE.04	Maradi Region		Maradi
+NE.03	Dosso Region		Dosso
 NE.02	Diffa		
 NE.01	Agadez		
-NE.09	Tillabéri Region		
+NE.09	Tillabéri Region		Tillabéri
 NE.08	Niamey		
 NG.51	Sokoto		
 NG.50	Rivers State		Rivers
 NG.49	Plateau State		Plateau
-NG.32	Oyo State		
+NG.32	Oyo State		Oyo
 NG.48	Ondo State		Ondo
 NG.16	Ogun State		Ogun
 NG.31	Niger State		Níger
 NG.05	Lagos		
 NG.30	Kwara State		Kwara
 NG.24	Katsina State		Katsina
-NG.29	Kano State		
+NG.29	Kano State		Kano
 NG.23	Kaduna State		Kaduna
-NG.28	Imo State		
+NG.28	Imo State		Imo
 NG.22	Cross River State		Cross River
 NG.27	Borno State		Borno
 NG.26	Benue State		Benue
 NG.46	Bauchi		
 NG.25	Anambra		
 NG.21	Akwa Ibom State		Akwa Ibom
-NG.11	FCT		
+NG.11	FCT		Territorio de la Capital Federal
 NG.45	Abia State		Abia
 NG.36	Delta		
 NG.35	Adamawa		
-NG.37	Edo State		
+NG.37	Edo State		Edo
 NG.47	Enugu State		Enugu
 NG.39	Jigawa State		Jigawa
 NG.52	Bayelsa State		Bayelsa
@@ -1736,30 +1736,30 @@ NG.41	Kogi State		Kogi
 NG.42	Osun State		Osun
 NG.43	Taraba State		Taraba
 NG.44	Yobe State		Yobe
-NI.15	Rivas Department		
-NI.13	Nueva Segovia Department		
-NI.12	Matagalpa Department		
-NI.11	Masaya Department		
-NI.10	Managua Department		
-NI.09	Madriz Department		
-NI.08	León Department		
-NI.07	Jinotega Department		
-NI.06	Granada Department		
-NI.05	Estelí Department		
-NI.04	Chontales Department		
-NI.03	Chinandega Department		
-NI.02	Carazo Department		
-NI.01	Boaco Department		
-NI.17	North Caribbean Coast		
-NI.18	South Caribbean Coast		
-NL.11	South Holland		
-NL.10	Zeeland		
+NI.15	Rivas Department		Rivas
+NI.13	Nueva Segovia Department		Nueva Segovia
+NI.12	Matagalpa Department		Matagalpa
+NI.11	Masaya Department		Masaya
+NI.10	Managua Department		Managua
+NI.09	Madriz Department		Madriz
+NI.08	León Department		León
+NI.07	Jinotega Department		Jinotega
+NI.06	Granada Department		Granada
+NI.05	Estelí Department		Estelí
+NI.04	Chontales Department		Chontales
+NI.03	Chinandega Department		Chinandega
+NI.02	Carazo Department		Carazo
+NI.01	Boaco Department		Boaco
+NI.17	North Caribbean Coast		Costa Caribe Norte
+NI.18	South Caribbean Coast		Costa Caribe Sur
+NL.11	South Holland		Holanda Meridional
+NL.10	Zeeland		Zelanda
 NL.09	Utrecht		
 NL.15	Overijssel		
 NL.07	North Holland		Holanda Septentrional
-NL.06	North Brabant		
+NL.06	North Brabant		Brabante Septentrional
 NL.05	Limburg		Limburgo
-NL.04	Groningen		
+NL.04	Groningen		Groninga
 NL.03	Gelderland		Güeldres
 NL.02	Friesland		Frisia
 NL.01	Drenthe		Drente
@@ -1781,123 +1781,123 @@ NO.34	Innlandet
 NO.46	Vestland		
 NP.1	Koshi		
 NP.2	Madhesh		
-NP.3	Bagmati Province		
+NP.3	Bagmati Province		Bagmati
 NP.4	Gandaki Pradesh		
-NP.5	Lumbini Province		
+NP.5	Lumbini Province		Lumbini
 NP.6	Karnali Pradesh		
 NP.7	Sudurpashchim Pradesh		
 NR.14	Yaren District		Yaren
-NZ.G2	Wellington Region		
+NZ.G2	Wellington Region		Wellington
 NZ.F3	Manawatu-Wanganui		
 NZ.G1	Waikato Region		Waikato
 NZ.TAS	Tasman District		Tasman
 NZ.F9	Taranaki Region		Taranaki
 NZ.F8	Southland		
-NZ.E8	Bay of Plenty		
+NZ.E8	Bay of Plenty		Bahía de Plenty
 NZ.F6	Northland		
 NZ.F4	Marlborough		
 NZ.F2	Hawke's Bay Region		Hawke's Bay
 NZ.F1	Gisborne		
 NZ.E9	Canterbury		
 NZ.E7	Auckland		
-NZ.F5	Nelson Region		
+NZ.F5	Nelson Region		Nelson
 NZ.F7	Otago		
 OM.01	Ad Dakhiliyah		
-OM.02	Al Batinah South		Al Batinah Sur gobernación
-OM.04	Southeastern Governorate		
+OM.02	Al Batinah South		Al Batinah del Sur
+OM.04	Southeastern Governorate		Gobernación del Sudeste
 OM.09	Ad Dhahirah		
-OM.06	Muscat		
+OM.06	Muscat		Mascate
 OM.07	Musandam Governorate		Musandam
 OM.08	Dhofar		
 OM.10	Al Buraimi		
-OM.12	Northeastern Governorate		
-OM.11	Al Batinah North		Al Batinah Norte gobernación
-PA.10	Veraguas Province		
+OM.12	Northeastern Governorate		Gobernación del Nordeste
+OM.11	Al Batinah North		Al Batinah del Norte
+PA.10	Veraguas Province		Veraguas
 PA.08	Panamá		
 PA.04	Colón		
 PA.03	Coclé		
-PA.02	Chiriquí Province		
-PA.01	Bocas del Toro Province		
+PA.02	Chiriquí Province		Chiriquí
+PA.01	Bocas del Toro Province		Bocas del Toro
 PA.13	Panamá Oeste Province		Panamá Oeste
 PE.25	Ucayali		
 PE.24	Tumbes		
-PE.22	San Martín Department		
+PE.22	San Martín Department		San Martín
 PE.20	Piura		
 PE.16	Loreto		
 PE.14	Lambayeque		
 PE.13	La Libertad		
-PE.10	Huánuco Department		
-PE.06	Cajamarca Department		
-PE.02	Ancash		
+PE.10	Huánuco Department		Huánuco
+PE.06	Cajamarca Department		Cajamarca
+PE.02	Ancash		Áncash
 PE.01	Amazonas		
 PE.23	Tacna		
 PE.21	Puno		
 PE.19	Pasco		
-PE.18	Moquegua Department		
+PE.18	Moquegua Department		Moquegua
 PE.17	Madre de Dios		
-PE.LMA	Lima Province		
-PE.15	Lima region		
-PE.12	Junin		
+PE.LMA	Lima Province		Provincia de Lima
+PE.15	Lima region		Región de Lima
+PE.12	Junin		Junín
 PE.11	Ica		
 PE.09	Huancavelica		
-PE.08	Cuzco Department		
+PE.08	Cuzco Department		Cuzco
 PE.07	Callao		
 PE.05	Ayacucho		
 PE.04	Arequipa		
 PE.03	Apurímac Department		Apurímac
 PF.01	Îles du Vent		
-PG.17	West New Britain Province		
-PG.06	Western Province		
-PG.16	Western Highlands Province		
-PG.05	Southern Highlands Province		
+PG.17	West New Britain Province		Nueva Bretaña Occidental
+PG.06	Western Province		Provincia Occidental
+PG.16	Western Highlands Province		Tierras Altas Occidentales
+PG.05	Southern Highlands Province		Tierras Altas Meridionales
 PG.07	Bougainville		
-PG.04	Oro Province		
-PG.20	National Capital		
+PG.04	Oro Province		Oro
+PG.20	National Capital		Distrito de la Capital Nacional
 PG.14	Morobe Province		Morobe
-PG.12	Madang Province		
-PG.11	East Sepik Province		
-PG.10	East New Britain Province		
-PG.09	Eastern Highlands Province		
+PG.12	Madang Province		Madang
+PG.11	East Sepik Province		Sepik Oriental
+PG.10	East New Britain Province		Nueva Bretaña Oriental
+PG.09	Eastern Highlands Province		Tierras Altas Orientales
 PH.14	Autonomous Region in Muslim Mindanao		Mindanao Musulmán
-PH.10	Northern Mindanao		
+PH.10	Northern Mindanao		Mindanao Septentrional
 PH.41	Mimaropa		
-PH.02	Cagayan Valley		
+PH.02	Cagayan Valley		Valle del Cagayán
 PH.12	Soccsksargen		
 PH.13	Caraga		
 PH.15	Cordillera		
 PH.01	Ilocos		
 PH.40	Calabarzon		Calabarzón
-PH.06	Western Visayas		
-PH.03	Central Luzon		
-PH.07	Central Visayas		
-PH.08	Eastern Visayas		
-PH.09	Zamboanga Peninsula		
-PH.11	Davao Region		
+PH.06	Western Visayas		Bisayas Occidentales
+PH.03	Central Luzon		Luzón Central
+PH.07	Central Visayas		Bisayas Centrales
+PH.08	Eastern Visayas		Bisayas Orientales
+PH.09	Zamboanga Peninsula		Península de Zamboanga
+PH.11	Davao Region		Dávao
 PH.05	Bicol Region		Bicolandia
-PH.NCR	National Capital Region		
+PH.NCR	National Capital Region		Gran Manila
 PK.08	Islamabad		
 PK.05	Sindh		
-PK.04	Punjab		
+PK.04	Punjab		Punyab
 PK.03	Khyber Pakhtunkhwa		
 PK.07	Gilgit-Baltistan		Gilgit-Baltistán
-PK.02	Balochistan		
+PK.02	Balochistan		Baluchistán
 PK.06	Azad Kashmir		Azad Cachemira
 PL.75	Lublin		
-PL.77	Lesser Poland		
+PL.77	Lesser Poland		Pequeña Polonia
 PL.78	Mazovia		
-PL.80	Subcarpathia		
+PL.80	Subcarpathia		Subcarpacia
 PL.81	Podlasie		Podlaquia
-PL.84	Świętokrzyskie		
-PL.85	Warmia-Masuria		
-PL.72	Lower Silesia		
-PL.74	Łódź Voivodeship		
+PL.84	Świętokrzyskie		Santa Cruz
+PL.85	Warmia-Masuria		Varmia y Masuria
+PL.72	Lower Silesia		Baja Silesia
+PL.74	Łódź Voivodeship		Łódź
 PL.76	Lubusz		
 PL.79	Opole Voivodeship		Opole
 PL.82	Pomerania		
 PL.83	Silesia		
-PL.86	Greater Poland		
-PL.87	West Pomerania		
-PL.73	Kujawsko-Pomorskie		
+PL.86	Greater Poland		Gran Polonia
+PL.87	West Pomerania		Pomerania Occidental
+PL.73	Kujawsko-Pomorskie		Cuyavia y Pomerania
 PM.97502	Saint-Pierre		
 PR.005	Aguadilla		
 PR.013	Arecibo		
@@ -1919,8 +1919,8 @@ PR.137	Toa Baja
 PR.139	Trujillo Alto		
 PR.145	Vega Baja		
 PR.153	Yauco		
-PS.GZ	Gaza Strip		
-PS.WE	West Bank		
+PS.GZ	Gaza Strip		Franja de Gaza
+PS.WE	West Bank		Cisjordania
 PT.19	Setúbal		
 PT.18	Santarém		
 PT.16	Portalegre		
@@ -1934,28 +1934,28 @@ PT.10	Madeira
 PT.22	Viseu		
 PT.21	Vila Real		
 PT.20	Viana do Castelo		
-PT.17	Porto		
+PT.17	Porto		Oporto
 PT.11	Guarda		
-PT.07	Coimbra		
+PT.07	Coimbra		Coímbra
 PT.05	Bragança		Braganza
 PT.04	Braga		
 PT.02	Aveiro		
 PT.23	Azores		
 PW.07	Melekeok		
 PY.16	Presidente Hayes		
-PY.13	Ñeembucú Department		
+PY.13	Ñeembucú Department		Ñeembucú
 PY.12	Misiones Department		Misiones
 PY.11	Itapúa		
 PY.10	Guairá		
 PY.08	Cordillera Department		Cordillera
 PY.07	Concepción		
-PY.06	Central Department		
+PY.06	Central Department		Departamento Central
 PY.05	Caazapá		
-PY.04	Caaguazú Department		
+PY.04	Caaguazú Department		Caaguazú
 PY.02	Amambay Department		Amambay
-PY.01	Alto Paraná Department		
+PY.01	Alto Paraná Department		Alto Paraná
 PY.22	Asuncion		Asunción
-PY.24	Boquerón Department		
+PY.24	Boquerón Department		Boquerón
 QA.04	Al Khor		
 QA.09	Umm Salal		
 QA.06	Baladiyat ar Rayyan		
@@ -1966,7 +1966,7 @@ QA.14	Al-Shahaniya
 RE.RE	Reunion		Reunión
 RO.40	Vrancea		
 RO.39	Vâlcea County		Vâlcea
-RO.38	Vaslui County		
+RO.38	Vaslui County		Vaslui
 RO.37	Tulcea County		Tulcea
 RO.36	Timiș County		Timiș
 RO.35	Teleorman County		Teleorman
@@ -1980,10 +1980,10 @@ RO.28	Neamț County		Neamț
 RO.27	Mureș County		Mureș
 RO.26	Mehedinți County		Mehedinți
 RO.25	Maramureş		
-RO.23	Iași County		
+RO.23	Iași County		Iași
 RO.22	Ialomița County		Ialomița
 RO.21	Hunedoara County		Hunedoara
-RO.20	Harghita County		
+RO.20	Harghita County		Harghita
 RO.19	Gorj County		Gorj
 RO.42	Giurgiu County		Giurgiu
 RO.18	Galați County		Galați
@@ -1992,151 +1992,151 @@ RO.16	Dâmbovița County		Dâmbovița
 RO.15	Covasna County		Covasna
 RO.14	Constanța County		Constanța
 RO.13	Cluj County		Cluj
-RO.12	Caraș-Severin County		
+RO.12	Caraș-Severin County		Caraș-Severin
 RO.41	Călărași County		Călărași
 RO.11	Buzău County		Buzău
-RO.10	Bucharest		
+RO.10	Bucharest		Bucarest
 RO.09	Brașov County		Brașov
 RO.08	Brăila County		Brăila
 RO.07	Botoșani County		Botoșani
 RO.06	Bistrița-Năsăud County		Bistrița-Năsăud
 RO.05	Bihor County		Bihor
 RO.04	Bacău County		Bacău
-RO.03	Arges		
+RO.03	Arges		Argeș
 RO.02	Arad County		Arad
 RO.01	Alba County		Alba
 RO.43	Ilfov		
 RS.VO	Vojvodina		
-RS.SE	Central Serbia		
-RU.88	Yaroslavl Oblast		
-RU.86	Voronezh Oblast		
-RU.85	Vologda Oblast		
+RS.SE	Central Serbia		Serbia Central
+RU.88	Yaroslavl Oblast		Yaroslavl
+RU.86	Voronezh Oblast		Vorónezh
+RU.85	Vologda Oblast		Vólogda
 RU.84	Volgograd Oblast		Volgogrado
 RU.81	Ulyanovsk		
 RU.80	Udmurtiya Republic		Udmurtia
-RU.77	Tver Oblast		
-RU.76	Tula Oblast		
-RU.73	Tatarstan Republic		Tartaristan
+RU.77	Tver Oblast		Tver
+RU.76	Tula Oblast		Tula
+RU.73	Tatarstan Republic		Tartaristán
 RU.72	Tambov Oblast		Tambov
-RU.70	Stavropol Kray		
-RU.69	Smolensk Oblast		
-RU.67	Saratov Oblast		
-RU.65	Samara Oblast		
-RU.62	Ryazan Oblast		
+RU.70	Stavropol Kray		Stávropol
+RU.69	Smolensk Oblast		Smolensk
+RU.67	Saratov Oblast		Sarátov
+RU.65	Samara Oblast		Samara
+RU.62	Ryazan Oblast		Riazán
 RU.61	Rostov		
-RU.60	Pskov Oblast		
-RU.90	Perm Krai		
-RU.57	Penza Oblast		
-RU.56	Oryol oblast		
-RU.55	Orenburg Oblast		
-RU.52	Novgorod Oblast		
+RU.60	Pskov Oblast		Pskov
+RU.90	Perm Krai		Perm
+RU.57	Penza Oblast		Penza
+RU.56	Oryol oblast		Oriol
+RU.55	Orenburg Oblast		Orenburg
+RU.52	Novgorod Oblast		Nóvgorod
 RU.68	North Ossetia–Alania		Osetia del Norte
 RU.50	Nenets		Nenetsia
-RU.49	Murmansk		
+RU.49	Murmansk		Múrmansk
 RU.48	Moscow		Moscú
-RU.47	Moscow Oblast		
+RU.47	Moscow Oblast		Óblast de Moscú
 RU.46	Mordoviya Republic		Mordovia
 RU.45	Mariy-El Republic		Mari-El
-RU.43	Lipetsk Oblast		
-RU.42	Leningradskaya Oblast'		
-RU.66	St. Petersburg		
-RU.41	Kursk Oblast		
-RU.38	Krasnodar Krai		Krasnodarskiy
-RU.37	Kostroma Oblast		
+RU.43	Lipetsk Oblast		Lípetsk
+RU.42	Leningradskaya Oblast'		Leningrado
+RU.66	St. Petersburg		San Petersburgo
+RU.41	Kursk Oblast		Kursk
+RU.38	Krasnodar Krai		Krasnodar
+RU.37	Kostroma Oblast		Kostromá
 RU.34	Komi		
-RU.33	Kirov Oblast		
+RU.33	Kirov Oblast		Kírov
 RU.28	Karelia		Carelia
 RU.27	Karachayevo-Cherkesiya Republic		Karacháyevo-Cherkesia
 RU.25	Kaluga Oblast		Kaluga
 RU.24	Kalmykiya Republic		Kalmukia
-RU.23	Kaliningrad Oblast		
+RU.23	Kaliningrad Oblast		Kaliningrado
 RU.22	Kabardino-Balkariya Republic		Kabardina-Balkaria
-RU.21	Ivanovo Oblast		
+RU.21	Ivanovo Oblast		Ivánovo
 RU.19	Ingushetiya Republic		Ingusetia
-RU.51	Nizhny Novgorod Oblast		
-RU.17	Dagestan		
+RU.51	Nizhny Novgorod Oblast		Nizhni Nóvgorod
+RU.17	Dagestan		Daguestán
 RU.16	Chuvash Republic		Chuvasia
 RU.12	Chechnya		Chechenia
-RU.10	Bryansk Oblast		
-RU.09	Belgorod Oblast		
-RU.08	Bashkortostan Republic		
+RU.10	Bryansk Oblast		Briansk
+RU.09	Belgorod Oblast		Bélgorod
+RU.08	Bashkortostan Republic		Bashkortostán
 RU.07	Astrakhan Oblast		Astracán
-RU.06	Arkhangelskaya		
+RU.06	Arkhangelskaya		Arjánguelsk
 RU.01	Adygeya Republic		Adigueya
-RU.83	Vladimir Oblast		
+RU.83	Vladimir Oblast		Vladímir
 RU.87	Yamalo-Nenets		Yamalia-Nenetsia
-RU.78	Tyumen Oblast		
-RU.79	Republic of Tyva		
-RU.75	Tomsk Oblast		
+RU.78	Tyumen Oblast		Tiumén
+RU.79	Republic of Tyva		Tuvá
+RU.75	Tomsk Oblast		Tomsk
 RU.71	Sverdlovsk Oblast		Sverdlovsk
 RU.54	Omsk Oblast		Omsk
 RU.53	Novosibirsk Oblast		Novosibirsk
 RU.40	Kurgan Oblast		Kurgán
-RU.91	Krasnoyarsk Krai		Krai de Krasnojarsk
+RU.91	Krasnoyarsk Krai		Krasnoyarsk
 RU.32	Khanty-Mansia		
 RU.31	Khakasiya Republic		Jakasia
 RU.29	Kuzbass		Kuzbás
 RU.03	Altai		Altái
 RU.13	Chelyabinsk		Cheliábinsk
-RU.04	Altai Krai		
+RU.04	Altai Krai		Krai de Altái
 RU.63	Sakha		Sajá Yakutia
-RU.59	Primorye		Krai De Primorsky
-RU.30	Khabarovsk		Krai de Khabarovsk
-RU.20	Irkutsk Oblast		
-RU.89	Jewish Autonomous Oblast		
+RU.59	Primorye		Primorie
+RU.30	Khabarovsk		Jabárovsk
+RU.20	Irkutsk Oblast		Irkutsk
+RU.89	Jewish Autonomous Oblast		Óblast Autónomo Hebreo
 RU.05	Amur Oblast		Amur
 RU.11	Buryatiya Republic		Buriatia
-RU.64	Sakhalin Oblast		Sajalin
+RU.64	Sakhalin Oblast		Sajalín
 RU.44	Magadan Oblast		Magadán
 RU.92	Kamchatka		
 RU.15	Chukotka		
 RU.93	Zabaykalskiy (Transbaikal) Kray		Zabaikalie
-RW.11	Eastern Province		
+RW.11	Eastern Province		Provincia Oriental
 RW.12	Kigali		
-RW.13	Northern Province		
-RW.14	Western Province		
-RW.15	Southern Province		
-SA.19	Tabuk Region		
-SA.16	Najran Region		
-SA.14	Mecca Region		
-SA.17	Jazan Region		
-SA.13	Ha'il Region		
-SA.11	'Asir Region		
-SA.06	Eastern Province		
-SA.10	Riyadh Region		
-SA.08	Al-Qassim Region		
-SA.05	Medina Region		
-SA.20	Al Jawf Region		
-SA.15	Northern Borders Region		
-SA.02	Al Bahah Region		
+RW.13	Northern Province		Provincia del Norte
+RW.14	Western Province		Provincia Occidental
+RW.15	Southern Province		Provincia del Sur
+SA.19	Tabuk Region		Tabuk
+SA.16	Najran Region		Najran
+SA.14	Mecca Region		La Meca
+SA.17	Jazan Region		Jazan
+SA.13	Ha'il Region		Ha'il
+SA.11	'Asir Region		Asir
+SA.06	Eastern Province		Provincia Oriental
+SA.10	Riyadh Region		Riad
+SA.08	Al-Qassim Region		Al-Qassim
+SA.05	Medina Region		Medina
+SA.20	Al Jawf Region		Al Jawf
+SA.15	Northern Borders Region		Fronteras del Norte
+SA.02	Al Bahah Region		Al Bahah
 SB.06	Guadalcanal Province		Guadalcanal
 SB.14	Honiara		
 SC.26	La Rivière Anglaise		
-SD.43	Northern State		Norte
-SD.29	Khartoum		
-SD.36	Red Sea		
+SD.43	Northern State		Estado del Norte
+SD.29	Khartoum		Jartum
+SD.36	Red Sea		Mar Rojo
 SD.38	Al Jazirah		
 SD.39	Al Qaḑārif		
-SD.41	White Nile		
-SD.42	Blue Nile		
-SD.47	Western Darfur		
-SD.62	West Kordofan		
-SD.49	Southern Darfur		
-SD.50	Southern Kordofan		
+SD.41	White Nile		Nilo Blanco
+SD.42	Blue Nile		Nilo Azul
+SD.47	Western Darfur		Darfur Occidental
+SD.62	West Kordofan		Kordofán Occidental
+SD.49	Southern Darfur		Darfur del Sur
+SD.50	Southern Kordofan		Kordofán del Sur
 SD.52	Kassala		
-SD.53	River Nile		
-SD.55	Northern Darfur		
-SD.56	North Kordofan		
+SD.53	River Nile		Río Nilo
+SD.55	Northern Darfur		Darfur del Norte
+SD.56	North Kordofan		Kordofán del Norte
 SD.58	Sennar		
-SD.60	Eastern Darfur		
-SD.61	Central Darfur		
+SD.60	Eastern Darfur		Darfur Oriental
+SD.61	Central Darfur		Darfur Central
 SE.14	Norrbotten		
 SE.25	Västmanland		
 SE.24	Västernorrland		
 SE.23	Västerbotten		
 SE.22	Värmland		
 SE.21	Uppsala		
-SE.26	Stockholm		
+SE.26	Stockholm		Estocolmo
 SE.18	Södermanland		
 SE.16	Östergötland		
 SE.15	Örebro		
@@ -2149,32 +2149,32 @@ SE.06	Halland
 SE.05	Gotland		
 SE.03	Gävleborg		
 SE.02	Blekinge		
-SE.27	Skåne		
+SE.27	Skåne		Escania
 SE.28	Västra Götaland		
 SH.02	Saint Helena		
-SI.D3	Municipality of Trbovlje		
-SI.D7	Urban Municipality of Velenje		
-SI.K7	Urban Municipality of Ptuj		
-SI.J7	Urban Municipality of Novo Mesto		
-SI.J2	Urban Municipality of Maribor		
-SI.52	Urban Municipality of Kranj		
-SI.50	Urban Municipality of Koper		
-SI.11	Urban Municipality of Celje		
-SI.61	Ljubljana		
+SI.D3	Municipality of Trbovlje		Trbovlje
+SI.D7	Urban Municipality of Velenje		Velenje
+SI.K7	Urban Municipality of Ptuj		Ptuj
+SI.J7	Urban Municipality of Novo Mesto		Novo Mesto
+SI.J2	Urban Municipality of Maribor		Maribor
+SI.52	Urban Municipality of Kranj		Kranj
+SI.50	Urban Municipality of Koper		Koper
+SI.11	Urban Municipality of Celje		Celje
+SI.61	Ljubljana		Liubliana
 SJ.21	Svalbard		
-SK.03	Košice Region		
-SK.05	Prešov Region		
-SK.08	Žilina Region		
-SK.01	Banská Bystrica Region		
-SK.02	Bratislava Region		
-SK.04	Nitra Region		
-SK.06	Trenčín Region		
-SK.07	Trnava Region		
-SL.04	Western Area		
-SL.03	Southern Province		
-SL.02	Northern Province		
-SL.01	Eastern Province		
-SL.05	North West		
+SK.03	Košice Region		Košice
+SK.05	Prešov Region		Prešov
+SK.08	Žilina Region		Žilina
+SK.01	Banská Bystrica Region		Banská Bystrica
+SK.02	Bratislava Region		Bratislava
+SK.04	Nitra Region		Nitra
+SK.06	Trenčín Region		Trenčín
+SK.07	Trnava Region		Trnava
+SL.04	Western Area		Área Occidental
+SL.03	Southern Province		Provincia del Sur
+SL.02	Northern Province		Provincia del Norte
+SL.01	Eastern Province		Provincia Oriental
+SL.05	North West		Provincia del Noroeste
 SM.07	San Marino		
 SN.12	Ziguinchor		
 SN.07	Thies		
@@ -2192,13 +2192,13 @@ SN.17	Kedougou
 SN.18	Sédhiou		
 SO.20	Woqooyi Galbeed		
 SO.19	Togdheer		
-SO.14	Lower Shabeelle		
-SO.13	Middle Shabele		
+SO.14	Lower Shabeelle		Bajo Shabelle
+SO.13	Middle Shabele		Shabelle Medio
 SO.12	Sanaag		
 SO.18	Nugaal		
 SO.10	Mudug		
-SO.09	Lower Juba		
-SO.08	Middle Juba		
+SO.09	Lower Juba		Bajo Juba
+SO.08	Middle Juba		Juba Medio
 SO.07	Hiiraan		
 SO.06	Gedo		
 SO.05	Galguduud		
@@ -2209,37 +2209,37 @@ SO.21	Awdal
 SO.22	Sool		
 SR.19	Wanica District		Wanica
 SR.16	Paramaribo District		Paramaribo
-SS.07	Upper Nile		
-SS.04	Lakes		
-SS.06	Unity		
-SS.01	Central Equatoria		
-SS.10	Western Equatoria		
-SS.09	Western Bahr al Ghazal		
+SS.07	Upper Nile		Alto Nilo
+SS.04	Lakes		Lagos
+SS.06	Unity		Unidad
+SS.01	Central Equatoria		Ecuatoria Central
+SS.10	Western Equatoria		Ecuatoria Occidental
+SS.09	Western Bahr al Ghazal		Bahr el Ghazal Occidental
 SS.03	Jonglei		
-SS.05	Northern Bahr al Ghazal		
-SS.02	Eastern Equatoria		
+SS.05	Northern Bahr al Ghazal		Bahr el Ghazal del Norte
+SS.02	Eastern Equatoria		Ecuatoria Oriental
 SS.08	Warrap		
 ST.02	São Tomé Island		
 SV.14	Usulutan		Usulután
-SV.13	Sonsonate Department		
-SV.12	San Vicente Department		
-SV.11	Santa Ana Department		
-SV.10	San Salvador Department		
-SV.09	San Miguel Department		
+SV.13	Sonsonate Department		Sonsonate
+SV.12	San Vicente Department		San Vicente
+SV.11	Santa Ana Department		Santa Ana
+SV.10	San Salvador Department		San Salvador
+SV.09	San Miguel Department		San Miguel
 SV.08	Morazan		Morazán
 SV.07	La Union		La Unión
-SV.06	La Paz Department		
-SV.05	La Libertad Department		
+SV.06	La Paz Department		La Paz
+SV.05	La Libertad Department		La Libertad
 SV.04	Cuscatlan		Cuscatlán
-SV.03	Chalatenango Department		
+SV.03	Chalatenango Department		Chalatenango
 SV.02	Cabanas		Cabañas
 SV.01	Ahuachapan		Ahuachapán
 SY.14	Tartus		
-SY.13	Damascus Governorate		
+SY.13	Damascus Governorate		Damasco
 SY.12	Idlib		
 SY.11	Homs		
 SY.10	Hama		
-SY.09	Aleppo		
+SY.09	Aleppo		Alepo
 SY.08	Rif-dimashq		
 SY.07	Deir ez-Zor		
 SY.06	Daraa		
@@ -2248,7 +2248,7 @@ SY.04	Raqqa
 SY.03	Quneitra		
 SY.02	Latakia		
 SY.01	Al-Hasakah		
-SZ.03	Manzini Region		
+SZ.03	Manzini Region		Manzini
 SZ.01	Hhohho Region		Hhohho
 TD.13	Salamat		
 TD.12	Ouadaï		
@@ -2284,7 +2284,7 @@ TH.08	Tak
 TH.60	Surat Thani		
 TH.09	Sukhothai		
 TH.52	Ratchaburi		
-TH.59	Ranong province		
+TH.59	Ranong province		Ranong
 TH.57	Prachuap Khiri Khan		
 TH.62	Phuket		
 TH.56	Phetchaburi		
@@ -2356,8 +2356,8 @@ TH.80	Sa Kaeo
 TH.81	Bueng Kan		
 TJ.03	Sughd		
 TJ.01	Gorno-Badakhshan		
-TJ.02	Khatlon Province		
-TJ.RR	Republican Subordination		
+TJ.02	Khatlon Province		Khatlon
+TJ.RR	Republican Subordination		Distritos de subordinación republicana
 TJ.04	Dushanbe		
 TL.LI	Liquiçá		
 TL.LA	Lautém		
@@ -2369,33 +2369,33 @@ TL.BA	Baucau
 TL.AL	Aileu		
 TM.02	Balkan		
 TM.01	Ahal		
-TM.S	Ashgabat		
+TM.S	Ashgabat		Asjabad
 TM.03	Dasoguz		
 TM.05	Mary		
 TM.04	Lebap		
-TN.37	Zaghouan Governorate		
-TN.36	Tunis Governorate		
-TN.35	Tozeur Governorate		
+TN.37	Zaghouan Governorate		Zaghouan
+TN.36	Tunis Governorate		Túnez
+TN.35	Tozeur Governorate		Tozeur
 TN.34	Tataouine		
-TN.23	Sousse Governorate		
-TN.22	Siliana Governorate		
-TN.33	Sidi Bouzid Governorate		
-TN.32	Sfax Governorate		
-TN.31	Kebili Governorate		
+TN.23	Sousse Governorate		Susa
+TN.22	Siliana Governorate		Siliana
+TN.33	Sidi Bouzid Governorate		Sidi Bouzid
+TN.32	Sfax Governorate		Sfax
+TN.31	Kebili Governorate		Kebili
 TN.30	Gafsa		
-TN.29	Gabès Governorate		
-TN.19	Nabeul Governorate		
-TN.28	Medenine Governorate		
-TN.06	Jendouba Governorate		
-TN.27	Ben Arous Governorate		
-TN.18	Bizerte Governorate		
-TN.17	Béja Governorate		
-TN.38	Ariana Governorate		
+TN.29	Gabès Governorate		Gabès
+TN.19	Nabeul Governorate		Nabeul
+TN.28	Medenine Governorate		Medenine
+TN.06	Jendouba Governorate		Jendouba
+TN.27	Ben Arous Governorate		Ben Arous
+TN.18	Bizerte Governorate		Bizerta
+TN.17	Béja Governorate		Béja
+TN.38	Ariana Governorate		Ariana
 TN.03	Kairouan		
-TN.02	Kasserine Governorate		
-TN.16	Monastir Governorate		
-TN.15	Mahdia Governorate		
-TN.14	Kef Governorate		
+TN.02	Kasserine Governorate		Kasserine
+TN.16	Monastir Governorate		Monastir
+TN.15	Mahdia Governorate		Mahdia
+TN.14	Kef Governorate		Kef
 TN.39	Manouba		
 TO.02	Tongatapu		
 TR.66	Yozgat		
@@ -2405,8 +2405,8 @@ TR.63	Şanlıurfa
 TR.62	Tunceli		
 TR.58	Sivas		
 TR.74	Siirt		
-TR.73	Niğde Province		
-TR.50	Nevşehir Province		
+TR.73	Niğde Province		Niğde
+TR.50	Nevşehir Province		Nevşehir
 TR.49	Muş		
 TR.48	Muğla		
 TR.72	Mardin		
@@ -2417,7 +2417,7 @@ TR.71	Konya
 TR.40	Kırşehir		
 TR.38	Kayseri		
 TR.46	Kahramanmaraş		
-TR.35	İzmir Province		
+TR.35	İzmir Province		Esmirna
 TR.33	Isparta		
 TR.32	Mersin		
 TR.31	Hatay		
@@ -2427,7 +2427,7 @@ TR.26	Eskişehir
 TR.25	Erzurum		
 TR.24	Erzincan		
 TR.23	Elazığ		
-TR.21	Diyarbakır Province		
+TR.21	Diyarbakır Province		Diyarbakır
 TR.20	Denizli		
 TR.15	Burdur		
 TR.13	Bitlis		
@@ -2438,8 +2438,8 @@ TR.09	Aydın
 TR.07	Antalya		
 TR.68	Ankara		
 TR.04	Ağrı		
-TR.03	Afyonkarahisar Province		
-TR.02	Adıyaman Province		
+TR.03	Afyonkarahisar Province		Afyonkarahisar
+TR.02	Adıyaman Province		Adıyaman
 TR.81	Adana		
 TR.91	Osmaniye		
 TR.88	Iğdır		
@@ -2449,41 +2449,41 @@ TR.78	Karaman
 TR.79	Kırıkkale		
 TR.80	Şırnak		
 TR.90	Kilis		
-TR.85	Zonguldak Province		
+TR.85	Zonguldak Province		Zonguldak
 TR.61	Trabzon		
-TR.60	Tokat Province		
+TR.60	Tokat Province		Tokat
 TR.59	Tekirdağ		
 TR.57	Sinop		
 TR.55	Samsun		
 TR.54	Sakarya		
-TR.53	Rize Province		
+TR.53	Rize Province		Rize
 TR.52	Ordu		
 TR.41	Kocaeli		
 TR.39	Kırklareli		
 TR.37	Kastamonu		
-TR.84	Kars Province		
-TR.34	Istanbul		
-TR.69	Gümüşhane Province		
+TR.84	Kars Province		Kars
+TR.34	Istanbul		Estambul
+TR.69	Gümüşhane Province		Gümüşhane
 TR.28	Giresun		
 TR.22	Edirne		
 TR.19	Çorum		
 TR.82	Çankırı		
-TR.17	Canakkale		
-TR.16	Bursa Province		
+TR.17	Canakkale		Çanakkale
+TR.16	Bursa Province		Bursa
 TR.14	Bolu		
 TR.08	Artvin		
 TR.05	Amasya		
 TR.87	Bartın		
-TR.89	Karabük Province		
+TR.89	Karabük Province		Karabük
 TR.92	Yalova		
 TR.86	Ardahan		
-TR.77	Bayburt Province		
+TR.77	Bayburt Province		Bayburt
 TR.93	Düzce		
 TT.11	Tobago		
 TT.10	San Fernando		
-TT.05	Port of Spain		
+TT.05	Port of Spain		Puerto España
 TT.03	Mayaro		
-TT.01	Borough of Arima		
+TT.01	Borough of Arima		Arima
 TT.CHA	Chaguanas		
 TT.DMN	Diego Martin Regional Corporation		Diego Martín
 TT.PTF	Point Fortin		
@@ -2516,7 +2516,7 @@ TZ.06	Kilimanjaro
 TZ.05	Kigoma		
 TZ.04	Iringa		
 TZ.03	Dodoma		
-TZ.23	Dar es Salaam Region		
+TZ.23	Dar es Salaam Region		Dar es Salaam
 TZ.26	Arusha		
 TZ.27	Manyara		
 TZ.14	Ruvuma		
@@ -2528,62 +2528,62 @@ TZ.30	Njombe
 TZ.32	Songwe		
 UA.27	Zhytomyr Oblast		Zhytomyr
 UA.26	Zaporizhzhia		
-UA.25	Zakarpattia		
-UA.24	Volyn		
+UA.25	Zakarpattia		Transcarpatia
+UA.24	Volyn		Volinia
 UA.23	Vinnytsia		
 UA.22	Ternopil		
 UA.21	Sumy		
-UA.20	Sevastopol City		
-UA.19	Rivne Oblast		
+UA.20	Sevastopol City		Sebastopol
+UA.19	Rivne Oblast		Rivne
 UA.18	Poltava		
 UA.17	Odesa		
 UA.16	Mykolaiv		
 UA.15	Lviv		
 UA.14	Luhansk		
-UA.13	Kyiv Oblast		
-UA.12	Kyiv City		
+UA.13	Kyiv Oblast		Óblast de Kiev
+UA.12	Kyiv City		Kiev
 UA.11	Crimea		
 UA.10	Kirovohrad		
 UA.09	Khmelnytskyi		
-UA.08	Kherson		
-UA.07	Kharkiv		
+UA.08	Kherson		Jersón
+UA.07	Kharkiv		Járkov
 UA.06	Ivano-Frankivsk		
 UA.05	Donetsk		
 UA.04	Dnipropetrovsk		
 UA.03	Chernivtsi		
-UA.02	Chernihiv Oblast		
+UA.02	Chernihiv Oblast		Chernígov
 UA.01	Cherkasy		
-UG.C	Central Region		
-UG.E	Eastern Region		
-UG.N	Northern Region		
-UG.W	Western Region		
+UG.C	Central Region		Región Central
+UG.E	Eastern Region		Región Oriental
+UG.N	Northern Region		Región del Norte
+UG.W	Western Region		Región Occidental
 US.AR	Arkansas		
 US.DC	District of Columbia		Distrito de Columbia
 US.DE	Delaware		
 US.FL	Florida		
 US.GA	Georgia		
 US.KS	Kansas		
-US.LA	Louisiana		
+US.LA	Louisiana		Luisiana
 US.MD	Maryland		
-US.MO	Missouri		
-US.MS	Mississippi		
+US.MO	Missouri		Misuri
+US.MS	Mississippi		Misisipi
 US.NC	North Carolina		Carolina del Norte
 US.OK	Oklahoma		
 US.SC	South Carolina		Carolina del Sur
 US.TN	Tennessee		
 US.TX	Texas		
-US.WV	West Virginia		
+US.WV	West Virginia		Virginia Occidental
 US.AL	Alabama		
 US.CT	Connecticut		
 US.IA	Iowa		
 US.IL	Illinois		
 US.IN	Indiana		
 US.ME	Maine		
-US.MI	Michigan		
+US.MI	Michigan		Míchigan
 US.MN	Minnesota		
 US.NE	Nebraska		
-US.NH	New Hampshire		
-US.NJ	New Jersey		
+US.NH	New Hampshire		Nuevo Hampshire
+US.NJ	New Jersey		Nueva Jersey
 US.NY	New York		Nueva York
 US.OH	Ohio		
 US.RI	Rhode Island		
@@ -2597,51 +2597,51 @@ US.UT	Utah
 US.AZ	Arizona		
 US.ID	Idaho		
 US.MT	Montana		
-US.ND	North Dakota		
+US.ND	North Dakota		Dakota del Norte
 US.OR	Oregon		Oregón
-US.SD	South Dakota		
+US.SD	South Dakota		Dakota del Sur
 US.WA	Washington		
 US.WY	Wyoming		
-US.HI	Hawaii		Hawai
+US.HI	Hawaii		Hawái
 US.AK	Alaska		
 US.KY	Kentucky		
 US.MA	Massachusetts		
 US.PA	Pennsylvania		Pensilvania
 US.VA	Virginia		
-UY.19	Treinta y Tres Department		
-UY.18	Tacuarembó Department		
+UY.19	Treinta y Tres Department		Treinta y Tres
+UY.18	Tacuarembó Department		Tacuarembó
 UY.17	Soriano		
-UY.16	San José Department		
-UY.15	Salto Department		
-UY.14	Rocha Department		
-UY.13	Rivera Department		
-UY.12	Río Negro Department		
-UY.11	Paysandú Department		
-UY.10	Montevideo Department		
+UY.16	San José Department		San José
+UY.15	Salto Department		Salto
+UY.14	Rocha Department		Rocha
+UY.13	Rivera Department		Rivera
+UY.12	Río Negro Department		Río Negro
+UY.11	Paysandú Department		Paysandú
+UY.10	Montevideo Department		Montevideo
 UY.09	Maldonado		
 UY.08	Lavalleja		
 UY.07	Florida		
-UY.06	Flores Department		
-UY.05	Durazno Department		
+UY.06	Flores Department		Flores
+UY.05	Durazno Department		Durazno
 UY.04	Colonia		
 UY.03	Cerro Largo		
 UY.02	Canelones		
 UY.01	Artigas		
 UZ.09	Karakalpakstan		Karakalpakistán
-UZ.12	Surxondaryo Region		
-UZ.10	Samarqand Region		
+UZ.12	Surxondaryo Region		Surxondaryo
+UZ.10	Samarqand Region		Samarcanda
 UZ.08	Qashqadaryo		
-UZ.02	Bukhara		
-UZ.14	Tashkent Region		
-UZ.13	Tashkent		
-UZ.16	Sirdaryo Region		
-UZ.07	Navoiy Region		
-UZ.06	Namangan		
-UZ.05	Xorazm Region		
-UZ.15	Jizzakh Region		
-UZ.03	Fergana		
-UZ.01	Andijan Region		
-VC.04	Saint George Parish		
+UZ.02	Bukhara		Bujará
+UZ.14	Tashkent Region		Provincia de Taskent
+UZ.13	Tashkent		Taskent
+UZ.16	Sirdaryo Region		Sirdaryo
+UZ.07	Navoiy Region		Navoi
+UZ.06	Namangan		Namangán
+UZ.05	Xorazm Region		Xorazm
+UZ.15	Jizzakh Region		Jizzakh
+UZ.03	Fergana		Ferganá
+UZ.01	Andijan Region		Andiján
+VC.04	Saint George Parish		Saint George
 VE.23	Zulia		
 VE.22	Yaracuy		
 VE.21	Trujillo		
@@ -2654,7 +2654,7 @@ VE.15	Miranda
 VE.14	Mérida		
 VE.13	Lara		
 VE.12	Guárico		
-VE.25	Distrito Federal		
+VE.25	Distrito Federal		Distrito Capital
 VE.11	Falcón		
 VE.09	Delta Amacuro		
 VE.08	Cojedes		
@@ -2665,11 +2665,11 @@ VE.04	Aragua
 VE.03	Apure		
 VE.02	Anzoátegui		
 VE.01	Amazonas		
-VE.26	Vargas		
-VI.010	Saint Croix Island		
-VI.030	Saint Thomas Island		
-VN.40	Nghệ An Province		
-VN.46	Thừa Thiên Huế Province		
+VE.26	Vargas		La Guaira
+VI.010	Saint Croix Island		Saint Croix
+VI.030	Saint Thomas Island		Saint Thomas
+VN.40	Nghệ An Province		Nghệ An
+VN.46	Thừa Thiên Huế Province		Thừa Thiên Huế
 VN.38	Thanh Hóa Province		Thanh Hóa
 VN.14	Sơn La Province		Sơn La
 VN.22	Quảng Ninh		
@@ -2678,28 +2678,28 @@ VN.12	Lai Châu Province		Lai Châu
 VN.42	Hà Tĩnh Province		Hà Tĩnh
 VN.01	Hanoi		Hanói
 VN.04	Cao Bằng Province		Cao Bằng
-VN.11	Điện Biên Province		
+VN.11	Điện Biên Province		Điện Biên
 VN.15	Lao Cai		
 VN.19	Thai Nguyen		
 VN.24	Bac Ninh		
 VN.25	Phu Tho		
 VN.31	Hai Phong		
-VN.33	Hưng Yên Province		
+VN.33	Hưng Yên Province		Hưng Yên
 VN.37	Ninh Binh		
 VN.44	Quang Tri		
-VN.48	Da Nang City		
+VN.48	Da Nang City		Đà Nẵng
 VN.51	Quang Ngai		
 VN.52	Gia Lai		
 VN.56	Khanh Hoa		
 VN.66	Dak Lak		
 VN.68	Lam Dong		
 VN.75	Dong Nai		
-VN.79	Ho Chi Minh City (HCMC)		
+VN.79	Ho Chi Minh City (HCMC)		Ciudad Ho Chi Minh
 VN.80	Tay Ninh		
 VN.82	Dong Thap		
 VN.86	Vinh Long		
 VN.91	An Giang		
-VN.92	Can Tho City		
+VN.92	Can Tho City		Cần Thơ
 VN.96	Ca Mau		
 VN.08	Tuyen Quang		
 VU.13	Sanma		
@@ -2715,7 +2715,7 @@ XK.10097360	Pristina
 XK.10097361	Prizren		
 YE.25	Ta‘izz		
 YE.05	Shabwah		
-YE.16	Sanaa Governorate		
+YE.16	Sanaa Governorate		Saná
 YE.15	Şa‘dah		
 YE.14	Ma’rib		
 YE.21	Al Jawf		
@@ -2724,38 +2724,38 @@ YE.11	Dhamār
 YE.08	Al Hudaydah		
 YE.20	Al Bayda		
 YE.02	Aden		Adén
-YE.01	Abyan Governorate		
+YE.01	Abyan Governorate		Abyan
 YE.19	Omran		
 YE.22	Ḩajjah		
-YE.23	Ibb Governorate		
+YE.23	Ibb Governorate		Ibb
 YE.24	Laḩij		
 YE.26	Amanat Alasimah		
 YT.97608	Dzaoudzi		
 YT.97610	Koungou		
 YT.97611	Mamoudzou		
-ZA.03	Free State		
+ZA.03	Free State		Estado Libre
 ZA.02	KwaZulu-Natal		
-ZA.05	Eastern Cape		
+ZA.05	Eastern Cape		Cabo Oriental
 ZA.06	Gauteng		
 ZA.07	Mpumalanga		
-ZA.08	Northern Cape		
+ZA.08	Northern Cape		Cabo Septentrional
 ZA.09	Limpopo		
-ZA.10	North West		
-ZA.11	Western Cape		
-ZM.01	Western Province		
-ZM.07	Southern Province		
-ZM.06	North-Western		
-ZM.05	Northern Province		
-ZM.09	Lusaka Province		
-ZM.04	Luapula Province		
-ZM.03	Eastern Province		
+ZA.10	North West		Provincia del Noroeste
+ZA.11	Western Cape		Cabo Occidental
+ZM.01	Western Province		Provincia Occidental
+ZM.07	Southern Province		Provincia del Sur
+ZM.06	North-Western		Provincia Noroccidental
+ZM.05	Northern Province		Provincia del Norte
+ZM.09	Lusaka Province		Lusaka
+ZM.04	Luapula Province		Luapula
+ZM.03	Eastern Province		Provincia Oriental
 ZM.08	Copperbelt		
-ZM.02	Central Province		
+ZM.02	Central Province		Provincia Central
 ZM.10	Muchinga		
 ZW.02	Midlands Province		Midlands
 ZW.07	Matabeleland South Province		Matabelelandia Meridional
 ZW.06	Matabeleland North		Matabelelandia Septentrional
-ZW.08	Masvingo Province		
+ZW.08	Masvingo Province		Masvingo
 ZW.05	Mashonaland West		Mashonalandia Occidental
 ZW.04	Mashonaland East Province		Mashonalandia Oriental
 ZW.03	Mashonaland Central		Mashonalandia Central

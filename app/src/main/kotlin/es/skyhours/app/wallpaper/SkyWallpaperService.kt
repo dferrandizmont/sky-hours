@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Canvas
 import android.graphics.Color
+import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -135,11 +136,25 @@ class SkyWallpaperService : WallpaperService() {
             }
         }
 
+        /**
+         * Listens while hidden too: the display reports it is on well before the system tells the
+         * engine it is visible (SCREEN_ON comes in between), and the surface still holds the last frame.
+         * It only fires when a display changes, so while the screen is off it costs nothing.
+         */
+        private val displayListener = object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) {}
+            override fun onDisplayRemoved(displayId: Int) {}
+            override fun onDisplayChanged(displayId: Int) {
+                if (!loop.visible) jumpToCurrentSkyOnWake()
+            }
+        }
+
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
             if (!isPreview) {
                 destinationFlags = wallpaperFlags
                 LiveEngines.set(this, destinationFlags)
+                getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, handler)
             }
             scope.launch {
                 app.settingsWithCityZone.collect { next ->
@@ -186,6 +201,7 @@ class SkyWallpaperService : WallpaperService() {
             stopDrawing()
             lastFrame = null
             unregisterReceiver()
+            if (!isPreview) getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
             LiveEngines.remove(this)
             scope.cancel()
             super.onDestroy()
@@ -220,6 +236,8 @@ class SkyWallpaperService : WallpaperService() {
             if (loop.visible == visible) return
             loop.visible = visible
             if (visible) {
+                // Before anything else (registering receivers is a slow binder call while waking).
+                jumpToCurrentSkyOnWake()
                 registerReceiver()
                 resumeIfShowing(wasShowing = false)
             } else {
@@ -301,6 +319,28 @@ class SkyWallpaperService : WallpaperService() {
         }
 
         // ---- unlock fade ------------------------------------------------------------------------
+
+        /**
+         * The screen is on again after a long time, with the surface still holding the old frame. If
+         * the sky changed so much that no fade will be shown (see [UnlockFade.jumpsOnWake]), the
+         * current one goes onto the surface right now, before the settings are resolved, so the old
+         * sky is never seen. Anything else (a fade, the same sky, settings in flux) is left to the
+         * normal path, which redraws afterwards in any case.
+         */
+        private fun jumpToCurrentSkyOnWake() {
+            if (!loop.surfaceReady || width == 0 || height == 0 || !power.isInteractive) return
+            val s = settings ?: return
+            if (storedSettings != s) return
+            val previous = lastFrame ?: return
+            val age = SystemClock.elapsedRealtime() - previous.drawnAt
+            if (age <= UnlockFade.MIN_AGE_MS) return
+            val state = currentState(s)
+            val current = WallpaperFrame.Still(state, s.renderOptions())
+            val fadeAllowed = SkyMotion.resolve(s, state, app.renderer, true, power.isPowerSaveMode, animatorScale.enabled).unlockFade
+            if (UnlockFade.jumpsOnWake(fadeAllowed, age, previous.frame.withoutShootingStars(), current)) {
+                publish(current, updateColors = false)
+            }
+        }
 
         /**
          * Back on screen after more than a minute: the last sky melts into the current one for about

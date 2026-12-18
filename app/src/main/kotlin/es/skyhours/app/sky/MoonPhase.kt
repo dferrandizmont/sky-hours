@@ -21,6 +21,11 @@ data class MoonLook(
     val north: Boolean = true,
     /** Umbral eclipse depth from 0 (unaffected) to 1 (totality). */
     val eclipse: Float = 0f,
+    /**
+     * Degrees, clockwise on the screen, that turn the moon drawn as [litRight] says into the moon as seen from the
+     * place: its bright limb points at the sun. 0 is the vertical terminator of the still images.
+     */
+    val tiltDegrees: Float = 0f,
 ) {
     val litRight: Boolean get() = waxing == north
 
@@ -108,7 +113,50 @@ object MoonPhase {
     internal fun positionAndLook(instant: Instant, latitude: Double, longitude: Double): Pair<Position, MoonLook> {
         val jd = julianDay(instant)
         val e = ecliptic(jd)
-        return position(jd, e, latitude, longitude) to lookOf(elongation(e), north = latitude >= 0.0)
+        val position = position(jd, e, latitude, longitude)
+        val look = lookOf(elongation(e), north = latitude >= 0.0)
+        return position to look.copy(tiltDegrees = tiltDegrees(instant, latitude, longitude, position, look.litRight))
+    }
+
+    /** Altitude (degrees) from where the tilt is blended back into the vertical look, and where it is gone (the zenith). */
+    private const val TILT_ZENITH_FROM = 80.0
+    private const val TILT_ZENITH_TO = 90.0
+
+    /**
+     * How far the moon is turned on screen (degrees, clockwise, -180..180) relative to the vertical look
+     * ([litRight] side lit, terminator upright), so that its bright limb points at the sun as it does in the sky.
+     * The zenith is up. Meeus ch. 48 and ch. 14: the position angle of the bright limb,
+     * `tan chi = cos d0 sin(a0 - a) / (sin d0 cos d - cos d0 sin d cos(a0 - a))` (sun d0, a0; moon d, a; and
+     * a0 - a is the moon's hour angle minus the sun's), is measured from the north of the disc towards the east; the
+     * parallactic angle `tan q = sin H / (tan phi cos d - sin d cos H)` is how far the sky's north is turned away from
+     * the zenith. On screen the limb then lies `q - chi` clockwise from up. Near the zenith "up" stops meaning
+     * anything, so over the last 10 degrees of altitude the turn eases back to the vertical look instead of
+     * spinning: always finite, never a jump.
+     */
+    internal fun tiltDegrees(instant: Instant, latitude: Double, longitude: Double, position: Position, litRight: Boolean): Float {
+        val (sunHourAngle, sunDeclination) = Solar.hourAngleAndDeclination(instant, longitude)
+        val phi = rad(latitude)
+        val dec = rad(position.declination)
+        val hour = rad(position.hourAngle)
+        val sunDec = rad(sunDeclination)
+        val dAlpha = rad(position.hourAngle - sunHourAngle) // sun's right ascension minus the moon's
+        val chi = atan2(
+            cos(sunDec) * sin(dAlpha),
+            sin(sunDec) * cos(dec) - cos(sunDec) * sin(dec) * cos(dAlpha),
+        )
+        val q = atan2(sin(hour), tan(phi) * cos(dec) - sin(dec) * cos(hour))
+        val limbFromUp = Math.toDegrees(q - chi) // clockwise from the zenith
+        var tilt = limbFromUp - if (litRight) 90.0 else -90.0
+        if (!tilt.isFinite()) return 0f
+        // Ease to the vertical look at the zenith, on the unit vector so the angle stays continuous.
+        val weight = ColorMath.smoothstep(TILT_ZENITH_TO.toFloat(), TILT_ZENITH_FROM.toFloat(), position.altitude.toFloat()).toDouble()
+        if (weight < 1.0) {
+            val t = rad(tilt)
+            val x = weight * sin(t)
+            val y = weight * cos(t) + (1.0 - weight)
+            tilt = if (x * x + y * y < 1e-9) 0.0 else Math.toDegrees(atan2(x, y))
+        }
+        return ((tilt + 180.0).mod(360.0) - 180.0).toFloat()
     }
 
     private fun position(jd: Double, e: Ecliptic, latitude: Double, longitude: Double): Position {

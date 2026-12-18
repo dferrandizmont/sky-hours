@@ -42,6 +42,40 @@ class UnlockFadeTest {
         assertTrue(UnlockFade.worthFading(true, 120_000, blend, still(night)))
     }
 
+    // ---- when to jump straight to the current sky on wake ----------------------------------------
+
+    private fun jumps(
+        fade: Boolean = true, age: Long = 3_600_000, prev: SkyState = noon, cur: SkyState = night,
+    ) = UnlockFade.jumpsOnWake(fade, age, still(prev), still(cur))
+
+    @Test fun jumpsWhenTheSkyDarkensTooMuchToFade() {
+        assertTrue(jumps())
+        assertFalse(worth(prev = noon, cur = night, age = 3_600_000))
+    }
+
+    @Test fun neverJumpsWhereTheFadeRuns() {
+        val dusk = SkySchedule.fixedState(TestData.celestial, palette.require("sky-1848"))
+        assertFalse(jumps(prev = night, cur = noon))
+        assertFalse(jumps(prev = dusk, cur = night))
+        assertFalse(jumps(prev = noon, cur = noonLater, age = 60_001))
+    }
+
+    @Test fun jumpsWhenNoFadeIsAllowedButTheSkyChanged() {
+        assertTrue(jumps(fade = false, prev = night, cur = noon))
+    }
+
+    @Test fun doesNotJumpForARecentOrIdenticalSky() {
+        assertFalse(jumps(age = 60_000))
+        assertFalse(jumps(age = 0))
+        assertFalse(jumps(prev = noon, cur = noon))
+        assertFalse(jumps(fade = false, prev = night, cur = night))
+    }
+
+    @Test fun aFrameDrawnByTheJumpIsNotJumpedOnAgain() {
+        // After the early draw the frame is fresh and equal to the current sky.
+        assertFalse(jumps(age = 100, prev = night, cur = night))
+    }
+
     @Test fun neverWithinTheFirstMinute() {
         assertFalse(worth(age = 59_000))
         assertFalse(worth(age = 60_000))
@@ -70,6 +104,29 @@ class UnlockFadeTest {
             true, 120_000, WallpaperFrame.Still(night, disabled), WallpaperFrame.Still(empty, disabled),
         ))
         assertTrue(UnlockFade.worthFading(true, 120_000, still(night), WallpaperFrame.Still(night, disabled)))
+    }
+
+    @Test fun seesTheMoonTurningAndTheBodiesWarming() {
+        val moon = night.withMoon(MoonLook(0.4f, waxing = true))
+        fun turned(deg: Float, base: SkyState = moon) = base.withMoon(base.moon.copy(tiltDegrees = deg))
+        assertTrue(UnlockFade.sameImage(still(turned(10f)), still(turned(10.5f))))
+        assertFalse(UnlockFade.sameImage(still(turned(10f)), still(turned(12f))))
+        assertFalse(UnlockFade.sameImage(still(turned(0f)), still(turned(90f))))
+        // The turn is circular: 179 and -179 degrees are two degrees apart.
+        assertFalse(UnlockFade.sameImage(still(turned(179f)), still(turned(-179f))))
+        assertTrue(UnlockFade.sameImage(still(turned(179.8f)), still(turned(-179.8f))))
+        assertTrue(UnlockFade.sameImage(still(moon.copy(moonWarmth = 0.30f)), still(moon.copy(moonWarmth = 0.31f))))
+        assertFalse(UnlockFade.sameImage(still(moon), still(moon.copy(moonWarmth = 0.4f))))
+        // The sun: only when it shows.
+        val sunrise = SkySchedule.fixedState(TestData.celestial, palette.require("sky-0647"))
+        assertTrue(UnlockFade.sameImage(still(sunrise), still(sunrise.copy(sunWarmth = 0.01f))))
+        assertFalse(UnlockFade.sameImage(still(sunrise), still(sunrise.copy(sunWarmth = 0.3f))))
+        assertTrue(UnlockFade.sameImage(still(night), still(night.copy(sunWarmth = 0.5f))))
+        // The day moon: tilt and warmth are part of what it looks like.
+        fun dayMoon(tilt: Float) = noon.copy(dayMoon = DayMoonState(0.5f, 0.5f, 0.18f, MoonLook(0.4f, waxing = true, tiltDegrees = tilt)))
+        assertFalse(UnlockFade.sameImage(still(dayMoon(0f)), still(dayMoon(40f))))
+        assertTrue(UnlockFade.sameImage(still(dayMoon(40f)), still(dayMoon(40.4f))))
+        assertFalse(UnlockFade.sameImage(still(dayMoon(40f)), still(dayMoon(40f).copy(moonWarmth = 0.4f))))
     }
 
     @Test fun comparesVisibleSunAndMoonPositionsWithinThePixelTolerance() {
